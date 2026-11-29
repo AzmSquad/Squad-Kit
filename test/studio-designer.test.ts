@@ -41,6 +41,7 @@ const { mountBoardApi } = await import('../src/console/api/board.js');
 const { buildPaths } = await import('../src/core/paths.js');
 const studio = await import('../src/board/studio.js');
 const { sketchChatsDir } = await import('../src/board/studio-paths.js');
+const { STUDIO_FUTURE, designSystemToFollow } = await import('../src/board/studio-future.js');
 
 let tmp: string;
 let bp: ReturnType<typeof boardPaths>;
@@ -312,5 +313,36 @@ describe("done when 5: the team's rules for the Designer are part of every run",
     }
     // A rule for one step reaches that step only.
     expect(calls.map((c) => c.appendSystemPrompt!.includes('Keep the layout as it is.'))).toEqual([false, true, false]);
+  });
+});
+
+describe('US-60 done when 5: while design systems are Future, a brief names no design system, and the sketch keeps its own (AB-185.1)', () => {
+  afterEach(() => void (STUDIO_FUTURE.designSystems = true));
+
+  function brandLogin() {
+    studio.saveDesignSystem(bp, { name: 'Brand', tokens: { colors: { primary: '#1f6fb2' } } });
+    return studio.saveSketch(bp, { name: 'Login', frames: ['desktop'], designSystem: { id: 'brand', version: 1 } });
+  }
+
+  it('draws a sketch that follows Brand from the brief and the project\'s own look, and keeps Brand saved on the sketch', async () => {
+    expect(STUDIO_FUTURE.designSystems).toBe(true);
+    const s = brandLogin();
+    answers.push(signIn());
+    const r = await draw(s.stamp);
+    expect(r.ok).toBe(true);
+    expect(calls[0]!.prompt).not.toContain('The design system to follow');
+    expect(calls[0]!.prompt).not.toContain('design-systems/brand');
+    // Nothing saved changes: the sketch still follows Brand version 1.
+    expect(studio.readSketch(bp, 'login')!.designSystem).toEqual({ id: 'brand', version: 1 });
+    expect(designSystemToFollow(studio.readSketch(bp, 'login'))).toBeNull();
+  });
+
+  it('follows Brand again when design systems come back', async () => {
+    const s = brandLogin();
+    STUDIO_FUTURE.designSystems = false;
+    answers.push(signIn());
+    await draw(s.stamp);
+    expect(calls[0]!.prompt).toContain('The design system to follow is "Brand", version 1: its tokens.json and components/ are in .squad/studio/design-systems/brand/v1.');
+    expect(designSystemToFollow(studio.readSketch(bp, 'login'))).toEqual({ id: 'brand', version: 1 });
   });
 });

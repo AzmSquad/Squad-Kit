@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -28,6 +28,11 @@ vi.mock('../src/modules/claude/direct.js', async (orig) => ({
 }));
 
 const { boardPaths, readMeta, writeMeta } = await import('../src/board/store.js');
+
+// These checks are for design systems in use: they hold again when design systems come back (US-60, AB-185.1).
+const { STUDIO_FUTURE } = await import('../src/board/studio-future.js');
+beforeAll(() => void (STUDIO_FUTURE.designSystems = false));
+afterAll(() => void (STUDIO_FUTURE.designSystems = true));
 const { seedDemoBoard } = await import('../src/board/demo.js');
 const studio = await import('../src/board/studio.js');
 const actions = await import('../src/board/studio-actions.js');
@@ -465,5 +470,67 @@ describe('done when 5: the run shows its progress, and Stop keeps only the finis
     const r = await send('booking', 'Draw 2 variants of the Form screen', {}, { signal: stop.signal, onProgress: (w) => w.startsWith('Drawing variant 1') && stop.abort() });
     expect(r.reply.kind).toBe('stopped');
     expect(snapshot()).toEqual(before);
+  });
+});
+
+describe('US-60 done when 5: while design systems are Future, variants draw from the brief and never stop to ask for one (AB-185.1)', () => {
+  beforeEach(() => void (STUDIO_FUTURE.designSystems = true));
+  afterEach(() => void (STUDIO_FUTURE.designSystems = false));
+  const sketchYaml = (id: string) => yaml.load(fs.readFileSync(path.join(bp.studioDir, 'sketches', id, 'sketch.yaml'), 'utf8')) as Record<string, unknown>;
+
+  it('a sketch that follows Patient app: no design system in the brief or the variants, no token warning, and it keeps Patient app', async () => {
+    booking();
+    const before = sketchYaml('booking').designSystem;
+    answers.push(askFor([FORM], 2), A(), B('Form', '#dc2626'));
+    const r = await send('booking', 'Draw 2 variants of the Form screen');
+    expect(r.reply.kind).toBe('changed');
+    expect(calls).toHaveLength(3);
+    expect(calls[0]!.prompt).not.toContain('follows the design system');
+    for (const c of calls.slice(1)) {
+      expect(c.prompt).not.toContain('tokens.json');
+      expect(c.prompt).toContain('The sketch has no design system: use plain, neutral styles.');
+    }
+    // The reply names no design system: no token warning for the red and no "plain styles" note.
+    expect(r.reply.text).not.toMatch(/Patient app|design system|plain styles/);
+    expect(letters('booking', 'form')).toEqual([
+      ['A', 'One page'],
+      ['B', 'Step by step'],
+    ]);
+    // Nothing saved on the sketch changes: it still follows Patient app.
+    expect(sketchYaml('booking').designSystem).toEqual(before);
+    expect(actions.getSketch(bp, 'booking').designSystem).toMatchObject({ id: 'patient-app', version: 1 });
+  });
+
+  it('a sketch with no design system: the variants are drawn at once, with no "select one or skip" stop', async () => {
+    checkout();
+    answers.push(askFor([{ id: 'payment', name: 'Payment' }], 2), A('Payment'), B('Payment'));
+    const r = await send('checkout', 'Draw 2 variants of the Payment screen');
+    expect(r.reply.kind).toBe('changed');
+    expect(r.reply.text).not.toMatch(/design system|plain styles/);
+    expect(letters('checkout', 'payment').map(([l]) => l)).toEqual(['A', 'B']);
+  });
+
+  it('the sample board draws them too, in plain styles, with no stop and no design system named', async () => {
+    writeMeta(bp, { ...readMeta(bp), engine: sampleEngine } as never);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    booking();
+    checkout();
+    const going = send('checkout', 'Draw 2 variants of the Payment screen', { lookingAt: { screen: 'payment', frame: 'desktop' } });
+    await vi.advanceTimersByTimeAsync(600 + 2 * DEMO_SCREEN_MS + 100);
+    const r = await going;
+    expect(r.reply.kind).toBe('changed');
+    const more = send('booking', 'Draw 2 variants of the Form screen');
+    await vi.advanceTimersByTimeAsync(600 + 2 * DEMO_SCREEN_MS + 100);
+    const b = await more;
+    expect(b.reply.kind).toBe('changed');
+    expect(`${r.reply.text}\n${b.reply.text}`).not.toMatch(/design system|plain styles|Patient app/);
+  });
+
+  it('follows Patient app again when design systems come back', async () => {
+    booking();
+    STUDIO_FUTURE.designSystems = false;
+    answers.push(askFor([FORM], 1), A());
+    await send('booking', 'Draw 1 variant of the Form screen');
+    expect(calls[1]!.prompt).toContain("Use only the colors, fonts and sizes in the design system's tokens (.squad/studio/design-systems/patient-app/v1/tokens.json)");
   });
 });

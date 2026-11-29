@@ -59,12 +59,20 @@ const ALL = { screens: ['home', 'form', 'new-screen'], frames: ['desktop', 'mobi
 const rows = (pages: { screenName: string; frame: string; page: number; option?: { letter: string } }[]) => pages.map((p) => `${p.page} ${p.screenName} ${p.frame}${p.option ? ` ${p.option.letter}` : ''}`);
 
 describe('the export plan: pages in the screen list\'s order', () => {
-  it('gives Home Desktop, Home Mobile, Form Desktop, Form Mobile after the cover, and leaves out the empty "New screen"', () => {
+  it('US-60 done when 1: a sketch with three screens gives three pages, and page 1 is the first screen: there is no cover', () => {
+    const s = booking();
+    s.screens[2] = screen('done', 'Done', { order: 3, chosen: 1, variants: [variant(1, 'Done')] });
+    const plan = exportPlan(s, { screens: ['home', 'form', 'done'], frames: ['desktop'] });
+    expect(rows(plan.pages)).toEqual(['1 Home desktop', '2 Form desktop', '3 Done desktop']);
+    expect(plan.screens.map((x) => x.firstPage)).toEqual([1, 2, 3]);
+  });
+
+  it('gives Home Desktop, Home Mobile, Form Desktop, Form Mobile from page 1, and leaves out the empty "New screen"', () => {
     const plan = exportPlan(booking(), ALL);
-    expect(rows(plan.pages)).toEqual(['2 Home desktop', '3 Home mobile', '4 Form desktop', '5 Form mobile']);
+    expect(rows(plan.pages)).toEqual(['1 Home desktop', '2 Home mobile', '3 Form desktop', '4 Form mobile']);
     expect(plan.screens.map((s) => [s.name, s.firstPage, s.options])).toEqual([
-      ['Home', 2, 1],
-      ['Form', 4, 1],
+      ['Home', 1, 1],
+      ['Form', 3, 1],
     ]);
     expect(plan.frames).toEqual(['desktop', 'mobile']);
     // Form shows its chosen drawing, B.
@@ -74,20 +82,20 @@ describe('the export plan: pages in the screen list\'s order', () => {
 
   it('follows the screen list and the sketch\'s frame order, whatever order the choice lists them in', () => {
     const plan = exportPlan(booking(), { screens: ['form', 'home'], frames: ['mobile', 'desktop'] });
-    expect(rows(plan.pages)).toEqual(['2 Home desktop', '3 Home mobile', '4 Form desktop', '5 Form mobile']);
+    expect(rows(plan.pages)).toEqual(['1 Home desktop', '2 Home mobile', '3 Form desktop', '4 Form mobile']);
   });
 
   it('leaves out unticked screens and frames', () => {
-    expect(rows(exportPlan(booking(), { screens: ['form'], frames: ['mobile'] }).pages)).toEqual(['2 Form mobile']);
-    expect(rows(exportPlan(booking(), { screens: ['home', 'form'], frames: ['desktop'] }).pages)).toEqual(['2 Home desktop', '3 Form desktop']);
+    expect(rows(exportPlan(booking(), { screens: ['form'], frames: ['mobile'] }).pages)).toEqual(['1 Form mobile']);
+    expect(rows(exportPlan(booking(), { screens: ['home', 'form'], frames: ['desktop'] }).pages)).toEqual(['1 Home desktop', '2 Form desktop']);
   });
 
   it('leaves out a frame a drawing has no page for, and the page numbers follow', () => {
     const s = booking();
     s.screens[0]!.variants[0]!.frames = frames('Home', ['desktop']);
     const plan = exportPlan(s, ALL);
-    expect(rows(plan.pages)).toEqual(['2 Home desktop', '3 Form desktop', '4 Form mobile']);
-    expect(plan.screens.map((x) => x.firstPage)).toEqual([2, 3]);
+    expect(rows(plan.pages)).toEqual(['1 Home desktop', '2 Form desktop', '3 Form mobile']);
+    expect(plan.screens.map((x) => x.firstPage)).toEqual([1, 2]);
   });
 
   it('uses the version an approved screen was approved at, even with a newer one chosen', () => {
@@ -100,8 +108,8 @@ describe('the export plan: pages in the screen list\'s order', () => {
 
   it('"Approved screens only" (the approved ids) gives only Home\'s Desktop and Mobile pages', () => {
     const plan = exportPlan(booking(), { screens: ['home'], frames: ['desktop', 'mobile'] });
-    expect(rows(plan.pages)).toEqual(['2 Home desktop', '3 Home mobile']);
-    expect(plan.screens).toEqual([{ id: 'home', name: 'Home', firstPage: 2, options: 1, approved: true }]);
+    expect(rows(plan.pages)).toEqual(['1 Home desktop', '2 Home mobile']);
+    expect(plan.screens).toEqual([{ id: 'home', name: 'Home', firstPage: 1, options: 1, approved: true }]);
   });
 
   it('refuses in plain words: no frame, a frame or a screen the sketch does not have, and a choice that makes no page', () => {
@@ -123,13 +131,13 @@ describe('the export plan: all variants', () => {
 
   it('on, gives the draft Form three pages per frame in letter order, each with its letter, name and idea', () => {
     const plan = exportPlan(booking(), { ...ALL, allVariants: true });
-    expect(rows(plan.pages)).toEqual(['2 Home desktop', '3 Home mobile', '4 Form desktop A', '5 Form desktop B', '6 Form desktop C', '7 Form mobile A', '8 Form mobile B', '9 Form mobile C']);
+    expect(rows(plan.pages)).toEqual(['1 Home desktop', '2 Home mobile', '3 Form desktop A', '4 Form desktop B', '5 Form desktop C', '6 Form mobile A', '7 Form mobile B', '8 Form mobile C']);
     expect(plan.pages[3]!.option).toEqual({ letter: 'B', name: 'Split steps', idea: 'One question per step.' });
     expect(plan.pages[3]!.html).toContain('Form B desktop');
     expect(plan.pages[4]!.html).toContain('Form C desktop');
     expect(plan.screens.map((s) => [s.name, s.firstPage, s.options])).toEqual([
-      ['Home', 2, 1],
-      ['Form', 4, 3],
+      ['Home', 1, 1],
+      ['Form', 3, 3],
     ]);
   });
 
@@ -140,7 +148,7 @@ describe('the export plan: all variants', () => {
     home.chosen = 1;
     home.approved = { version: 1, at: '2026-11-20T10:00:00.000Z' };
     const plan = exportPlan(s, { screens: ['home'], frames: ['desktop', 'mobile'], allVariants: true });
-    expect(rows(plan.pages)).toEqual(['2 Home desktop', '3 Home mobile']);
+    expect(rows(plan.pages)).toEqual(['1 Home desktop', '2 Home mobile']);
     expect(plan.pages[0]!.html).toContain('Home A desktop');
   });
 
@@ -150,15 +158,15 @@ describe('the export plan: all variants', () => {
     s.screens[1]!.variants = [variant(2, 'Form B', ask('B', 'Split steps', 'One question per step.'))];
     s.screens.push(screen('done', 'Done', { order: 4, chosen: 1, variants: [variant(1, 'Done')] }));
     const plan = exportPlan(s, { screens: ['home', 'form', 'done'], frames: ['desktop', 'mobile'], allVariants: true });
-    expect(rows(plan.pages)).toEqual(['2 Home desktop', '3 Home mobile', '4 Form desktop', '5 Form mobile', '6 Done desktop', '7 Done mobile']);
+    expect(rows(plan.pages)).toEqual(['1 Home desktop', '2 Home mobile', '3 Form desktop', '4 Form mobile', '5 Done desktop', '6 Done mobile']);
     expect(plan.pages.every((p) => !p.option)).toBe(true);
 
     // With Form's three variants back, Done's pages move along by four.
     const three = exportPlan({ ...booking(), screens: [...booking().screens, s.screens[3]!] }, { screens: ['home', 'form', 'done'], frames: ['desktop', 'mobile'], allVariants: true });
     expect(three.screens.map((x) => [x.name, x.firstPage])).toEqual([
-      ['Home', 2],
-      ['Form', 4],
-      ['Done', 10],
+      ['Home', 1],
+      ['Form', 3],
+      ['Done', 9],
     ]);
   });
 });
@@ -196,7 +204,7 @@ describe('the export plan reads what is saved, and writes nothing', () => {
       ['Confirm', 'approved'],
     ]);
     const plan = exportPlan(sketch, { screens: sketch.screens.map((s) => s.id), frames: sketch.frames, allVariants: true });
-    expect(rows(plan.pages)).toEqual(['2 Home desktop', '3 Home mobile', '4 Form desktop A', '5 Form desktop B', '6 Form desktop C', '7 Form mobile A', '8 Form mobile B', '9 Form mobile C', '10 Confirm desktop', '11 Confirm mobile']);
+    expect(rows(plan.pages)).toEqual(['1 Home desktop', '2 Home mobile', '3 Form desktop A', '4 Form desktop B', '5 Form desktop C', '6 Form mobile A', '7 Form mobile B', '8 Form mobile C', '9 Confirm desktop', '10 Confirm mobile']);
     expect(plan.pages[3]!.option).toEqual({ letter: 'B', name: 'Split steps', idea: 'One question per step, with a clear Next.' });
     expect(files()).toEqual(before);
   });
@@ -207,16 +215,15 @@ describe('the export plan reads what is saved, and writes nothing', () => {
     const arabic = readSketch(bp, 'arabic-booking')!;
     expect(arabic.name).toBe('الحجز');
     const plan = exportPlan(arabic, { screens: arabic.screens.map((s) => s.id), frames: arabic.frames });
-    expect(rows(plan.pages)).toEqual(['2 نموذج الحجز desktop', '3 نموذج الحجز mobile', '4 تأكيد الحجز desktop', '5 تأكيد الحجز mobile']);
+    expect(rows(plan.pages)).toEqual(['1 نموذج الحجز desktop', '2 نموذج الحجز mobile', '3 تأكيد الحجز desktop', '4 تأكيد الحجز mobile']);
     expect(plan.pages[0]!.html).toContain('dir="rtl"');
   });
 });
 
 describe('the print document, made for clients', () => {
-  const day = new Date('2026-11-24T12:00:00Z');
   const doc = (allVariants: boolean, heights: number[] = []) => {
     const plan = exportPlan(booking(), { ...ALL, allVariants });
-    return printDocument(plan, heights, { project: 'Clinic Booking', date: day });
+    return printDocument(plan, heights);
   };
   /** The words a reader sees: the document without its tags and the screens inside their sealed frames. */
   const visible = (d: string) => d.replace(/srcdoc="[^"]*"/g, '').replace(/<style>[\s\S]*?<\/style>/, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -229,19 +236,19 @@ describe('the print document, made for clients', () => {
     }
   });
 
-  it('has a plain cover: the project small at the top, the sketch as the title, the date, the number of screens, the list with page numbers', () => {
-    const words = visible(doc(false));
-    expect(words).toContain('Clinic Booking Booking 24 November 2026 · 2 screens');
-    expect(doc(false)).toMatch(/<p class="project"><bdi>Clinic Booking<\/bdi><\/p>\s*<h1 dir="auto">Booking<\/h1>/);
-    expect(doc(false)).toContain('<p class="facts"><bdi>24 November 2026 · 2 screens</bdi></p>');
-    expect(words).toMatch(/Home 2 Form 4/);
-    expect(doc(false)).toContain('@page cover { size: 794px 1123px; margin: 0 }');
-  });
-
-  it('names a screen with its variants in the file "Form (3 options)" on the cover, with its first page number', () => {
-    const d = doc(true);
-    expect(visible(d)).toMatch(/Home 2 Form \(3 options\) 4/);
-    expect(visible(doc(false))).not.toContain('options');
+  it('US-60 done when 1: has no cover: three screens give three pages, and the first page is the first screen', () => {
+    const s = booking();
+    s.screens[2] = screen('done', 'Done', { order: 3, chosen: 1, variants: [variant(1, 'Done')] });
+    const d = printDocument(exportPlan(s, { screens: ['home', 'form', 'done'], frames: ['desktop'] }), []);
+    // One section, and one page size, per screen: nothing before the first screen.
+    expect(d.match(/<section /g)).toHaveLength(3);
+    expect(d.match(/@page /g)).toHaveLength(3);
+    expect(d).not.toContain('class="cover"');
+    expect(d).not.toContain('@page cover');
+    expect(d).toMatch(/<body>\s*<section class="pg" style="page: s0;[^"]*">\s*<div class="fit"[^>]*>\s*<div class="strip"[^>]*><p class="where"><span class="nm" dir="auto">Home<\/span>/);
+    // No sketch name as a title and no page count.
+    expect(visible(d)).not.toMatch(/3 screens|options|November/);
+    expect(d).not.toContain('<h1');
   });
 
   it('puts the screen\'s name and frame on each page, and "Option B: Split steps" with its idea on a variant\'s page', () => {
@@ -278,27 +285,22 @@ describe('the print document, made for clients', () => {
     expect(d).toMatch(/zoom: 0\.4/);
   });
 
-  it('shows Arabic names and ideas with dir="auto", fonts that show Arabic, and a right-to-left cover for an Arabic sketch', () => {
+  it('shows Arabic names and ideas with dir="auto" and fonts that show Arabic', () => {
     const s = booking();
     s.name = 'الحجز';
     s.screens[1]!.name = 'نموذج الحجز';
     s.screens[1]!.variants[1]!.idea = 'سؤال واحد في كل خطوة';
-    const d = printDocument(exportPlan(s, { ...ALL, allVariants: true }), [], { project: 'عيادة النور', date: day });
-    expect(d).toContain('<section class="cover" dir="rtl"');
-    expect(d).toContain('<p class="project"><bdi>عيادة النور</bdi></p>');
-    expect(d).toContain('<h1 dir="auto">الحجز</h1>');
-    expect(d).toContain('<span class="nm" dir="auto">نموذج الحجز (3 options)</span>');
+    const d = printDocument(exportPlan(s, { ...ALL, allVariants: true }), []);
     expect(d).toContain('<span class="nm" dir="auto">نموذج الحجز</span><span class="fr">Desktop</span>');
     expect(d).toContain('<p class="idea" dir="auto">سؤال واحد في كل خطوة</p>');
     expect(d).toContain('<title>الحجز</title>');
     expect(d).toContain('"Noto Sans Arabic"');
-    expect(doc(false)).toContain('<section class="cover" dir="ltr"');
   });
 
   it('keeps names safe: a name with HTML in it is shown as text', () => {
     const s = booking();
     s.name = '<b>Booking</b> & co';
-    const d = printDocument(exportPlan(s, ALL), [], { project: 'P', date: day });
+    const d = printDocument(exportPlan(s, ALL), []);
     expect(d).toContain('&lt;b&gt;Booking&lt;/b&gt; &amp; co');
     expect(d).not.toContain('<b>Booking</b>');
   });

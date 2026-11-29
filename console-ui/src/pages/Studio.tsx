@@ -28,6 +28,10 @@ import { SketchMenu } from './studio/SketchMenu';
 import { NewSketchButton, StartSketch } from './studio/StartSketch';
 import { DesignSystemsSkeleton, SketchesSkeleton } from './studio/Skeletons';
 import { useMarkStudioSeen } from '../lib/studio-seen';
+import { designSystemsFuture } from '../lib/studio-future';
+
+/** A Studio tab that is Future (US-60, AB-185.1): faded, with the Future pill, and it does not open. */
+const isFutureTab = (t: StudioTab) => t === 'systems' && designSystemsFuture();
 
 /* ── Studio: the project's sketches and design systems ──
    The tab the person last used stays in this browser tab, one per project (lib/studio). Both tabs read from the board
@@ -38,31 +42,55 @@ export function StudioPage({ project = PROJECT ?? '' }: { project?: string }) {
   // Opening any Studio page, a sketch from a link too, takes the sidebar's New away (AB-178.1).
   useMarkStudioSeen(project);
   const [tab, setTab] = useState<StudioTab>(() => readStudioTab(project));
+  // New sketch's start page over the cards (US-08): this page's own choice, saved nowhere.
+  const [starting, setStarting] = useState(false);
+  const list = useSketches(project);
   const pick = (t: StudioTab) => {
+    // A tab that is Future (US-60, AB-185.1) does not open.
+    if (isFutureTab(t)) return;
     setTab(t);
     saveStudioTab(project, t);
   };
+  // New sketch sits in the tabs row, at its other end (US-60): on Sketches, once there are cards to start over.
+  const newSketch = tab === 'sketches' && !starting && (list.data?.sketches.length ?? 0) > 0;
 
   return (
     <>
-      {/* The title, then the two tabs as one segmented control, the selected one raised (US-53). */}
+      {/* The title, then the two tabs as one segmented control, the selected one raised (US-53), and New sketch at the
+          row's other end (US-60). The row wraps on a narrow window, so nothing overlaps. */}
       <div className="top studio-top">
         <h1>Studio</h1>
         <div className="seg studio-seg" role="tablist" aria-label="Studio">
-          {STUDIO_TABS.map((t) => (
-            <button key={t.id} id={`studio-tab-${t.id}`} type="button" role="tab" aria-selected={tab === t.id} aria-controls="studio-panel" className={tab === t.id ? 'on' : ''} onClick={() => pick(t.id)}>
-              {t.label}
-            </button>
-          ))}
+          {STUDIO_TABS.map((t) =>
+            isFutureTab(t.id) ? (
+              <button key={t.id} id={`studio-tab-${t.id}`} type="button" role="tab" aria-selected={false} aria-disabled="true" className="studio-tab-future" title="Coming in a later version" onClick={() => pick(t.id)}>
+                {t.label}
+                <span className="sk-future">Future</span>
+              </button>
+            ) : (
+              <button key={t.id} id={`studio-tab-${t.id}`} type="button" role="tab" aria-selected={tab === t.id} aria-controls="studio-panel" className={tab === t.id ? 'on' : ''} onClick={() => pick(t.id)}>
+                {t.label}
+              </button>
+            ),
+          )}
         </div>
+        {newSketch && (
+          <div className="studio-top-end">
+            <NewSketchButton onClick={() => setStarting(true)} />
+          </div>
+        )}
       </div>
       <div className="scroll">
         <div className="page" id="studio-panel" role="tabpanel" aria-labelledby={`studio-tab-${tab}`}>
-          {tab === 'systems' ? <DesignSystems project={project} /> : <Sketches project={project} onSetUpDesignSystem={() => pick('systems')} />}
+          {tab === 'systems' ? <DesignSystems project={project} /> : <Sketches project={project} starting={starting} onStarting={setStarting} onSetUpDesignSystem={() => pick('systems')} />}
         </div>
       </div>
     </>
   );
+}
+
+function useSketches(project: string) {
+  return useQuery({ queryKey: sketchesKey(project), queryFn: () => api<{ sketches: SketchRow[] }>(SKETCHES_PATH) });
 }
 
 function useDesignSystems(project: string) {
@@ -71,14 +99,14 @@ function useDesignSystems(project: string) {
 
 /**
  * The Sketches tab: the start page while the project has no sketch, then a card per sketch, newest edit first (US-06).
- * New sketch (US-08) opens the same start page over the cards; it is this page's own choice and saves nothing.
+ * New sketch (US-08), in the tabs row (US-60), opens the same start page over the cards; it is this page's own choice
+ * and saves nothing.
  */
-function Sketches({ project, onSetUpDesignSystem }: { project: string; onSetUpDesignSystem: () => void }) {
-  const list = useQuery({ queryKey: sketchesKey(project), queryFn: () => api<{ sketches: SketchRow[] }>(SKETCHES_PATH) });
+function Sketches({ project, starting, onStarting, onSetUpDesignSystem }: { project: string; starting: boolean; onStarting(on: boolean): void; onSetUpDesignSystem: () => void }) {
+  const list = useSketches(project);
   const systems = useDesignSystems(project);
   // A refused Duplicate, in the server's words, until the next action.
   const [problem, setProblem] = useState<string | null>(null);
-  const [starting, setStarting] = useState(false);
   if (list.isPending) return <SketchesSkeleton />;
   if (list.isError) return <p className="note bad">{list.error.message}</p>;
   const sketches = list.data.sketches;
@@ -88,13 +116,10 @@ function Sketches({ project, onSetUpDesignSystem }: { project: string; onSetUpDe
     // The design systems give the start page's chips (US-08): the default one and its frames.
     // Until they are read (or when they cannot be), Send leaves them to the server: the default and its frames.
     const listed = systems.isSuccess ? systems.data.designSystems : undefined;
-    return <StartSketch project={project} noDesignSystem={noDesignSystem} onSetUpDesignSystem={onSetUpDesignSystem} systems={listed} onBack={sketches.length ? () => setStarting(false) : undefined} />;
+    return <StartSketch project={project} noDesignSystem={noDesignSystem} onSetUpDesignSystem={onSetUpDesignSystem} systems={listed} onBack={sketches.length ? () => onStarting(false) : undefined} />;
   }
   return (
     <>
-      <div className="sk-toolbar">
-        <NewSketchButton onClick={() => setStarting(true)} />
-      </div>
       {problem && (
         <p className="note bad sk-problem" role="alert">
           {problem}
@@ -132,9 +157,12 @@ function SketchCardView({ project, sketch, onProblem }: { project: string; sketc
             <span className="sk-card-screens">{screensText(screens)}</span>
             {approved && <span className="sk-card-approved">{approved}</span>}
           </span>
-          <span className="sk-card-ds" dir="auto">
-            {designSystem ?? 'No design system'}
-          </span>
+          {/* Hidden while design systems are Future (US-60, AB-185.1). */}
+          {!designSystemsFuture() && (
+            <span className="sk-card-ds" dir="auto">
+              {designSystem ?? 'No design system'}
+            </span>
+          )}
           {edited && (
             <span className="sk-card-edited" dir="auto">
               {edited}

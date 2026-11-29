@@ -6,6 +6,7 @@ import { PROJECT, api } from '../../api/client';
 import { askCards, chatsKey, emptyScreenText, frameName, isApproved, lookingAtText, readWorkspaceView, saveStudioTab, saveWorkspaceView, sketchKey, sketchesKey, type ConversationData, type SketchFull, type WorkspaceView } from '../../lib/studio';
 import { draftsFor, type DraftsView } from '../../lib/studio-work';
 import { ChatPanel } from './ChatPanel';
+import { designSystemsFuture } from '../../lib/studio-future';
 import { DraftFrames, PageFrame } from './DraftFrames';
 import { PrototypeView } from './PrototypeView';
 import { ScreenApproval } from './ScreenApproval';
@@ -154,7 +155,8 @@ export function SketchWorkspace({ project, id }: { project: string; id: string }
             ))}
           </div>
         )}
-        {s && <span className="note ws-follows">{s.designSystem ? `Follows ${s.designSystem.name ?? s.designSystem.id}` : 'Follows no design system'}</span>}
+        {/* Hidden while design systems are Future (US-60, AB-185.1); the sketch keeps the one it follows. */}
+        {s && !designSystemsFuture() && <span className="note ws-follows">{s.designSystem ? `Follows ${s.designSystem.name ?? s.designSystem.id}` : 'Follows no design system'}</span>}
         <span className="grow" />
         {s && (
           <SketchMenu

@@ -1,11 +1,8 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import type { Context, Hono } from 'hono';
 import type { BoardPaths } from '../../board/store.js';
-import type { SquadPaths } from '../../core/paths.js';
 import { exportPlan, readSketch, type ExportPlan } from '../../board/studio.js';
 import { StudioNotFound } from '../../board/studio-actions.js';
-import { loadConfig } from '../../core/config.js';
 import { writeLog } from '../../core/app-log.js';
 import { ShotsUnavailable } from '../../engine/shots.js';
 import { makeSketchPdf } from '../../engine/studio-pdf.js';
@@ -50,20 +47,7 @@ export function attachmentOf(file: string): string {
   return `attachment; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(file)}`;
 }
 
-/** The project's name for the cover: its settings say it, or else its folder's name. */
-function projectName(paths: SquadPaths): string {
-  try {
-    if (fs.existsSync(paths.configFile)) {
-      const name = loadConfig(paths.configFile).project?.name;
-      if (typeof name === 'string' && name.trim()) return name.trim();
-    }
-  } catch {
-    // A settings file that cannot be read: the folder's name.
-  }
-  return path.basename(paths.root);
-}
-
-export function mountStudioExportApi(app: Hono, paths: SquadPaths, bp: BoardPaths, h: { run: Run; body: Body }): void {
+export function mountStudioExportApi(app: Hono, bp: BoardPaths, h: { run: Run; body: Body }): void {
   app.post('/api/v1/studio/sketches/:id/export/pdf', async (c) => {
     const id = c.req.param('id');
     const key = `${bp.root}\u0000${id}`;
@@ -83,7 +67,7 @@ export function mountStudioExportApi(app: Hono, paths: SquadPaths, bp: BoardPath
       }
       let pdf: Buffer;
       try {
-        pdf = await makeSketchPdf(plan, { project: projectName(paths), signal: c.req.raw.signal });
+        pdf = await makeSketchPdf(plan, { signal: c.req.raw.signal });
       } catch (err) {
         if (err instanceof ShotsUnavailable) {
           writeLog({ level: 'warn', text: `Export sketch to PDF: ${err.detail}` });

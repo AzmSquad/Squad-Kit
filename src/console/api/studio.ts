@@ -323,7 +323,7 @@ export function mountStudioApi(app: Hono, opts: { paths: SquadPaths }): void {
   mountStudioChatApi(app, bp, { run, body });
 
   /* ── Export sketch to PDF (US-46, AB-171.1): the PDF itself, made in memory ── */
-  mountStudioExportApi(app, opts.paths, bp, { run, body });
+  mountStudioExportApi(app, bp, { run, body });
 
   /* ── The sketch's prototype (US-54, AB-179.1): its links and start screen, and Generate ── */
   mountStudioPrototypeApi(app, bp, { run, body });

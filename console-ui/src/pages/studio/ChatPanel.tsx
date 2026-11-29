@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, typ
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowUp, Check, ImagePlus, Lock, LockOpen, MessageSquarePlus, Sparkles, X } from 'lucide-react';
 import { api, assetUrl, send } from '../../api/client';
+import { designSystemsFuture } from '../../lib/studio-future';
 import {
   DESIGN_SYSTEMS_PATH,
   MAX_PICTURES,
@@ -216,8 +217,9 @@ export function ChatPanel({ project, kind, id, lookingAt, look, stamp, onAnswere
   const last = [...messages].reverse().find((m) => m.role !== 'action');
   const unanswered = !working && last?.role === 'person';
   const rows = list.data?.conversations ?? [];
-  // Variants were asked for with no design system (US-17): the person's words, to ask again or to skip with.
-  const needsSystem = kind === 'sketch' && !working && last?.role === 'designer' && last.kind === 'needs-design-system';
+  // Variants were asked for with no design system (US-17): the person's words, to ask again or to skip with. Never
+  // while design systems are Future (US-60, AB-185.1): the Designer does not stop to ask for one then.
+  const needsSystem = kind === 'sketch' && !designSystemsFuture() && !working && last?.role === 'designer' && last.kind === 'needs-design-system';
   const askedFor = needsSystem ? [...messages].reverse().find((m) => m.role === 'person')?.text : undefined;
 
   return (

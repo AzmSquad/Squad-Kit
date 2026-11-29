@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * US-57 Show the work while the AI Designer draws (AB-182.1), on the board: the steps as a list with the time so far,
@@ -34,6 +34,11 @@ const { StudioPage } = await board('src/pages/Studio.tsx');
 const { PrototypeView } = await board('src/pages/studio/PrototypeView.tsx');
 const R = await board('src/lib/studio-reveal.ts');
 const W = await board('src/lib/studio-work.ts');
+const Future = await board('src/lib/studio-future.ts');
+// These checks are for design systems in use: they hold again when design systems come back (US-60, AB-185.1).
+// The US-60 checks turn the switch back on for themselves.
+beforeAll(() => void (Future.STUDIO_FUTURE.designSystems = false));
+afterAll(() => void (Future.STUDIO_FUTURE.designSystems = true));
 const h = React.createElement;
 
 const BASE = '/p/mawid/api/v1/studio';

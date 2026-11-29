@@ -1339,6 +1339,17 @@ ul.ticketnotes .grow, .addnote .grow { flex: 1; }
 .studio-top h1 { margin-right: 6px; }
 .studio-seg { flex: none; width: fit-content; }
 .studio-seg button { padding: 6px 14px; font-size: 13.5px; }
+/* US-60: New sketch at the row's other end. The row grows and wraps on a narrow window, so nothing overlaps. */
+.studio-top { height: auto; min-height: 64px; flex-wrap: wrap; row-gap: 10px; padding-top: 10px; padding-bottom: 10px; }
+.studio-top-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+/* A phone-sized window: New sketch goes on its own line under the tabs, lined up with their left edge. */
+@media (max-width: 760px) {
+  .studio-top-end { margin-left: 0; flex-basis: 100%; justify-content: flex-start; }
+}
+/* A tab that is Future (US-60, AB-185.1): faded, with the one Future pill beside its name, and it does not open. */
+.studio-seg button.studio-tab-future { display: inline-flex; align-items: center; gap: 7px; color: var(--dim); cursor: default; }
+.studio-seg button.studio-tab-future:hover { color: var(--dim); }
+.studio-tab-future .sk-future { margin-left: 0; }
 /* An empty tab: centred like the start page, with only its short message (US-53). */
 .studio-empty { max-width: 760px; margin: 48px auto 24px; text-align: center; }
 /* The start page and an empty tab centre across the whole content area, as in the prototype. */
@@ -1377,7 +1388,6 @@ button.sk-opt:hover:not(:disabled) { border-color: var(--line-strong); }
 .sk-ds-menu button { display: block; width: 100%; text-align: start; padding: 8px 10px; border-radius: 8px; font-size: 14px; color: var(--text); }
 .sk-ds-menu button:hover, .sk-ds-menu button[aria-checked='true'] { background: var(--accent-soft); }
 .sk-ds-more { font-size: 12.5px; color: var(--dim); }
-.sk-toolbar { display: flex; justify-content: flex-end; margin-bottom: 14px; }
 .sk-new { display: inline-flex; align-items: center; gap: 6px; }
 .sk-start-back { align-self: flex-start; }
 .sk-run { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }

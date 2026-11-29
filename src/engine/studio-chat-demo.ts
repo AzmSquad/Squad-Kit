@@ -4,6 +4,7 @@ import type { BoardPaths } from '../board/store.js';
 import { readDesignSystem, type Sketch } from '../board/studio.js';
 import { readConversation } from '../board/studio-chats.js';
 import { sketchNameFrom } from '../board/studio-start.js';
+import { designSystemToFollow } from '../board/studio-future.js';
 import type { ChatOptions, ChatTurn, ChatWorker } from './studio-chat.js';
 import { DEFAULT_ASK_VARIANTS, type ChatLanguage, type ChatSort } from './studio-chat-prompts.js';
 
@@ -157,7 +158,7 @@ export function demoSort(text: string, language: ChatLanguage, lastReply: string
   const question = /[?؟]/.test(t) || /^(why|which|what|how|who|when|where|is|are|does|do|can|should)\b|^(لماذا|أي|ما|ماذا|كيف|هل|متى|أين)(?=\s|$)/.test(t);
   if (question && !yes) {
     let reply = T(language, 'Good question. This is the sample board, so my answers are fixed, but nothing changed: this was just my view.', 'سؤال جيد. هذه لوحة تجريبية، فإجاباتي ثابتة، لكن لم يتغير شيء: هذا رأيي فقط.');
-    if (/colou?r|blue|لون|أزرق/.test(t)) reply = T(language, 'The blue is the main colour of the design system: it marks the one thing to do on the page, and it is dark enough to read on white. Nothing changed, this was just my view.', 'الأزرق هو اللون الرئيسي في نظام التصميم: يميّز الشيء الوحيد المطلوب في الصفحة، وهو داكن بما يكفي ليُقرأ على الأبيض. لم يتغير شيء، هذا رأيي فقط.');
+    if (/colou?r|blue|لون|أزرق/.test(t)) reply = T(language, 'The blue is the main colour of these screens: it marks the one thing to do on the page, and it is dark enough to read on white. Nothing changed, this was just my view.', 'الأزرق هو اللون الرئيسي في هذه الشاشات: يميّز الشيء الوحيد المطلوب في الصفحة، وهو داكن بما يكفي ليُقرأ على الأبيض. لم يتغير شيء، هذا رأيي فقط.');
     else if (/older|variant|elder|كبار|نسخة/.test(t)) reply = T(language, 'I would pick the one-page variant: everything is visible at once and there is one main button. Step by step is better when there are many days to choose from. Nothing changed, this was just my view.', 'أختار نسخة الصفحة الواحدة: كل شيء ظاهر مرة واحدة وفيها زر رئيسي واحد. الخطوات أفضل عندما تكثر الأيام. لم يتغير شيء، هذا رأيي فقط.');
     return { kind: 'answer', reply };
   }
@@ -201,7 +202,7 @@ export function demoNewScreenSort(text: string, language: ChatLanguage, lastRepl
     screens: [{ id: newScreen.id, name, change: text.trim() || 'Draw the screen in the picture.', ...(from ? { from: from.id } : {}) }],
     reply: from
       ? T(language, `I will start the new screen from a copy of ${from.name} and draw ${variants} variants of it.`, `سأبدأ الشاشة الجديدة من نسخة من "${from.name}" وأرسم ${variants} من نسخها.`)
-      : T(language, `I will draw ${variants === 1 ? '1 variant' : `${variants} variants`} of the new screen, in the sketch's design system.`, `سأرسم ${variants} من نسخ الشاشة الجديدة بنظام تصميم المخطط.`),
+      : T(language, `I will draw ${variants === 1 ? '1 variant' : `${variants} variants`} of the new screen.`, `سأرسم ${variants} من نسخ الشاشة الجديدة.`),
   };
 }
 
@@ -393,8 +394,10 @@ export function demoWorker(bp: BoardPaths, turn: ChatTurn, sketch: Sketch | null
       if (w.variant) {
         // A variant of an ask (US-17): in the design system's own look, with its name and idea. "Red" in the message
         // paints variant B's button a red the design system lacks, so its card shows the warning.
-        const ds = sketch?.designSystem ? readDesignSystem(bp, sketch.designSystem.id) : null;
-        const tokens = ds?.versions.find((v) => v.version === sketch!.designSystem!.version)?.tokens ?? null;
+        // None while design systems are Future (AB-185.1): plain styles then, as for a sketch with none.
+        const follows = designSystemToFollow(sketch);
+        const ds = follows ? readDesignSystem(bp, follows.id) : null;
+        const tokens = ds?.versions.find((v) => v.version === follows!.version)?.tokens ?? null;
         const look = demoLook(tokens);
         const red = w.variant.n === 2 && /\bred\b|أحمر|احمر/i.test(turn.text);
         // A copy of another screen (US-11) shows what that screen shows.

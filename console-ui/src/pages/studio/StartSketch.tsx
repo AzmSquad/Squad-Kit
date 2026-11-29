@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowUp, ChevronDown, ChevronLeft, ImagePlus, Minus, Monitor, Plus, Smartphone, Sparkles, Tablet, X } from 'lucide-react';
 import { api, send } from '../../api/client';
+import { designSystemsFuture } from '../../lib/studio-future';
 import {
   APP_PICTURE_PATH,
   DEFAULT_VARIANTS,
@@ -250,8 +251,8 @@ export function StartSketch({ project, noDesignSystem, onSetUpDesignSystem, syst
           {appWhy}
         </p>
       )}
-      {/* A hint, never a gate: Send works the same with no design system. */}
-      {noDesignSystem && (
+      {/* A hint, never a gate: Send works the same with no design system. Hidden while design systems are Future. */}
+      {noDesignSystem && !designSystemsFuture() && (
         <p className="sk-ds">
           No design system yet.{' '}
           <button type="button" onClick={onSetUpDesignSystem}>
@@ -302,10 +303,14 @@ function StartChips({ systems, system, allFrames, frames, variants, disabled, on
   }, [open]);
 
   const many = (systems?.length ?? 0) > 1;
+  // While design systems are Future (US-60, AB-185.1) only the frame and variant chips show; the sketch still starts
+  // with the default design system's frames.
+  const showSystem = !designSystemsFuture();
   return (
     <div className="sk-follows" aria-label="What the AI Designer draws">
       <div className="sk-chips">
-        <span className="sk-follows-word">Follows</span>
+        {showSystem && <span className="sk-follows-word">Follows</span>}
+        {showSystem && (
         <div className="sk-ds-pick" ref={wrap}>
           <button
             type="button"
@@ -344,6 +349,7 @@ function StartChips({ systems, system, allFrames, frames, variants, disabled, on
             </div>
           )}
         </div>
+        )}
         {allFrames.map((f) => {
           const on = frames.includes(f);
           const last = on && frames.length === 1;

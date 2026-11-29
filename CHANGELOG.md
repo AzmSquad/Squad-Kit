@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Small Studio tidy-ups.** The exported PDF starts with the first screen: the cover page is gone. "New sketch" sits
+  in the same row as the Sketches and Design systems tabs, at its other end, and the row wraps on a narrow window. The
+  Design systems tab is faded with a "Future" mark and does not open; no design system shows in the Studio for now, and
+  the AI Designer draws without one. Sketches keep the design system they follow, so it comes back with the tab.
 - **A one-option screen is Option A in the prototype.** A screen drawn once, with no options, now shows in "In use"
   and in "Option A", so a sketch of one-drawing screens has the tabs "In use" and "Option A", and links to it work on
   Option A. It stays out of Option B and C, and a screen with options from an ask still shows that ask's own A.

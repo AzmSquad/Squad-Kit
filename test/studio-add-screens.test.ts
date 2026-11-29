@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,6 +29,11 @@ vi.mock('../src/modules/claude/direct.js', async (orig) => ({
 }));
 
 const { boardPaths, readMeta, writeMeta } = await import('../src/board/store.js');
+
+// These checks are for design systems in use: they hold again when design systems come back (US-60, AB-185.1).
+const { STUDIO_FUTURE } = await import('../src/board/studio-future.js');
+beforeAll(() => void (STUDIO_FUTURE.designSystems = false));
+afterAll(() => void (STUDIO_FUTURE.designSystems = true));
 const { seedDemoBoard } = await import('../src/board/demo.js');
 const studio = await import('../src/board/studio.js');
 const actions = await import('../src/board/studio-actions.js');

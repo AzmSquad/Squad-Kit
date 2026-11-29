@@ -38,13 +38,13 @@ afterAll(async () => {
 });
 
 describe.skipIf(!ready)('a real PDF from squad-kit\'s browser', () => {
-  it('prints the cover and one tall page per frame, in memory', async () => {
+  it('prints one tall page per frame and no cover (US-60), in memory', async () => {
     const plan = exportPlan(sketch, { screens: ['form'], frames: ['desktop', 'mobile'] });
-    const pdf = await makeSketchPdf(plan, { project: 'عيادة النور', browser: async () => (browser = await launchPlaywright({ dir })) });
+    const pdf = await makeSketchPdf(plan, { browser: async () => (browser = await launchPlaywright({ dir })) });
     const text = pdf.toString('latin1');
     expect(text.startsWith('%PDF-')).toBe(true);
-    expect(text.match(/\/Type\s*\/Page\b/g)).toHaveLength(3);
-    // The long screen (over 3,600 pixels) stays on one page, taller than the cover.
+    expect(text.match(/\/Type\s*\/Page\b/g)).toHaveLength(2);
+    // The long screen (over 3,600 pixels) stays on one page.
     const heights = [...text.matchAll(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/g)].map((m) => Number(m[2]));
     expect(Math.max(...heights)).toBeGreaterThan(2500);
   }, 120_000);

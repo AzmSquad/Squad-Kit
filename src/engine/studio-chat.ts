@@ -36,6 +36,7 @@ import {
   saveConversationSession,
 } from '../board/studio-chats.js';
 import { checkedStudioId, designSystemVersionDir } from '../board/studio-paths.js';
+import { STUDIO_FUTURE, asksForDesignSystem, designSystemToFollow } from '../board/studio-future.js';
 import { markSketchNamed, startMarkOf, type StartPicture } from '../board/studio-start.js';
 import type { AgentResult } from '../modules/ai-tool/types.js';
 import { screensProblem } from './answers.js';
@@ -180,13 +181,15 @@ function briefOf(bp: BoardPaths, turn: ChatTurn, sketch: Sketch | null): ChatBri
     const ds = readDesignSystem(bp, turn.owner.id)!;
     return { ...common, target: { kind: 'design-system', name: ds.name, version: ds.version, dir: relative(bp, designSystemVersionDir(bp, ds.id, ds.version)) } };
   }
-  const follows = sketch.designSystem ? readDesignSystem(bp, sketch.designSystem.id) : null;
+  // The design system to follow, none while design systems are Future (AB-185.1).
+  const ds = designSystemToFollow(sketch);
+  const follows = ds ? readDesignSystem(bp, ds.id) : null;
   const screenName = turn.lookingAt?.screen ? sketch.screens.find((s) => s.id === turn.lookingAt!.screen)?.name : undefined;
   const lookingAt = screenName || turn.lookingAt?.frame ? { ...(screenName ? { screen: screenName } : {}), ...(turn.lookingAt?.frame ? { frame: turn.lookingAt.frame } : {}) } : undefined;
   return {
     ...common,
     target: { kind: 'sketch', name: sketch.name, frames: sketch.frames, screens: sketch.screens.map((s) => ({ id: s.id, name: s.name, files: chosenFiles(bp, sketch, s.id), ...(s.status === 'approved' ? { approved: true } : {}) })) },
-    ...(follows && sketch.designSystem ? { designSystem: { name: follows.name, version: sketch.designSystem.version, dir: relative(bp, designSystemVersionDir(bp, follows.id, sketch.designSystem.version)) } } : {}),
+    ...(follows && ds ? { designSystem: { name: follows.name, version: ds.version, dir: relative(bp, designSystemVersionDir(bp, follows.id, ds.version)) } } : {}),
     ...(lookingAt ? { lookingAt } : {}),
   };
 }
@@ -319,7 +322,7 @@ async function drawVariants(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort
   if (!work.length) return { kind: 'answer', text: W.approved(locked) };
   const lockedWords = locked.length ? [W.approved(locked)] : [];
   const total = work.length * each;
-  const ds = sketch.designSystem;
+  const ds = designSystemToFollow(sketch);
   const tokensDir = ds ? relative(bp, designSystemVersionDir(bp, ds.id, ds.version)) : undefined;
   planVariants(o.progress, work, VARIANT_LETTERS.slice(0, each), first && total === 1);
   const done: AskScreen[] = work.map((w) => ({ ...(w.screen ? { id: w.screen } : {}), name: w.name, variants: [] }));
@@ -372,10 +375,10 @@ async function drawVariants(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort
   const oneScreen = new Set(saved.saved.map((s) => s.screen)).size === 1;
   const label = (s: { screen: string; letter: string; name: string }) => `${oneScreen ? '' : `${nameOf(s.screen)} `}${s.letter} · ${s.name}`;
   const list = saved.saved.map(label).join(', ');
-  // What the token check found, as it was saved (AB-142.1).
+  // What the token check found, as it was saved (AB-142.1). Not said while design systems are Future (AB-185.1).
   const checks: string[] = [];
   let plain = false;
-  for (const s of saved.saved) {
+  for (const s of STUDIO_FUTURE.designSystems ? [] : saved.saved) {
     const v = saved.sketch.screens.find((x) => x.id === s.screen)?.variants.find((x) => x.version === s.version);
     if (v?.noDesignSystem) plain = true;
     if (v?.warnings?.length && v.checkedWith) checks.push(W.offTokens(label(s), v.checkedWith.name, v.warnings.map((x) => x.value).join(', ')));
@@ -408,7 +411,7 @@ async function drawNewScreen(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sor
   const W = WORDS[turn.language];
   const work = workOf(sketch, sort, newScreen);
   if (!work.some((w) => w.naming)) return null;
-  if (!sketch.designSystem && !turn.plainStyles) return { reply: { kind: 'needs-design-system', text: W.needsDesignSystem(sketch.name) }, named: null };
+  if (asksForDesignSystem(sketch, turn.plainStyles)) return { reply: { kind: 'needs-design-system', text: W.needsDesignSystem(sketch.name) }, named: null };
   const reply = await drawVariants(bp, turn, sketch, sort, work, variantsAsked(sort) ?? DEFAULT_ASK_VARIANTS, worker, o);
   // Said only when the screen was drawn, and so named, with the name as saved.
   const saved = reply.saved?.find((s) => s.screen === newScreen.id);
@@ -523,11 +526,12 @@ export async function answerChatTurn(bp: BoardPaths, turn: ChatTurn, given: Chat
         named = drawn.named;
       } else if (sketch && variantsAsked(sort) !== null) {
         // Variants keep to the sketch's design system (US-17). With none selected, nothing is drawn: the board shows an
-        // alert to select one, or to skip, which sends the message again with plain styles, this once.
+        // alert to select one, or to skip, which sends the message again with plain styles, this once. While design
+        // systems are Future (AB-185.1) there is no stop: they are drawn from the brief and the project's own look.
         // Every screen asked for is approved (US-15): that is said first, since nothing would be drawn anyway.
         const open = withoutApproved(sketch, workOf(sketch, sort));
         if (!open.work.length) reply = { kind: 'answer', text: WORDS[turn.language].approved(open.locked) };
-        else if (!sketch.designSystem && !turn.plainStyles) reply = { kind: 'needs-design-system', text: WORDS[turn.language].needsDesignSystem(sketch.name) };
+        else if (asksForDesignSystem(sketch, turn.plainStyles)) reply = { kind: 'needs-design-system', text: WORDS[turn.language].needsDesignSystem(sketch.name) };
         else reply = await drawVariants(bp, turn, sketch, sort, workOf(sketch, sort), variantsAsked(sort)!, w, o);
       } else if (sketch) reply = await changeSketch(bp, turn, sketch, sort, w, o);
       else reply = await changeSystem(bp, turn, sort, w, o);

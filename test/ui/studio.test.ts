@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * The Studio (AB-127): its place in the sidebar, its page at /p/<project>/studio, and its two tabs. The last tab is kept
@@ -35,6 +35,11 @@ const S = await board('src/lib/studio.ts');
 const { StudioPage } = await board('src/pages/Studio.tsx');
 const { SketchWorkspacePage } = await board('src/pages/studio/SketchWorkspace.tsx');
 const Seen = await board('src/lib/studio-seen.ts');
+const Future = await board('src/lib/studio-future.ts');
+// These checks are for design systems in use: they hold again when design systems come back (US-60, AB-185.1).
+// The US-60 checks turn the switch back on for themselves.
+beforeAll(() => void (Future.STUDIO_FUTURE.designSystems = false));
+afterAll(() => void (Future.STUDIO_FUTURE.designSystems = true));
 const h = React.createElement;
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -324,7 +329,7 @@ describe('the Studio page', () => {
     // changes, each in its own file. The card menu (SketchMenu.tsx, US-46) also holds Export, which saves nothing.
     for (const file of ['console-ui/src/pages/Studio.tsx', 'console-ui/src/lib/studio.ts'])
       expect(read(file)).not.toMatch(/lib\/data|useAct|apiFetch|fetch\(|useMutation|\bsend\b|method:/);
-    expect([...read('console-ui/src/pages/Studio.tsx').matchAll(/from '([^']+)'/g)].map((m) => m[1])).toEqual(['react', '@tanstack/react-query', '@tanstack/react-router', '../api/client', '../lib/studio', './studio/SketchMenu', './studio/StartSketch', './studio/Skeletons', '../lib/studio-seen']);
+    expect([...read('console-ui/src/pages/Studio.tsx').matchAll(/from '([^']+)'/g)].map((m) => m[1])).toEqual(['react', '@tanstack/react-query', '@tanstack/react-router', '../api/client', '../lib/studio', './studio/SketchMenu', './studio/StartSketch', './studio/Skeletons', '../lib/studio-seen', '../lib/studio-future']);
   });
 });
 
@@ -1227,5 +1232,179 @@ describe('US-53 the screen tabs stay on one row', () => {
     await press([...page.querySelectorAll('[role="menuitem"]')].find((i: any) => i.textContent === 'Confirm'));
     expect(page.querySelector('.top .ws-status').textContent.replace(/\s+/g, ' ').trim()).toBe('v1 · Approved');
     expect(page.querySelector('.ws-bar .ws-version')).toBeNull();
+  });
+});
+
+describe('US-60 Small Studio tidy-ups: New sketch with the tabs, Design systems marked Future (AB-185.1)', () => {
+  // Design systems are Future, as the board ships now.
+  beforeEach(() => void (Future.STUDIO_FUTURE.designSystems = true));
+  afterEach(() => void (Future.STUDIO_FUTURE.designSystems = false));
+
+  const html = (words: string) => `<!doctype html><html><body><h1>${words}</h1></body></html>`;
+  const BRAND = { id: 'brand', version: 1, name: 'Brand' };
+  const brandCard = { id: 'brand', name: 'Brand', isDefault: true, version: 1, colors: ['#2563eb'], sketches: 1, frames: ['desktop', 'mobile'] };
+  const until = async (ok: () => boolean) => {
+    for (let i = 0; i < 100 && !ok(); i++) await act(() => new Promise((r) => setTimeout(r, 5)));
+  };
+  const press = async (el: any) => {
+    await act(async () => el.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })));
+    await settle();
+  };
+  const button = (name: string) => ([...page.querySelectorAll('button')] as any[]).find((b) => b.textContent.trim() === name);
+  const systemsTab = () => page.getElementById('studio-tab-systems') as any;
+  const css = read('console-ui/src/styles/app.css');
+  /** "Booking" follows Brand; its Form has variants A and B of one ask, B with a red Brand lacks. */
+  const booking = (more: Record<string, unknown> = {}) => {
+    sketches = [
+      {
+        id: 'booking',
+        name: 'Booking',
+        designSystem: BRAND,
+        stamp: 's1',
+        screens: [
+          {
+            id: 'form',
+            name: 'Form',
+            order: 1,
+            status: 'draft',
+            chosen: 1,
+            variants: [
+              { version: 1, frames: ['desktop'], html: { desktop: html('A') }, ask: 'ask-1', letter: 'A', name: 'One page', idea: 'Everything on one page.', checkedWith: BRAND, ...more },
+              { version: 2, frames: ['desktop'], html: { desktop: html('B') }, ask: 'ask-1', letter: 'B', name: 'Step by step', idea: 'Day, then time.', checkedWith: BRAND, warnings: [{ kind: 'color', value: '#dc2626' }], ...more },
+            ],
+          },
+        ],
+        card: { cover: null, screens: 1, approved: 0, designSystem: 'Brand', edited: null },
+      },
+    ] as never;
+  };
+
+  it('done when 2: "New sketch" sits in the tabs row, at its other end, and the row it had alone is gone', async () => {
+    booking();
+    await open('mawid');
+    const top = page.querySelector('.studio-top') as any;
+    expect([...top.children].map((el: any) => el.tagName + (el.className ? `.${el.className.split(' ').join('.')}` : ''))).toEqual(['H1', 'DIV.seg.studio-seg', 'DIV.studio-top-end']);
+    expect(top.querySelector('.studio-top-end').textContent.trim()).toBe('New sketch');
+    expect(page.querySelector('.sk-toolbar')).toBeNull();
+    expect(page.getElementById('studio-panel')!.querySelector('.sk-new')).toBeNull();
+    // At the row's far end, and the row wraps on a narrow window, growing instead of keeping its fixed height.
+    expect(css).toMatch(/\.studio-top-end \{ margin-left: auto;/);
+    expect(css).toMatch(/\.studio-top \{ height: auto; min-height: 64px; flex-wrap: wrap; row-gap: 10px;/);
+    expect(css).not.toContain('.sk-toolbar');
+    // On a phone-sized window it goes on its own line under the tabs, lined up with their left edge.
+    expect(css).toMatch(/@media \(max-width: 760px\) \{\s*\.studio-top-end \{ margin-left: 0; flex-basis: 100%; justify-content: flex-start; \}\s*\}/);
+    // It opens the start page over the cards and leaves the row while it is open; All sketches brings it back.
+    await press(button('New sketch'));
+    expect(page.querySelector('.sk-start textarea')).not.toBeNull();
+    expect(page.querySelector('.studio-top-end')).toBeNull();
+    await press(button('All sketches'));
+    expect(page.querySelector('.studio-top-end .sk-new')).not.toBeNull();
+    expect(changes).toEqual([]);
+  });
+
+  it('done when 2: no New sketch while the project has no sketch: the start page is already open', async () => {
+    await open('mawid');
+    expect(page.querySelector('.sk-start textarea')).not.toBeNull();
+    expect(page.querySelector('.studio-top .sk-new')).toBeNull();
+  });
+
+  it('done when 3: the Design systems tab is faded with a small "Future" pill, and a click keeps the page on Sketches', async () => {
+    booking();
+    systems = [brandCard];
+    await open('mawid');
+    const tab = systemsTab();
+    expect(tab.getAttribute('aria-disabled')).toBe('true');
+    expect(tab.getAttribute('aria-selected')).toBe('false');
+    expect(tab.className).toBe('studio-tab-future');
+    // The one Future pill of the export menu, beside the tab's name.
+    expect(tab.firstChild.textContent).toBe('Design systems');
+    expect(tab.querySelector('.sk-future').textContent).toBe('Future');
+    expect(css).toMatch(/\.studio-seg button\.studio-tab-future \{[^}]*color: var\(--dim\)/);
+    await press(tab);
+    expect(openTab()).toBe('Sketches');
+    expect(page.querySelector('.ds-cards')).toBeNull();
+    expect(page.querySelector('.sk-cards')).not.toBeNull();
+    expect(dom.window.sessionStorage.getItem(S.studioTabKey('mawid'))).toBeNull();
+  });
+
+  it('done when 3: a Design systems tab remembered from before opens on Sketches', async () => {
+    dom.window.sessionStorage.setItem(S.studioTabKey('mawid'), 'systems');
+    expect(S.readStudioTab('mawid')).toBe('sketches');
+    await open('mawid');
+    expect(openTab()).toBe('Sketches');
+    // When design systems come back, the remembered tab opens again.
+    Future.STUDIO_FUTURE.designSystems = false;
+    expect(S.readStudioTab('mawid')).toBe('systems');
+  });
+
+  it('done when 4: the start page shows no "Set up a design system" link and no design system chip; frames and variants stay', async () => {
+    await open('mawid');
+    await until(() => !!page.querySelector('.sk-chips .sk-frame'));
+    expect(page.querySelector('.sk-ds')).toBeNull();
+    expect(page.querySelector('.sk-ds-pick')).toBeNull();
+    expect(page.querySelector('.sk-follows-word')).toBeNull();
+    expect(page.querySelector('.sk-start')!.textContent).not.toMatch(/design system|Follows/i);
+    // With a design system saved, still no chip: only the frames and the variants.
+    systems = [brandCard];
+    await open('mawid');
+    await until(() => [...page.querySelectorAll('.sk-chips .sk-opt')].length === 3);
+    expect([...page.querySelectorAll('.sk-chips .sk-opt')].map((c: any) => c.textContent.trim())).toEqual(['Desktop', 'Mobile', '2 variants']);
+    expect(page.querySelector('.sk-start')!.textContent).not.toMatch(/design system|Follows|Brand/i);
+  });
+
+  it('done when 4: a sketch card names no design system', async () => {
+    booking();
+    await open('mawid');
+    expect(page.querySelectorAll('.sk-card')).toHaveLength(1);
+    expect(page.querySelector('.sk-card-ds')).toBeNull();
+    expect(page.querySelector('.sk-cards')!.textContent).not.toMatch(/Brand|design system/i);
+  });
+
+  it('done when 4: the sketch header has no "Follows …" label, and the variant cards no design system marks', async () => {
+    booking();
+    await open('mawid', '/studio/sketches/booking');
+    await until(() => page.querySelectorAll('.vc-card').length === 2);
+    expect(page.querySelector('.ws-follows')).toBeNull();
+    expect(page.querySelectorAll('.vc-warn')).toHaveLength(0);
+    booking({ checkedWith: undefined, warnings: undefined, noDesignSystem: true });
+    await open('mawid', '/studio/sketches/booking');
+    await until(() => page.querySelectorAll('.vc-card').length === 2);
+    expect(page.querySelectorAll('.vc-plain')).toHaveLength(0);
+    expect(page.body.textContent).not.toMatch(/Follows|Brand|design system/i);
+  });
+
+  it('done when 4: the chat shows no "No design system is selected" alert and no "Make one on the Design systems tab" line', async () => {
+    booking();
+    (sketches[0] as any).designSystem = null;
+    const messages = [
+      { role: 'person', text: 'Draw 2 variants of the Form screen', pictures: [] },
+      { role: 'designer', kind: 'needs-design-system', text: 'Nothing was drawn.', pictures: [] },
+    ];
+    const base = fetchSpy.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+    fetchSpy.mockImplementation(async (url: string, init: RequestInit = {}) => {
+      const json = (data: unknown) => new Response(JSON.stringify(data), { status: 200 });
+      if (url.endsWith('/booking/chats')) return json({ conversations: [{ id: 'main', startedAt: null, messages: 2, first: null, lastAt: null }], current: 'main' });
+      if (url.endsWith('/booking/chats/main')) return json({ id: 'main', owner: { kind: 'sketch', id: 'booking', name: 'Booking' }, startedAt: null, messages, working: null });
+      return base(url, init);
+    });
+    await open('mawid', '/studio/sketches/booking');
+    await until(() => page.querySelectorAll('.dc-msg, .dc-body p').length > 0);
+    for (let i = 0; i < 10; i++) await act(() => new Promise((r) => setTimeout(r, 5)));
+    expect(page.querySelector('.dc-alert')).toBeNull();
+    expect(page.body.textContent).not.toContain('No design system is selected');
+    expect(page.body.textContent).not.toContain('Make one on the Design systems tab');
+    expect(button('Select a design system')).toBeUndefined();
+  });
+
+  it('done when 5: the board keeps sending the saved design system untouched: nothing on the page changes it', async () => {
+    booking();
+    await open('mawid', '/studio/sketches/booking');
+    await until(() => page.querySelectorAll('.vc-card').length === 2);
+    expect(changes).toEqual([]);
+    // When design systems come back, the same sketch shows it again.
+    Future.STUDIO_FUTURE.designSystems = false;
+    await open('mawid', '/studio/sketches/booking');
+    await until(() => !!page.querySelector('.ws-follows'));
+    expect(page.querySelector('.ws-follows')!.textContent).toBe('Follows Brand');
   });
 });

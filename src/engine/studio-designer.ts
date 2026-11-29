@@ -17,6 +17,7 @@ import {
   type StudioItem,
 } from '../board/studio.js';
 import { chatsDir, designSystemVersionDir, frameFile } from '../board/studio-paths.js';
+import { designSystemToFollow } from '../board/studio-future.js';
 import { recordUsage } from '../board/usage.js';
 import { writeLog } from '../core/app-log.js';
 import { parallelLimit } from '../core/settings.js';
@@ -118,8 +119,10 @@ function relative(bp: BoardPaths, file: string): string {
 
 /** The brief of one run, from the Studio as it is now. */
 function briefOf(bp: BoardPaths, a: DesignerAsk, project: string, pictures: string[], sketch: Sketch | null, system: DesignSystem | null): DesignerBrief {
-  const follows = sketch?.designSystem ? readDesignSystem(bp, sketch.designSystem.id) : null;
-  const designSystem = sketch?.designSystem && follows ? { name: follows.name, version: sketch.designSystem.version, dir: relative(bp, designSystemVersionDir(bp, follows.id, sketch.designSystem.version)) } : undefined;
+  // The design system to follow, none while design systems are Future (AB-185.1); the sketch keeps the one it saved.
+  const ds = designSystemToFollow(sketch);
+  const follows = ds ? readDesignSystem(bp, ds.id) : null;
+  const designSystem = ds && follows ? { name: follows.name, version: ds.version, dir: relative(bp, designSystemVersionDir(bp, follows.id, ds.version)) } : undefined;
   const target: DesignerBrief['target'] = sketch
     ? {
         kind: 'sketch',

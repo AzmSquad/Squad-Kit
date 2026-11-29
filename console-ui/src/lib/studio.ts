@@ -9,6 +9,7 @@ import type { ChatDraftView, ChatStepView, ChatWorkingView, UnsavedView } from '
  */
 
 import { timeOf } from './studio-tabs';
+import { designSystemsFuture } from './studio-future';
 
 export type StudioTab = 'sketches' | 'systems';
 
@@ -22,10 +23,11 @@ export const studioTabKey = (project: string) => `squad-studio-tab:${project}`;
 
 const isTab = (v: unknown): v is StudioTab => STUDIO_TABS.some((t) => t.id === v);
 
-/** The tab this project's Studio opens on: Sketches the first time, and when the saved value is unknown or unreadable. */
+/** The tab this project's Studio opens on: Sketches the first time, when unknown or unreadable, and for Future tabs (US-60). */
 export function readStudioTab(project: string): StudioTab {
   try {
     const saved = sessionStorage.getItem(studioTabKey(project));
+    if (saved === 'systems' && designSystemsFuture()) return 'sketches';
     return isTab(saved) ? saved : 'sketches';
   } catch {
     return 'sketches';

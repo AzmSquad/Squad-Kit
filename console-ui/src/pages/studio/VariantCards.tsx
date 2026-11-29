@@ -3,6 +3,7 @@ import { AlertTriangle, Check } from 'lucide-react';
 import { send } from '../../api/client';
 import { VIEW_SIZES, frameLabel, isColorValue, pickPath, sealedHtml, warningText, type PickAnswer, type VariantCard } from '../../lib/studio';
 import { useRevealed } from '../../lib/studio-reveal';
+import { designSystemsFuture } from '../../lib/studio-future';
 
 /* ── Variants side by side (US-17, US-18) ──
    When the screen's chosen variant came from an ask, that ask's variants show as cards side by side: A, B, C, each with
@@ -87,8 +88,9 @@ export function VariantCards({ sketch, screen, frame, cards, stamp, chat, workin
                 {c.idea}
               </p>
             )}
-            {c.noDesignSystem && <span className="vc-plain">No design system</span>}
-            {c.warnings.length > 0 && (
+            {/* The design system marks are hidden while design systems are Future (US-60, AB-185.1). */}
+            {c.noDesignSystem && !designSystemsFuture() && <span className="vc-plain">No design system</span>}
+            {c.warnings.length > 0 && !designSystemsFuture() && (
               <p className="vc-warn" role="note">
                 <AlertTriangle size={14} aria-hidden />
                 <span>

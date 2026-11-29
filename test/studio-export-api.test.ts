@@ -12,12 +12,12 @@ import type { ExportPlan } from '../src/board/studio.js';
  * studio-pdf-browser.test.ts.
  */
 
-const printed: { plan: ExportPlan; project: string }[] = [];
+const printed: { plan: ExportPlan }[] = [];
 let print: (plan: ExportPlan) => Promise<Buffer> = async () => Buffer.from('%PDF-1.7 fake');
 vi.mock('../src/engine/studio-pdf.js', async (orig) => ({
   ...(await orig<typeof import('../src/engine/studio-pdf.js')>()),
-  makeSketchPdf: async (plan: ExportPlan, o: { project: string }) => {
-    printed.push({ plan, project: o.project });
+  makeSketchPdf: async (plan: ExportPlan) => {
+    printed.push({ plan });
     return print(plan);
   },
 }));
@@ -70,7 +70,8 @@ describe('the export route', () => {
     expect(Buffer.from(await res.arrayBuffer()).toString()).toBe('%PDF-1.7 fake');
     // The pages the server worked out from what is saved, in the screen list's order; "New screen" has no drawing.
     expect(printed[0]!.plan.pages.map((p) => `${p.screenName} ${p.frame}`)).toEqual(['Home desktop', 'Home mobile', 'Form desktop', 'Form mobile']);
-    expect(printed[0]!.project).toBe(path.basename(tmp));
+    // No cover (US-60): the first page is the first screen.
+    expect(printed[0]!.plan.pages[0]!.page).toBe(1);
     expect(files()).toEqual(before);
   });
 

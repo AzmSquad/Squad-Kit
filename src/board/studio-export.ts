@@ -31,7 +31,7 @@ export interface ExportOption {
 }
 
 export interface ExportPage {
-  /** Its page number in the file: the cover is page 1. */
+  /** Its page number in the file: the first screen is page 1 (there is no cover, US-60). */
   page: number;
   screen: string;
   screenName: string;
@@ -50,7 +50,7 @@ export interface ExportScreen {
   firstPage: number;
   /** How many options of it the file has: 1, or the number of its variants when they are all in the file. */
   options: number;
-  /** Approved: the cover and the board may say so; the client's pages never show the Studio's own marks. */
+  /** Approved: the board may say so; the client's pages never show the Studio's own marks. */
   approved: boolean;
 }
 
@@ -60,7 +60,7 @@ export interface ExportPlan {
   frames: string[];
   /** The screens in the file, in the screen list's order. */
   screens: ExportScreen[];
-  /** Every page after the cover, in order. */
+  /** Every page of the file, in order. */
   pages: ExportPage[];
 }
 
@@ -135,8 +135,7 @@ export function exportPlan(sketch: Sketch, choice: ExportChoice): ExportPlan {
       }
     }
     if (!mine.length) continue;
-    // The cover is page 1.
-    const firstPage = pages.length + 2;
+    const firstPage = pages.length + 1;
     mine.forEach((p, i) => pages.push({ ...p, page: firstPage + i }));
     const options = drawings.length > 1 ? new Set(mine.map((p) => p.option!.letter)).size : 1;
     screens.push({ id: screen.id, name: screen.name, firstPage, options, approved });
