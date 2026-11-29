@@ -41,7 +41,7 @@ vi.mock('../src/modules/claude/direct.js', async (orig) => ({
     }),
 }));
 
-const { boardPaths, readMeta, writeMeta } = await import('../src/board/store.js');
+const { boardPaths, readMeta, updateTicket, writeMeta } = await import('../src/board/store.js');
 const { createTicket } = await import('../src/board/actions.js');
 const { LiveSquad, agentRuns, holdNewRuns } = await import('../src/engine/live.js');
 const { ensureLiveBoard, setupProject } = await import('../src/engine/setup.js');
@@ -94,7 +94,12 @@ describe('done when 4: the Designer shares the run limit and goes before the tic
     setParallelLimit(2);
     const bp = project();
     const titles = ['Booking page', 'Rooms list', 'Guest list'];
-    for (const title of titles) createTicket(bp, { title });
+    // Each ticket has answered its design card already: once the Designer draws, the project has a drawn screen, and
+    // a ticket that was never asked would stop at the card (US-61) instead of taking its place.
+    for (const title of titles) {
+      const t = createTicket(bp, { title });
+      updateTicket(bp, t.id, (x) => void (x.designAsked = { at: new Date().toISOString(), answer: 'none' }));
+    }
     const sketch = studio.saveSketch(bp, { name: 'Login', frames: ['desktop'] });
     stops.push(new LiveSquad(bp).start(25));
 

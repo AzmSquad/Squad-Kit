@@ -6,10 +6,10 @@ import yaml from 'js-yaml';
 import { Hono } from 'hono';
 
 /**
- * US-55 Build a ticket from approved Studio screens (AB-180.1). The design step before the spec lists the approved
- * screens of every sketch as "Sketch / Screen" and the person ticks one or more (test/design-ask.test.ts has the step
+ * US-55 Build a ticket from Studio screens (AB-180.1, US-61). The design step before the spec lists every screen with a
+ * drawing of every sketch as "Sketch / Screen", at its version in use, and the person ticks one or more (test/design-ask.test.ts has the step
  * itself); the Story tab shows the picked ones as cards, with Remove until the build starts. Each is kept as a frozen copy of its frames at its
- * approved version in the ticket's own folder, so a later change in the Studio never changes what the ticket builds, and
+ * version in use in the ticket's own folder, so a later change in the Studio never changes what the ticket builds, and
  * a teammate who gets the ticket through git gets the same copy. Picking and removing stop once the build starts, and
  * picking writes nothing in the Studio. The Analyst, the Architect and the Builder get the HTML of each frame as the
  * design to follow; the plan must name each screen. A ticket with no picked screen reads as it always did.
@@ -36,12 +36,11 @@ const BOTH = ['desktop', 'mobile'];
 const page = (words: string) => `<!doctype html><html><body><h1>${words}</h1><button>Book visit</button></body></html>`;
 const pages = (words: string) => ({ desktop: page(`${words}, wide`), mobile: page(`${words}, small`) });
 
-/** "Booking": Form approved at version 2, Summary still a draft. */
+/** "Booking": Form at version 2 in use, Summary at version 1, and Payment with no drawing yet. */
 function booking() {
-  const made = actions.createSketch(bp, { name: 'Booking', frames: BOTH, screens: [{ name: 'Form' }, { name: 'Summary' }] });
-  let s = studio.saveDrawnScreens(bp, 'booking', [{ id: 'form', name: 'Form', frames: pages('Form v1') }, { id: 'summary', name: 'Summary', frames: pages('Summary v1') }], made.stamp).sketch;
-  s = studio.addVariant(bp, 'booking', 'form', { frames: pages('Form v2'), choose: true }, s.stamp);
-  actions.approveSketchScreen(bp, 'booking', 'form', s.stamp, { chat: null });
+  const made = actions.createSketch(bp, { name: 'Booking', frames: BOTH, screens: [{ name: 'Form' }, { name: 'Summary' }, { name: 'Payment' }] });
+  const s = studio.saveDrawnScreens(bp, 'booking', [{ id: 'form', name: 'Form', frames: pages('Form v1') }, { id: 'summary', name: 'Summary', frames: pages('Summary v1') }], made.stamp).sketch;
+  studio.addVariant(bp, 'booking', 'form', { frames: pages('Form v2'), choose: true }, s.stamp);
 }
 
 /** Every file in the project's Studio folder, with its bytes. */
@@ -80,17 +79,17 @@ afterEach(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-describe('done when 1: the design step lists approved screens only, and a pick shows on the Story tab', () => {
-  it('lists "Booking / Form" with its frames and no "Booking / Summary"', async () => {
+describe('done when 1: the design step lists every drawn screen, and a pick shows on the Story tab', () => {
+  it('lists "Booking / Form" and "Booking / Summary" with their frames, and no undrawn "Booking / Payment"', async () => {
     booking();
     const t = ticket();
-    const r = await call(`/api/v1/tickets/${t.id}/designs/approved`);
+    const r = await call(`/api/v1/tickets/${t.id}/designs/screens`);
     expect(r.status).toBe(200);
     const body = (await r.json()) as { locked: boolean; screens: { name: string; version: number; frames: string[]; html: Record<string, string>; picked: boolean }[] };
     expect(body.locked).toBe(false);
-    expect(body.screens.map((s) => s.name)).toEqual(['Booking / Form']);
+    expect(body.screens.map((s) => s.name)).toEqual(['Booking / Form', 'Booking / Summary']);
     expect(body.screens[0]).toMatchObject({ version: 2, frames: ['desktop', 'mobile'], picked: false });
-    // The small picture is drawn from the approved version's own page.
+    // The small picture is drawn from the version in use's own page.
     expect(body.screens[0]!.html.desktop).toContain('Form v2, wide');
   });
 
@@ -109,7 +108,7 @@ describe('done when 1: the design step lists approved screens only, and a pick s
     // Picking reads the Studio and writes nothing there (AB-127.1).
     expect(studioFiles()).toEqual(before);
     // It is ticked in the list now.
-    const listed = (await (await call(`/api/v1/tickets/${t.id}/designs/approved`)).json()) as { screens: { picked: boolean }[] };
+    const listed = (await (await call(`/api/v1/tickets/${t.id}/designs/screens`)).json()) as { screens: { picked: boolean }[] };
     expect(listed.screens[0]!.picked).toBe(true);
     // Remove takes it off, with its copy.
     const dir = readTicket(bp, t.id)!.designs![0]!.dir;
@@ -121,12 +120,12 @@ describe('done when 1: the design step lists approved screens only, and a pick s
     expect(readTicket(bp, t.id)!.activity[0]!.text).toBe('Removed the design Booking / Form');
   });
 
-  it('refuses a screen that is not approved, and a screen picked twice', async () => {
+  it('refuses a screen with no drawing, and a screen picked twice', async () => {
     booking();
     const t = atDesignStep();
-    const r = await answer(t.id, { picks: [{ sketch: 'booking', screen: 'summary' }] });
+    const r = await answer(t.id, { picks: [{ sketch: 'booking', screen: 'payment' }] });
     expect(r.status).toBe(400);
-    expect(((await r.json()) as { error: string }).error).toBe('Booking / Summary is not approved, so it cannot be built yet. Approve it in the Studio first.');
+    expect(((await r.json()) as { error: string }).error).toBe('Booking / Payment has no drawing yet, so it cannot be built. Draw it in the Studio first.');
     // Refused with nothing written: the card still waits.
     expect(readTicket(bp, t.id)!.waiting?.kind).toBe('design');
     expect(readTicket(bp, t.id)!.designs).toBeUndefined();
@@ -167,18 +166,15 @@ describe('done when 1: the design step lists approved screens only, and a pick s
   });
 });
 
-describe('done when 2: the ticket keeps version 2 when the Studio approves version 3', () => {
+describe('done when 2: the ticket keeps version 2 when the Studio uses version 3', () => {
   it('still shows and builds version 2, and a teammate who gets the ticket through git sees version 2', async () => {
     booking();
     const t = ticket();
     designs.addTicketDesigns(bp, t.id, [{ sketch: 'booking', screen: 'form' }], { by: 'Alaa' });
-    // Someone reopens Form, changes it and approves it again as version 3.
-    let s = actions.getSketch(bp, 'booking');
-    s = actions.reopenSketchScreen(bp, 'booking', 'form', s.stamp, { chat: null }).sketch as never;
-    s = actions.getSketch(bp, 'booking');
-    const v3 = studio.addVariant(bp, 'booking', 'form', { frames: pages('Form v3'), choose: true }, s.stamp);
-    actions.approveSketchScreen(bp, 'booking', 'form', v3.stamp, { chat: null });
-    expect(actions.getSketch(bp, 'booking').screens.find((x) => x.id === 'form')!.approved?.version).toBe(3);
+    // Someone changes Form in the Studio: version 3 is in use now.
+    const s = actions.getSketch(bp, 'booking');
+    studio.addVariant(bp, 'booking', 'form', { frames: pages('Form v3'), choose: true }, s.stamp);
+    expect(actions.getSketch(bp, 'booking').screens.find((x) => x.id === 'form')!.chosen).toBe(3);
 
     const kept = readTicket(bp, t.id)!.designs![0]!;
     expect(kept).toMatchObject({ name: 'Booking / Form', version: 2, addedBy: 'Alaa' });

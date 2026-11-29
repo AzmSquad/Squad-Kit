@@ -9,24 +9,26 @@ import type { DesignProof, TicketDesign } from './ticket-designs-types.js';
 export { designsOnDisk, designsRead, type DesignProof, type TicketDesign } from './ticket-designs-types.js';
 
 /**
- * A ticket's designs from the Studio (US-55, AB-180.1): the approved screens the person picked for the squad to build.
- * The list lives in the ticket's own ticket.md, and each pick is a frozen copy of the screen's frames at the version
- * it was approved at, in the ticket's own folder (designs/<sketch>/<screen>/v<version>/<frame>.html). So a later
+ * A ticket's designs from the Studio (US-55, AB-180.1): the screens the person picked for the squad to build. Any
+ * screen with a drawing can be picked (US-61). The list lives in the ticket's own ticket.md, and each pick is a frozen
+ * copy of the screen's frames at its version in use when it was picked, the one "Use this one" marks (AB-186.1), in
+ * the ticket's own folder (designs/<sketch>/<screen>/v<version>/<frame>.html). So a later
  * change in the Studio never changes what the ticket builds, and a teammate who gets the ticket through git gets the
  * same copy. Picking reads the Studio through its one store and writes nothing there (AB-127.1, AB-128.2).
  *
- * Picking is open until the build starts. Later ticket stories (the full Design tab, Open in Studio, the Tester's
+ * A ticket that picked screens before US-61 keeps them: its copies are never read again from the Studio. Picking is
+ * open until the build starts. Later ticket stories (the full Design tab, Open in Studio, the Tester's
  * picture comparison) read and add to this same list and copy.
  */
 
-/** An approved screen the person may pick. */
-export interface ApprovedScreen {
+/** A screen with a drawing the person may pick. */
+export interface StudioScreen {
   sketch: string;
   screen: string;
   name: string;
   version: number;
   frames: string[];
-  /** Frame id → its HTML at the approved version, for the small picture. */
+  /** Frame id → its HTML at the version in use, for the small picture. */
   html: Record<string, string>;
   /** It is on this ticket already. */
   picked: boolean;
@@ -45,11 +47,12 @@ export const DESIGNS_LOCKED = 'The build has started, so the designs of this tic
 /** "Booking / Form" (AB-136.1). */
 export const designName = (sketch: string, screen: string) => `${sketch} / ${screen}`;
 
-/** The version a screen was approved at, or null when it is not approved (or the version is not saved). */
-function approvedVersion(s: SketchScreen): number | null {
-  if (s.status !== 'approved') return null;
-  const version = s.approved?.version ?? s.chosen;
-  return version && s.variants.some((v) => v.version === version) ? version : null;
+/**
+ * A screen's version in use, the one "Use this one" marks (for a screen approved before US-61, the version it was
+ * approved at, as the store reads it, AB-186.1), or null when it has no drawing (or the version is not saved).
+ */
+function inUseVersion(s: SketchScreen): number | null {
+  return s.chosen && s.variants.some((v) => v.version === s.chosen) ? s.chosen : null;
 }
 
 /** A screen's frames at a version, in the sketch's order, then any others. */
@@ -60,15 +63,15 @@ function framesAt(sketch: Sketch, s: SketchScreen, version: number): Record<stri
 }
 
 /**
- * Every approved screen of every sketch, as "Sketch / Screen", with its frames at the approved version. Screens that
- * are not approved are left out. Only reads the Studio (AB-127.1).
+ * Every screen with a drawing of every sketch, as "Sketch / Screen", with its frames at its version in use. Screens with
+ * no drawing are left out. Only reads the Studio (AB-127.1).
  */
-export function approvedScreens(bp: BoardPaths, t?: Pick<Ticket, 'designs'>): ApprovedScreen[] {
-  const out: ApprovedScreen[] = [];
+export function studioScreens(bp: BoardPaths, t?: Pick<Ticket, 'designs'>): StudioScreen[] {
+  const out: StudioScreen[] = [];
   const sketches = [...readStudio(bp).sketches].sort((a, b) => a.name.localeCompare(b.name));
   for (const sketch of sketches) {
     for (const s of sketch.screens) {
-      const version = approvedVersion(s);
+      const version = inUseVersion(s);
       if (!version) continue;
       const html = framesAt(sketch, s, version);
       if (!Object.keys(html).length) continue;
@@ -108,11 +111,11 @@ export interface DesignPick {
 }
 
 /**
- * Adds approved screens to a ticket, each as a frozen copy of its frames at its approved version. Refused, with
- * nothing written, once the build has started, or for a screen that is not approved or is on the ticket already.
+ * Adds Studio screens to a ticket, each as a frozen copy of its frames at its version in use. Refused, with nothing
+ * written, once the build has started, or for a screen that has no drawing or is on the ticket already.
  */
 export function addTicketDesigns(bp: BoardPaths, id: string, picks: DesignPick[], who: { by?: string } = {}): Ticket {
-  if (!Array.isArray(picks) || !picks.length) throw new BoardActionError('Tick at least one approved screen.');
+  if (!Array.isArray(picks) || !picks.length) throw new BoardActionError('Tick at least one screen.');
   return updateTicket(bp, id, (t) => {
     if (designsLocked(t)) throw new BoardActionError(DESIGNS_LOCKED);
     const found = picks.map((p) => {
@@ -120,8 +123,8 @@ export function addTicketDesigns(bp: BoardPaths, id: string, picks: DesignPick[]
       const s = sketch?.screens.find((x) => x.id === p.screen);
       if (!sketch || !s) throw new BoardActionError('That screen is not in the Studio any more. Reload and pick again.');
       const name = designName(sketch.name, s.name);
-      const version = approvedVersion(s);
-      if (!version) throw new BoardActionError(`${name} is not approved, so it cannot be built yet. Approve it in the Studio first.`);
+      const version = inUseVersion(s);
+      if (!version) throw new BoardActionError(`${name} has no drawing yet, so it cannot be built. Draw it in the Studio first.`);
       if (t.designs?.some((d) => d.sketch === sketch.id && d.screen === s.id)) throw new BoardActionError(`${name} is on this ticket already.`);
       return { sketch, s, name, version, html: framesAt(sketch, s, version) };
     });

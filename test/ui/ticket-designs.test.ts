@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * US-55, done when 1 as the person chose it: approved screens are picked only in the design step before the spec. Its
- * card on the Now tab lists the approved screens the server sends ("Booking / Form") with a small picture, to tick, with
- * "Use these designs" and "No design". The Story tab has no picker of its own: it shows the picked screens as cards,
+ * US-55, done when 1 as the person chose it: Studio screens are picked only in the design step before the spec. Its
+ * card on the Now tab lists the drawn screens the server sends, at their version in use (US-61), like "Booking / Form",
+ * with a small picture, to tick, with "Use these designs" and "No design". The Story tab has no picker of its own: it shows the picked screens as cards,
  * with their picture, their frames (Desktop, Mobile) and Remove, and Remove is gone once the build has started. Real
- * React in a jsdom page, with the board server answered by the test. That the server lists approved screens only, and
+ * React in a jsdom page, with the board server answered by the test. That the server lists every drawn screen, and
  * refuses changes once the build has started, is in test/ticket-designs.test.ts.
  */
 
@@ -75,8 +75,8 @@ beforeEach(() => {
     const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
     const path = String(url).split('?')[0]!;
     if (method !== 'GET') sent.push({ method, url: path, body: init.body ? JSON.parse(String(init.body)) : null });
-    // The server lists approved screens only: "Booking / Summary" is a draft, so it is not sent.
-    if (method === 'GET' && path === `${BASE}/approved`) return json({ locked: held.locked, screens: [{ ...FORM, picked: false }] });
+    // The server lists every screen with a drawing, at its version in use (US-61).
+    if (method === 'GET' && path === `${BASE}/screens`) return json({ locked: held.locked, screens: [{ ...FORM, picked: false }] });
     if (method === 'GET' && path === BASE) return json(held);
     if (method === 'POST' && path === `${BASE}/answer`) {
       held = { locked: false, designs: [FORM] };
@@ -99,14 +99,14 @@ afterEach(async () => {
   globals();
 });
 
-describe('done when 1: the approved screens are picked in the design step, and show on the Story tab', () => {
+describe('done when 1: the Studio screens are picked in the design step, and show on the Story tab', () => {
   it('the design step lists "Booking / Form" with a small picture; ticking it and "Use these designs" picks it', async () => {
     await show(() => h(DesignAskCard, { t: ticket({ waiting: { kind: 'design', summary: 'Does this ticket follow a design from the Studio?' } }) }));
     expect(page.body.textContent).toContain('Does this ticket follow a design from the Studio?');
     const options = [...page.querySelectorAll('.td-option')] as any[];
     expect(options.map((o) => o.querySelector('.td-name').textContent)).toEqual(['Booking / Form']);
     expect(page.body.textContent).not.toContain('Booking / Summary');
-    // The small picture: the approved version's own page, sealed, with no scripts.
+    // The small picture: the version in use's own page, sealed, with no scripts.
     const picture = options[0].querySelector('iframe');
     expect(picture.getAttribute('sandbox')).toBe('');
     expect(picture.getAttribute('srcdoc')).toContain('Form, wide');

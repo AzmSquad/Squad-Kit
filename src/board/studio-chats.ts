@@ -81,7 +81,10 @@ function rowOf(id: string, chat: StudioChat | null): ConversationRow {
   };
 }
 
-/** A message, or a line a Studio button added (a pick, an approval, a save anyway, AB-143.1); anything else is left out. */
+/**
+ * A message, or a line a Studio button added (a pick, a save anyway, AB-143.1); anything else is left out. A line the old
+ * Approve or Reopen left (before US-61) stays in the history as it was written.
+ */
 function isMessage(m: unknown): m is StudioChatMessage {
   if (!isPlain(m) || typeof m.text !== 'string') return false;
   if (m.role === 'person' || m.role === 'designer') return true;
@@ -180,23 +183,6 @@ export function pickWords(p: PickMark): string {
 export function addPickLine(bp: BoardPaths, owner: ChatOwner, chat: string, picked: PickMark): StudioChatMessage {
   checkedStudioId(chat);
   const line: StudioChatMessage = { role: 'action', text: pickWords(picked), at: picked.at, picked };
-  addChatMessage(bp, owner, chat, line);
-  return line;
-}
-
-/** The words of an approval line (US-15): "Alaa approved Form at v3", "Alaa reopened Form"; "You …" when no name is set. */
-export function approvalWords(a: ApprovalLine): string {
-  const who = a.by?.trim() || 'You';
-  return a.reopened ? `${who} reopened ${a.screenName}` : `${who} approved ${a.screenName} at v${a.version}`;
-}
-
-/**
- * Adds the short line Approve or Reopen leaves in a conversation (US-15, AB-143.1), on this computer only. The caller
- * adds it only after the change was saved, so a refused one adds nothing.
- */
-export function addApprovalLine(bp: BoardPaths, owner: ChatOwner, chat: string, approval: ApprovalLine): StudioChatMessage {
-  checkedStudioId(chat);
-  const line: StudioChatMessage = { role: 'action', text: approvalWords(approval), at: approval.at, approval };
   addChatMessage(bp, owner, chat, line);
   return line;
 }

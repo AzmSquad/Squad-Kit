@@ -5,9 +5,9 @@ import type { ScreenVariant, Sketch, SketchScreen } from './studio-read.js';
  * and whether to include all variants), the pages of the export file, in the screen list's order and, inside a screen,
  * in the sketch's frame order. It only reads: it writes nothing, so exporting changes no project file (AB-127.1).
  *
- * Which drawing a screen shows is worked out from what is saved (AB-140.1, AB-142.1): an approved screen shows the
- * version it was approved at, any other screen its chosen drawing. With "all variants" on, a screen that is not approved
- * and whose chosen drawing came from an ask with more than one variant gets one page per variant in each frame, in
+ * Which drawing a screen shows is worked out from what is saved (AB-186.1, AB-142.1): its version in use, the one "Use
+ * this one" marks (for a screen approved before US-61, the version it was approved at, as the store reads it). With "all
+ * variants" on, every screen whose drawing in use came from an ask with more than one variant gets one page per variant in each frame, in
  * letter order (A, B, C), each with its letter, name and idea, in the client's words ("Option B"). A frame a drawing
  * has no page for is left out, and so is a screen with no page at all. Later exports (PNG, JPG, SVG, HTML) read the
  * same plan; only the file type changes.
@@ -19,7 +19,7 @@ export interface ExportChoice {
   screens: string[];
   /** Frame ids, like desktop and mobile; at least one. */
   frames: string[];
-  /** One page per variant for a draft screen drawn as variants. Left out, it is off. */
+  /** One page per variant for every screen drawn as variants. Left out, it is off. */
   allVariants?: boolean;
 }
 
@@ -50,8 +50,6 @@ export interface ExportScreen {
   firstPage: number;
   /** How many options of it the file has: 1, or the number of its variants when they are all in the file. */
   options: number;
-  /** Approved: the board may say so; the client's pages never show the Studio's own marks. */
-  approved: boolean;
 }
 
 export interface ExportPlan {
@@ -77,10 +75,9 @@ const ids = (x: unknown, what: string): string[] => {
   return [...new Set(x as string[])];
 };
 
-/** The version an approved screen froze; any other screen's chosen one. Undefined when it has no drawing. */
+/** The screen's drawing in use, the one "Use this one" marks. Undefined when it has no drawing. */
 export function shownVariant(screen: SketchScreen): ScreenVariant | undefined {
-  const frozen = screen.status === 'approved' && screen.approved ? screen.variants.find((v) => v.version === screen.approved!.version) : undefined;
-  return frozen ?? screen.variants.find((v) => v.version === screen.chosen);
+  return screen.variants.find((v) => v.version === screen.chosen);
 }
 
 /**
@@ -123,8 +120,7 @@ export function exportPlan(sketch: Sketch, choice: ExportChoice): ExportPlan {
     if (!pickedScreens.includes(screen.id)) continue;
     const shown = shownVariant(screen);
     if (!shown) continue;
-    const approved = screen.status === 'approved';
-    const asked = allVariants && !approved ? askVariantsOf(screen, shown) : [];
+    const asked = allVariants ? askVariantsOf(screen, shown) : [];
     const drawings = asked.length > 1 ? asked : [shown];
     const mine: ExportPage[] = [];
     for (const frame of frames) {
@@ -138,7 +134,7 @@ export function exportPlan(sketch: Sketch, choice: ExportChoice): ExportPlan {
     const firstPage = pages.length + 1;
     mine.forEach((p, i) => pages.push({ ...p, page: firstPage + i }));
     const options = drawings.length > 1 ? new Set(mine.map((p) => p.option!.letter)).size : 1;
-    screens.push({ id: screen.id, name: screen.name, firstPage, options, approved });
+    screens.push({ id: screen.id, name: screen.name, firstPage, options });
   }
   if (!pages.length) throw new StudioExportRefused('None of the screens you picked is drawn in these frames yet, so there is nothing to export.');
   return { sketch: { id: sketch.id, name: sketch.name }, frames, screens, pages };

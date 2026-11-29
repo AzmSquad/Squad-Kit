@@ -28,7 +28,7 @@ function screen(id: string, name: string, o: Partial<SketchScreen> = {}): Sketch
 const ask = (letter: string, name: string, idea: string) => ({ ask: 'ask-1', letter, name, idea });
 
 /**
- * "Booking": Home approved at v1, Form drawn as variants A, B and C from one ask (B in use), and an empty "New screen",
+ * "Booking": Home at v1, Form drawn as variants A, B and C from one ask (B in use), and an empty "New screen",
  * each in Desktop and Mobile.
  */
 function booking(): Sketch {
@@ -40,7 +40,7 @@ function booking(): Sketch {
     lastEdit: null,
     stamp: 's1',
     screens: [
-      screen('home', 'Home', { order: 1, status: 'approved', chosen: 1, approved: { version: 1, at: '2026-11-20T10:00:00.000Z' }, variants: [variant(1, 'Home')] }),
+      screen('home', 'Home', { order: 1, status: 'ready', chosen: 1, variants: [variant(1, 'Home')] }),
       screen('form', 'Form', {
         order: 2,
         chosen: 2,
@@ -98,18 +98,19 @@ describe('the export plan: pages in the screen list\'s order', () => {
     expect(plan.screens.map((x) => x.firstPage)).toEqual([1, 2]);
   });
 
-  it('uses the version an approved screen was approved at, even with a newer one chosen', () => {
+  it('uses each screen\'s version in use, the one "Use this one" marks (US-61)', () => {
     const s = booking();
     const home = s.screens[0]!;
     home.variants.push(variant(2, 'Home newer'));
-    home.chosen = 2;
     expect(exportPlan(s, { screens: ['home'], frames: ['desktop'] }).pages[0]).toMatchObject({ version: 1, html: expect.stringContaining('Home desktop') });
+    home.chosen = 2;
+    expect(exportPlan(s, { screens: ['home'], frames: ['desktop'] }).pages[0]).toMatchObject({ version: 2, html: expect.stringContaining('Home newer desktop') });
   });
 
-  it('"Approved screens only" (the approved ids) gives only Home\'s Desktop and Mobile pages', () => {
+  it('one ticked screen gives only its Desktop and Mobile pages, with no Studio mark on the plan', () => {
     const plan = exportPlan(booking(), { screens: ['home'], frames: ['desktop', 'mobile'] });
     expect(rows(plan.pages)).toEqual(['1 Home desktop', '2 Home mobile']);
-    expect(plan.screens).toEqual([{ id: 'home', name: 'Home', firstPage: 1, options: 1, approved: true }]);
+    expect(plan.screens).toEqual([{ id: 'home', name: 'Home', firstPage: 1, options: 1 }]);
   });
 
   it('refuses in plain words: no frame, a frame or a screen the sketch does not have, and a choice that makes no page', () => {
@@ -141,14 +142,13 @@ describe('the export plan: all variants', () => {
     ]);
   });
 
-  it('keeps an approved screen to its approved version, even when it came from an ask with variants', () => {
+  it('gives every screen drawn as variants all its options, whatever it is marked (US-61)', () => {
     const s = booking();
     const home = s.screens[0]!;
     home.variants = [variant(1, 'Home A', ask('A', 'Quiet', 'Less.')), variant(2, 'Home B', { ...ask('B', 'Loud', 'More.'), ask: 'ask-1' })];
     home.chosen = 1;
-    home.approved = { version: 1, at: '2026-11-20T10:00:00.000Z' };
     const plan = exportPlan(s, { screens: ['home'], frames: ['desktop', 'mobile'], allVariants: true });
-    expect(rows(plan.pages)).toEqual(['1 Home desktop', '2 Home mobile']);
+    expect(rows(plan.pages)).toEqual(['1 Home desktop A', '2 Home desktop B', '3 Home mobile A', '4 Home mobile B']);
     expect(plan.pages[0]!.html).toContain('Home A desktop');
   });
 
@@ -194,14 +194,14 @@ describe('the export plan reads what is saved, and writes nothing', () => {
     return out;
   };
 
-  it('plans the sample "Booking": Home approved, Form as A, B and C, "New screen" left out, and Confirm approved (US-54)', () => {
+  it('plans the sample "Booking": Home, Form as A, B and C, "New screen" left out, and Confirm (US-54)', () => {
     const before = files();
     const sketch = readSketch(bp, 'booking')!;
     expect(sketch.screens.map((s) => [s.name, s.status])).toEqual([
-      ['Home', 'approved'],
+      ['Home', 'ready'],
       ['Form', 'draft'],
       ['New screen', 'draft'],
-      ['Confirm', 'approved'],
+      ['Confirm', 'ready'],
     ]);
     const plan = exportPlan(sketch, { screens: sketch.screens.map((s) => s.id), frames: sketch.frames, allVariants: true });
     expect(rows(plan.pages)).toEqual(['1 Home desktop', '2 Home mobile', '3 Form desktop A', '4 Form desktop B', '5 Form desktop C', '6 Form mobile A', '7 Form mobile B', '8 Form mobile C', '9 Confirm desktop', '10 Confirm mobile']);
@@ -209,9 +209,9 @@ describe('the export plan reads what is saved, and writes nothing', () => {
     expect(files()).toEqual(before);
   });
 
-  it('plans the sample "Login" (no screen approved) and "الحجز" (a long right-to-left screen and its confirmation)', () => {
+  it('plans the sample "Login" and "الحجز" (a long right-to-left screen and its confirmation)', () => {
     const login = readSketch(bp, 'login')!;
-    expect(login.screens.some((s) => s.status === 'approved')).toBe(false);
+    expect(login.screens.every((s) => !('approved' in s))).toBe(true);
     const arabic = readSketch(bp, 'arabic-booking')!;
     expect(arabic.name).toBe('الحجز');
     const plan = exportPlan(arabic, { screens: arabic.screens.map((s) => s.id), frames: arabic.frames });

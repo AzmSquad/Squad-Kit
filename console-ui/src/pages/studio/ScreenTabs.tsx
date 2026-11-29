@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Lock, Plus, Trash2, X } from 'lucide-react';
+import { ChevronDown, Plus, Trash2, X } from 'lucide-react';
 import { send } from '../../api/client';
 import { Modal } from '../../components/ui';
-import { addScreenStamp, approvedByText, deleteScreenQuestion, screenApiPath, screensPath, tabAfterDelete, type ScreenView, type SketchFull } from '../../lib/studio';
+import { addScreenStamp, deleteScreenQuestion, screenApiPath, screensPath, tabAfterDelete, type ScreenView, type SketchFull } from '../../lib/studio';
 
 /* ── The screen tabs of a sketch (US-11, AB-136) ──
    One tab per screen, then "+ Add screen". Add screen makes "New screen" (then "New screen 2" …) at once, with no form,
    and selects it: the AI Designer's first drawing of it, from the chat, gives it a name (AB-136.1). Each tab has a
    Delete that asks first, naming the screen. Both send the sketch's stamp the page read (AB-129.1), so a change made
    elsewhere since is refused with "Changed elsewhere, reload". The selected tab stays in this browser tab (AB-127.1).
-   An approved screen's tab shows a lock, and its Delete is off until it is reopened (US-15).
+   No screen is locked (US-61): a tab's Delete waits only while the AI Designer works.
    The tabs stay on one row (US-53): each is one pill with its name, cut with … and shown in full on hover, and its ×.
    The row scrolls sideways; "All screens" and Add screen stay visible at its end.
    `squad studio sketch screen add|delete` do the same from the terminal. */
@@ -33,10 +33,13 @@ export function ScreenTabs({
   selected,
   onSelect,
   onChanged,
+  working = false,
 }: {
   sketch: Pick<SketchFull, 'id' | 'stamp'>;
   screens: ScreenView[];
   selected: string | undefined;
+  /** The AI Designer is working: Delete waits, so it never crosses the Designer's save. */
+  working?: boolean;
   onSelect(screen: string | undefined): void;
   /** Reads the sketch again after a change, or a refusal. */
   onChanged(): void;
@@ -84,8 +87,7 @@ export function ScreenTabs({
         <div className="ws-tabs" role="tablist" aria-label="Screens" ref={row}>
           {screens.map((x) => (
             <span key={x.id} className="ws-tab" role="presentation" data-screen={x.id}>
-              <button role="tab" aria-selected={x.id === selected} title={x.status === 'approved' ? `${x.name} · ${approvedByText(x.approved)}` : x.name} onClick={() => onSelect(x.id)}>
-                {x.status === 'approved' && <Lock size={11} className="ws-tab-lock" aria-label="Approved" />}
+              <button role="tab" aria-selected={x.id === selected} title={x.name} onClick={() => onSelect(x.id)}>
                 <span className="ws-tab-name" dir="auto">
                   {x.name}
                 </span>
@@ -94,9 +96,9 @@ export function ScreenTabs({
                 type="button"
                 className="ws-tab-del"
                 aria-label={`Delete ${x.name}`}
-                // An approved screen is not deleted until it is reopened (US-15).
-                disabled={x.status === 'approved'}
-                title={x.status === 'approved' ? `${x.name} is approved. Reopen it first.` : `Delete ${x.name}`}
+                // Delete waits while the AI Designer works (US-61); no screen is locked.
+                disabled={working}
+                title={working ? 'Wait for the AI Designer to finish' : `Delete ${x.name}`}
                 onClick={() => {
                   setProblem(null);
                   setDeleting(x);
@@ -142,7 +144,7 @@ export function ScreenTabs({
 }
 
 /**
- * "All screens" at the end of the row: every screen in tab order, with the lock an approved one has on its tab. Only for
+ * "All screens" at the end of the row: every screen in tab order. Only for
  * picking: no Delete here. Picking one selects it, and its tab scrolls into view.
  */
 function AllScreens({ screens, selected, onSelect }: { screens: ScreenView[]; selected: string | undefined; onSelect(screen: string): void }) {
@@ -172,13 +174,12 @@ function AllScreens({ screens, selected, onSelect }: { screens: ScreenView[]; se
               type="button"
               role="menuitem"
               aria-current={x.id === selected ? 'true' : undefined}
-              title={x.status === 'approved' ? `${x.name} · ${approvedByText(x.approved)}` : x.name}
+              title={x.name}
               onClick={() => {
                 setOpen(false);
                 onSelect(x.id);
               }}
             >
-              {x.status === 'approved' && <Lock size={11} className="ws-tab-lock" aria-label="Approved" />}
               <span className="ws-tab-name" dir="auto">
                 {x.name}
               </span>

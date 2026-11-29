@@ -73,35 +73,23 @@ export interface SketchFile {
   edited?: EditMark;
 }
 
-/** What a person can mark a screen as today. */
-export const SCREEN_STATUSES = ['draft', 'ready'] as const;
-/** Every status a screen file can hold: "approved" comes only with Approve screen and goes only with Reopen (US-15). */
-export const SCREEN_STATES = [...SCREEN_STATUSES, 'approved'] as const;
-export type ScreenStatus = (typeof SCREEN_STATES)[number];
-
 /**
- * A screen's approval (US-15, AB-140.1): the version it froze, who approved it and when. Kept on the screen's own
- * screen.yaml with the status "approved", so a teammate gets it through git. Reopen takes it away.
+ * What a screen file can be marked as. The board no longer shows it: "Use this one" is the only pick (US-61). A file
+ * approved before US-61 says "approved"; it is read as a draft whose pick is the version it was approved at (AB-186.1).
  */
-export interface ApprovalMark {
-  version: number;
-  at: string;
-  /** The person who approved it. Left out when the change did not say who. */
-  by?: string;
-}
+export const SCREEN_STATUSES = ['draft', 'ready'] as const;
+export type ScreenStatus = (typeof SCREEN_STATUSES)[number];
 
 /** `screen.yaml`. */
 export interface ScreenFile {
   name: string;
   order: number;
   status: ScreenStatus;
-  /** The chosen variant's version, or null before the first one is drawn. */
-  chosen: number | null;
   /**
-   * Its approval (US-15, AB-140.1), while its status is "approved". A file approved before the mark was kept (or by a
-   * hand edit) has the status alone: it is still approved, with no version, who or when.
+   * The version in use: the one "Use this one" picked, or null before the first one is drawn. A file approved before
+   * US-61 is read with the version it was approved at (AB-186.1).
    */
-  approved?: ApprovalMark;
+  chosen: number | null;
   /**
    * Not named yet (AB-136.1): a screen added with no name is "New screen" until its first drawing by the AI Designer
    * names it from the description. Kept on the screen's own file, so a teammate who pulls it gets it named the same way.
@@ -195,8 +183,6 @@ export interface SketchScreen {
   chosen: number | null;
   /** Not named yet (AB-136.1): its first drawing by the AI Designer names it. */
   unnamed?: boolean;
-  /** Its approval (US-15): the version it froze, who and when; only while its status is "approved". */
-  approved?: ApprovalMark;
   /** The last change its screen file saved. */
   edited?: EditMark;
   variants: ScreenVariant[];
@@ -298,31 +284,28 @@ export function readSketchFile(file: string): SketchFile {
 }
 
 /**
- * An approval as written (US-15, AB-140.1), or undefined when there is none or it cannot be read: a hand edit never
- * breaks the read, and the status alone still says the screen is approved.
+ * The version a screen file says is in use (AB-186.1). A file approved before US-61 (status "approved") uses the version
+ * it was approved at, when its mark says one; otherwise, and on every other file, its "Use this one" pick. Only read:
+ * the file stays as it was until the screen's next change, which saves this as a plain pick.
  */
-function readApprovalMark(x: unknown): ApprovalMark | undefined {
-  if (!isPlain(x) || !positive(x.version)) return undefined;
-  const at = timeText(x.at);
-  if (Number.isNaN(Date.parse(at))) return undefined;
-  const by = markName(x.by);
-  return { version: x.version, at, ...(by ? { by } : {}) };
+function inUseOf(raw: Record<string, unknown>): number | null {
+  const approvedAt = raw.status === 'approved' && isPlain(raw.approved) ? raw.approved.version : undefined;
+  if (positive(approvedAt)) return approvedAt;
+  return positive(raw.chosen) ? raw.chosen : null;
 }
 
 export function readScreenFile(file: string): ScreenFile {
   const raw = readYamlFile(file);
   if (!isPlain(raw) || typeof raw.name !== 'string') throw problem(`The screen file ${file}`);
   const edited = readEditMark(raw.edited);
-  const status = (SCREEN_STATES as readonly unknown[]).includes(raw.status) ? (raw.status as ScreenStatus) : 'draft';
-  // The approval counts only with the status that says it: a mark left on a draft is not read.
-  const approved = status === 'approved' ? readApprovalMark(raw.approved) : undefined;
+  // "approved" (before US-61) is read as a draft: there is no approval and no lock any more (AB-186.1).
+  const status = (SCREEN_STATUSES as readonly unknown[]).includes(raw.status) ? (raw.status as ScreenStatus) : 'draft';
   return {
     name: raw.name,
     order: typeof raw.order === 'number' && Number.isFinite(raw.order) ? raw.order : 0,
     status,
-    chosen: positive(raw.chosen) ? raw.chosen : null,
+    chosen: inUseOf(raw),
     ...(raw.unnamed === true ? { unnamed: true } : {}),
-    ...(approved ? { approved } : {}),
     ...(edited ? { edited } : {}),
   };
 }

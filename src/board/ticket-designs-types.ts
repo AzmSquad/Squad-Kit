@@ -17,13 +17,13 @@ export interface DesignProof {
   page?: string;
 }
 
-/** One approved Studio screen on a ticket, frozen at its approved version. */
+/** One Studio screen on a ticket, frozen at the version it had in use when it was picked (US-61). */
 export interface TicketDesign {
   sketch: string;
   screen: string;
   /** "Sketch / Screen" as it was named when picked (AB-136.1). */
   name: string;
-  /** The version the screen was approved at (AB-140.1): the one copied. */
+  /** The version the screen had in use when it was picked (AB-186.1), or approved at for a pick made before US-61: the one copied. */
   version: number;
   /** Its frames, in the sketch's order: desktop, mobile … */
   frames: string[];
@@ -45,7 +45,7 @@ export interface DesignAsked {
 
 /** A ticket's part of the Studio's designs: the screens it builds, and the design step's answer. */
 export interface TicketDesigns {
-  /** Approved Studio screens the squad builds, each a frozen copy in the ticket's folder (board/ticket-designs.ts). */
+  /** The Studio screens the squad builds, each a frozen copy in the ticket's folder (board/ticket-designs.ts). */
   designs?: TicketDesign[];
   designAsked?: DesignAsked;
 }

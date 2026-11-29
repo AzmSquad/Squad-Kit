@@ -243,7 +243,7 @@ describe('US-06 the Sketches home (AB-131)', () => {
     id: string;
     name: string;
     lastEdit: { at: string; by?: string; for?: string } | null;
-    card: { cover: { screen: string; version: number; views: string[] } | null; screens: number; approved: number; designSystem: string | null; edited: { at: string; by?: string; for?: string } | null };
+    card: { cover: { screen: string; version: number; views: string[] } | null; screens: number; designSystem: string | null; edited: { at: string; by?: string; for?: string } | null };
   }
   const NOW = Date.parse('2026-11-16T12:00:00.000Z');
   const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
@@ -256,8 +256,6 @@ describe('US-06 the Sketches home (AB-131)', () => {
       store.saveSketch(bp, { id: 'onboarding', name: 'Onboarding draft', designSystem: { id: 'brand', version: 1 }, frames: ['desktop'], screens: ['Welcome', 'Account', 'Interests', 'Alerts', 'Done'].map((name, i) => ({ name, status: i === 2 ? ('ready' as const) : ('draft' as const) })) }, null, { by: 'Sara' });
       let o = store.readSketch(bp, 'onboarding')!;
       for (const sc of o.screens) o = store.addVariant(bp, 'onboarding', sc.id, { frames: { desktop: `<h1>${sc.name}</h1>` }, madeBy: 'Sara' }, o.stamp);
-      // Drawn first, then approved (US-15): an approved screen gets no new drawing.
-      for (const sc of o.screens.slice(0, 2)) o = store.approveScreen(bp, 'onboarding', sc.id, o.stamp, { by: 'Sara' }).sketch;
       vi.setSystemTime(NOW - 2 * 24 * 60 * 60_000);
       const c = store.saveSketch(bp, { name: 'Checkout', designSystem: { id: 'brand', version: 1 }, frames: ['desktop', 'mobile'], screens: [{ name: 'Cart' }, { name: 'Payment', status: 'ready' }, { name: 'Done' }] }, null, { by: 'Sara' });
       store.addVariant(bp, 'checkout', 'cart', { frames: { desktop: '<h1>Cart</h1>', mobile: '<h1>Cart, small</h1>' }, madeBy: 'Sara' }, c.stamp);
@@ -280,10 +278,10 @@ describe('US-06 the Sketches home (AB-131)', () => {
     expect(r.status).toBe(200);
     expect(r.data.sketches.map((s) => s.name)).toEqual(['Checkout', 'Profile', 'Onboarding']);
     const [checkout, profile, onboarding] = r.data.sketches;
-    expect(checkout!.card).toEqual({ cover: { screen: 'cart', version: 2, views: ['desktop', 'mobile'] }, screens: 3, approved: 0, designSystem: 'Brand', edited: { at: ago(10), by: 'AI Designer', for: 'Sara' } });
+    expect(checkout!.card).toEqual({ cover: { screen: 'cart', version: 2, views: ['desktop', 'mobile'] }, screens: 3, designSystem: 'Brand', edited: { at: ago(10), by: 'AI Designer', for: 'Sara' } });
     expect(checkout!.lastEdit).toEqual(checkout!.card.edited);
-    expect(profile!.card).toEqual({ cover: null, screens: 1, approved: 0, designSystem: 'Brand', edited: { at: ago(60), by: 'Omar' } });
-    expect(onboarding!.card).toEqual({ cover: { screen: 'welcome', version: 1, views: ['desktop'] }, screens: 5, approved: 2, designSystem: 'Brand', edited: { at: ago(24 * 60), by: 'Sara' } });
+    expect(profile!.card).toEqual({ cover: null, screens: 1, designSystem: 'Brand', edited: { at: ago(60), by: 'Omar' } });
+    expect(onboarding!.card).toEqual({ cover: { screen: 'welcome', version: 1, views: ['desktop'] }, screens: 5, designSystem: 'Brand', edited: { at: ago(24 * 60), by: 'Sara' } });
     // Reading the cards writes nothing.
     expect(snapshot()).toEqual(before);
   });

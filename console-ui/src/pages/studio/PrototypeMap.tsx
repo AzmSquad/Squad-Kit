@@ -18,7 +18,7 @@ import { PrototypeFrame } from './PrototypeFrame';
 
 /* ── The prototype's map (US-54, US-58) ──
    The picked tab's screens as cards in the screen order, each at the drawing that tab shows, with the tab's working
-   links as arrows above the cards. Every screen follows one rule, approved or not, with no approval mark. A card lists
+   links as arrows above the cards. Every screen follows one rule. A card lists
    its options; a click on one shows that option's tab. Each card lists the buttons on the drawing shown: select one (in the list or in
    the drawing) and pick where it leads, a screen, Back or no link. The link belongs to the screen and the button's name,
    so it is the same on every option. A link broken on this tab says why in a short warning. */

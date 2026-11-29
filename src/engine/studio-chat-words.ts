@@ -1,4 +1,8 @@
+import { APPROVAL_GONE } from '../board/studio.js';
 import type { ChatLanguage } from './studio-chat-prompts.js';
+
+/** APPROVAL_GONE in Arabic (US-61): what the chat answers a message asking to approve, reopen or lock a screen. */
+const APPROVAL_GONE_AR = 'لم يعد الاعتماد جزءًا من الاستوديو. اختر خيار الشاشة بزر «Use this one».';
 
 /**
  * The AI Designer's own words in a chat reply (US-52, US-57), in the language of the message: what it did, what it
@@ -26,7 +30,7 @@ export const CHAT_WORDS: Record<
     picked: (screen: string, variant: string) => string;
     noVariant: (screen: string, variant: string) => string;
     noScreen: (screen: string) => string;
-    approved: (screens: string[]) => string;
+    approvalGone: string;
     notSaved: (screens: string[]) => string;
   }
 > = {
@@ -42,11 +46,11 @@ export const CHAT_WORDS: Record<
     picked: (screen, variant) => `Done. ${screen} now uses variant ${variant}. The other variants stay.`,
     noVariant: (screen, variant) => `${screen} has no variant ${variant}. Nothing changed.`,
     noScreen: (screen) => `The sketch has no screen "${screen}". Nothing changed.`,
-    approved: (s) => (s.length === 1 ? `${s[0]} is approved, so I did not change it. Reopen it first.` : `${s.slice(0, -1).join(', ')} and ${s[s.length - 1]} are approved, so I did not change them. Reopen them first.`),
+    approvalGone: APPROVAL_GONE,
     named: (sketch, screen) => `I named the sketch "${sketch}" and its first screen "${screen}". You can rename both later.`,
     screenNamed: (screen) => `I named the new screen "${screen}". You can rename it later.`,
     renamed: (from, to) => `Done. "${from}" is now called "${to}".`,
-    duplicated: (copy, n, from) => `Done. I made "${copy}" with ${n === 1 ? '1 screen' : `${n} screens`}, all Draft, and no conversation. "${from}" is unchanged.`,
+    duplicated: (copy, n, from) => `Done. I made "${copy}" with ${n === 1 ? '1 screen' : `${n} screens`}, each at the drawing in use, and no conversation. "${from}" is unchanged.`,
     deleteHere: "To delete a sketch, use Delete in its ⋯ menu on the Sketches page: it asks first and says how many screens go with it.",
     notSaved: (s) => `Not saved: ${s.length === 1 ? `${s[0]} was` : `${s.slice(0, -1).join(', ')} and ${s[s.length - 1]} were`} changed elsewhere while I drew. The drawings are kept here on this computer. "Save them anyway" saves them as a new version on top; the other version stays in the history.`,
     changed: (list) => `Done. New versions: ${list}.`,
@@ -67,11 +71,11 @@ export const CHAT_WORDS: Record<
     picked: (screen, variant) => `تم. صارت "${screen}" تستخدم النسخة ${variant}. باقي النسخ محفوظة.`,
     noVariant: (screen, variant) => `لا توجد في "${screen}" نسخة ${variant}. لم يتغير شيء.`,
     noScreen: (screen) => `لا توجد في المخطط شاشة "${screen}". لم يتغير شيء.`,
-    approved: (s) => (s.length === 1 ? `الشاشة "${s[0]}" معتمدة، فلم أغيّرها. أعد فتحها أولًا.` : `الشاشات ${s.map((x) => `"${x}"`).join(' و')} معتمدة، فلم أغيّرها. أعد فتحها أولًا.`),
+    approvalGone: APPROVAL_GONE_AR,
     named: (sketch, screen) => `سمّيت المخطط "${sketch}" وشاشته الأولى "${screen}". يمكنك تغيير الاسمين لاحقًا.`,
     screenNamed: (screen) => `سمّيت الشاشة الجديدة "${screen}". يمكنك تغيير اسمها لاحقًا.`,
     renamed: (from, to) => `تم. صار اسم المخطط "${to}" بدل "${from}".`,
-    duplicated: (copy, n, from) => `تم. أنشأت "${copy}" وفيه ${n} من الشاشات، كلها مسودة، وبلا محادثة. لم يتغير "${from}".`,
+    duplicated: (copy, n, from) => `تم. أنشأت "${copy}" وفيه ${n} من الشاشات، كل منها بالرسم المستخدم، وبلا محادثة. لم يتغير "${from}".`,
     deleteHere: 'لحذف مخطط، استخدم «حذف» من قائمة ⋯ في بطاقته في صفحة المخططات: يسألك أولًا ويذكر عدد الشاشات التي ستُحذف معه.',
     notSaved: (s) => `لم تُحفظ: تغيّرت ${s.map((x) => `"${x}"`).join(' و')} في مكان آخر أثناء الرسم. الرسوم محفوظة هنا على هذا الجهاز. زر «Save them anyway» يحفظها نسخة جديدة فوقها، وتبقى النسخة الأخرى في السجل.`,
     changed: (list) => `تم. النسخ الجديدة: ${list}.`,

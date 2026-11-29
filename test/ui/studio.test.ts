@@ -689,16 +689,15 @@ describe('the Sketches home: the grid (US-06)', () => {
     name: el.querySelector('.sk-card-name').textContent,
     views: [...el.querySelectorAll('.sk-thumb')].map((t: any) => t.getAttribute('data-view')),
     screens: el.querySelector('.sk-card-screens').textContent,
-    approved: el.querySelector('.sk-card-approved')?.textContent ?? null,
     designSystem: el.querySelector('.sk-card-ds').textContent,
     edited: el.querySelector('.sk-card-edited')?.textContent ?? null,
   });
   /** The three sketches of done when 3, in the order the server sends them: newest edit first. */
   function three() {
     sketches = [
-      { id: 'checkout', name: 'Checkout', designSystem: brand, stamp: 'c1', screens: screensOf(3), card: { ...desktopAndMobile, screens: 3, approved: 0, designSystem: 'Brand', edited: { at: ago(10), by: 'AI Designer', for: 'Sara' } } },
-      { id: 'profile', name: 'Profile', designSystem: brand, stamp: 'p1', screens: screensOf(1), card: { cover: null, screens: 1, approved: 0, designSystem: 'Brand', edited: { at: ago(60), by: 'Omar' } } },
-      { id: 'onboarding', name: 'Onboarding', designSystem: brand, stamp: 'o1', screens: screensOf(5), card: { cover: { screen: 's1', version: 1, views: ['desktop'] }, screens: 5, approved: 2, designSystem: 'Brand', edited: { at: ago(26 * 60), by: 'Sara' } } },
+      { id: 'checkout', name: 'Checkout', designSystem: brand, stamp: 'c1', screens: screensOf(3), card: { ...desktopAndMobile, screens: 3, designSystem: 'Brand', edited: { at: ago(10), by: 'AI Designer', for: 'Sara' } } },
+      { id: 'profile', name: 'Profile', designSystem: brand, stamp: 'p1', screens: screensOf(1), card: { cover: null, screens: 1, designSystem: 'Brand', edited: { at: ago(60), by: 'Omar' } } },
+      { id: 'onboarding', name: 'Onboarding', designSystem: brand, stamp: 'o1', screens: screensOf(5), card: { cover: { screen: 's1', version: 1, views: ['desktop'] }, screens: 5, designSystem: 'Brand', edited: { at: ago(26 * 60), by: 'Sara' } } },
     ];
     covers = {
       checkout: { screen: 's1', version: 1, frames: { desktop: '<!doctype html><h1>Cart</h1><img src="https://example.com/x.png">', mobile: '<h1>Cart, small</h1>' } },
@@ -707,29 +706,29 @@ describe('the Sketches home: the grid (US-06)', () => {
   }
 
   it('done when 1: the Checkout card shows desktop and mobile, its name, "3 screens", "Brand" and its last edit, and no approved count', async () => {
-    sketches = [{ id: 'checkout', name: 'Checkout', designSystem: brand, stamp: 'c1', screens: screensOf(3), card: { ...desktopAndMobile, screens: 3, approved: 0, designSystem: 'Brand', edited: { at: ago(120), by: 'Sara' } } }];
+    sketches = [{ id: 'checkout', name: 'Checkout', designSystem: brand, stamp: 'c1', screens: screensOf(3), card: { ...desktopAndMobile, screens: 3, designSystem: 'Brand', edited: { at: ago(120), by: 'Sara' } } }];
     covers = { checkout: { screen: 's1', version: 1, frames: { desktop: '<h1>Cart</h1>', mobile: '<h1>Cart, small</h1>' } } };
     await open('mawid');
     await until(() => page.querySelectorAll('.sk-thumb-frame').length === 2);
-    expect(cards().map(card)).toEqual([{ name: 'Checkout', views: ['desktop', 'mobile'], screens: '3 screens', approved: null, designSystem: 'Brand', edited: 'Edited 2 hours ago by Sara' }]);
+    expect(cards().map(card)).toEqual([{ name: 'Checkout', views: ['desktop', 'mobile'], screens: '3 screens', designSystem: 'Brand', edited: 'Edited 2 hours ago by Sara' }]);
     expect(page.querySelector('.sk-card').textContent).not.toMatch(/approved/i);
   });
 
-  it('done when 2: a card with 2 of its 5 screens approved says "2 of 5 approved"', async () => {
-    sketches = [{ id: 'onboarding', name: 'Onboarding', designSystem: brand, stamp: 'o1', screens: screensOf(5), card: { cover: null, screens: 5, approved: 2, designSystem: 'Brand', edited: { at: ago(5), by: 'Sara' } } }];
+  it('US-61: a card never counts approved screens, and the board has no count helper', async () => {
+    sketches = [{ id: 'onboarding', name: 'Onboarding', designSystem: brand, stamp: 'o1', screens: screensOf(5), card: { cover: null, screens: 5, designSystem: 'Brand', edited: { at: ago(5), by: 'Sara' } } }];
     await open('mawid');
-    expect(card(cards()[0]).approved).toBe('2 of 5 approved');
-    expect(S.approvedText(0, 5)).toBeNull();
-    expect(S.approvedText(2, 5)).toBe('2 of 5 approved');
+    expect(cards()[0].textContent).not.toMatch(/approved/i);
+    expect(page.querySelector('.sk-card-approved')).toBeNull();
+    expect((S as Record<string, unknown>).approvedText).toBeUndefined();
   });
 
   it('done when 3: the cards come newest edit first, and Checkout says "by AI Designer for Sara"', async () => {
     three();
     await open('mawid');
     expect(cards().map(card)).toEqual([
-      { name: 'Checkout', views: ['desktop', 'mobile'], screens: '3 screens', approved: null, designSystem: 'Brand', edited: 'Edited 10 minutes ago by AI Designer for Sara' },
-      { name: 'Profile', views: [null], screens: '1 screen', approved: null, designSystem: 'Brand', edited: 'Edited 1 hour ago by Omar' },
-      { name: 'Onboarding', views: ['desktop'], screens: '5 screens', approved: '2 of 5 approved', designSystem: 'Brand', edited: 'Edited yesterday by Sara' },
+      { name: 'Checkout', views: ['desktop', 'mobile'], screens: '3 screens', designSystem: 'Brand', edited: 'Edited 10 minutes ago by AI Designer for Sara' },
+      { name: 'Profile', views: [null], screens: '1 screen', designSystem: 'Brand', edited: 'Edited 1 hour ago by Omar' },
+      { name: 'Onboarding', views: ['desktop'], screens: '5 screens', designSystem: 'Brand', edited: 'Edited yesterday by Sara' },
     ]);
   });
 
@@ -1128,8 +1127,8 @@ describe('US-53 the screen tabs stay on one row', () => {
           id,
           name,
           order: i + 1,
-          status: id === 'confirm' ? 'approved' : 'draft',
-          ...(id === 'confirm' ? { chosen: 1, approved: { version: 1, at: '2026-11-20T10:00:00.000Z', by: 'Sara' }, variants: [{ version: 1, frames: ['desktop'], html: { desktop: '<p>Confirm</p>' } }] } : {}),
+          status: 'draft',
+          ...(id === 'confirm' ? { chosen: 1, variants: [{ version: 1, frames: ['desktop'], html: { desktop: '<p>Confirm</p>' } }] } : {}),
         })),
       },
     ];
@@ -1158,10 +1157,10 @@ describe('US-53 the screen tabs stay on one row', () => {
     expect(rule('.ws-tab-del')).toMatch(/flex: none;.*visibility: hidden;/);
     expect(css()).toContain(".ws-tab:hover .ws-tab-del, .ws-tab:focus-within .ws-tab-del, .ws-tab:has([aria-selected='true']) .ws-tab-del { visibility: visible; }");
     expect(rule('.ws-tabs')).toContain('gap: 8px;');
-    // Confirm is approved: its lock, and its full line on hover.
+    // No tab has a lock (US-61): Confirm's hover says its name only.
     const confirm = tab('confirm');
-    expect(confirm.querySelector('[aria-label="Approved"]')).not.toBeNull();
-    expect(confirm.querySelector('[role="tab"]').getAttribute('title')).toMatch(/^Confirm · Approved by Sara/);
+    expect(confirm.querySelector('[role="tab"] svg')).toBeNull();
+    expect(confirm.querySelector('[role="tab"]').getAttribute('title')).toBe('Confirm');
     // The first tab is selected and already in view, so the row stays where it is.
     expect(scrolled).toEqual([]);
   });
@@ -1199,7 +1198,7 @@ describe('US-53 the screen tabs stay on one row', () => {
     expect(page.querySelector('.ws-tabrow').lastElementChild.textContent.trim()).toBe('Add screen');
   });
 
-  it('done when 5: All screens lists all 8 in tab order with the approved mark on Confirm and no Delete; a pick selects it and scrolls it into view', async () => {
+  it('done when 5: All screens lists all 8 in tab order with no mark and no Delete; a pick selects it and scrolls it into view', async () => {
     await open('mawid', '/studio/sketches/follow-up-visit');
     const all = page.querySelector('button[aria-label="All screens"]');
     expect(all.getAttribute('aria-haspopup')).toBe('menu');
@@ -1207,7 +1206,7 @@ describe('US-53 the screen tabs stay on one row', () => {
     const menu = page.querySelector('[role="menu"][aria-label="All screens"]');
     const items = [...menu.querySelectorAll('[role="menuitem"]')] as any[];
     expect(items.map((i) => i.textContent)).toEqual(NAMES.map(([, n]) => n));
-    expect(items.map((i) => !!i.querySelector('[aria-label="Approved"]'))).toEqual(NAMES.map(([id]) => id === 'confirm'));
+    expect(items.every((i) => !i.querySelector('svg'))).toBe(true);
     expect(items[1].getAttribute('title')).toBe(LONG);
     // Only for picking: no Delete in the list.
     expect(menu.querySelector('[aria-label^="Delete"]')).toBeNull();
@@ -1226,12 +1225,12 @@ describe('US-53 the screen tabs stay on one row', () => {
     expect(changes).toEqual([]);
   });
 
-  it('shows the version in the top bar before the status, "v1 · Approved", not in the row of tabs', async () => {
+  it('shows the version in use in the top bar, "v1 in use", not in the row of tabs (US-61)', async () => {
     await open('mawid', '/studio/sketches/follow-up-visit');
     await press(page.querySelector('button[aria-label="All screens"]'));
     await press([...page.querySelectorAll('[role="menuitem"]')].find((i: any) => i.textContent === 'Confirm'));
-    expect(page.querySelector('.top .ws-status').textContent.replace(/\s+/g, ' ').trim()).toBe('v1 · Approved');
-    expect(page.querySelector('.ws-bar .ws-version')).toBeNull();
+    expect(page.querySelector('.top .ws-in-use').textContent.replace(/\s+/g, ' ').trim()).toBe('v1 in use');
+    expect(page.querySelector('.ws-bar .ws-in-use, .ws-bar .ws-version')).toBeNull();
   });
 });
 
@@ -1274,7 +1273,7 @@ describe('US-60 Small Studio tidy-ups: New sketch with the tabs, Design systems 
             ],
           },
         ],
-        card: { cover: null, screens: 1, approved: 0, designSystem: 'Brand', edited: null },
+        card: { cover: null, screens: 1, designSystem: 'Brand', edited: null },
       },
     ] as never;
   };

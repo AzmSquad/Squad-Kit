@@ -33,20 +33,19 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
 
 const arabicPage = (words: string) => `<!doctype html><html lang="ar" dir="rtl"><body><h1>${words}</h1><button>احجز</button><script>document.body.innerHTML = 'scripts ran'</script></body></html>`;
 
-/** A sketch with one screen approved at version 1. */
-function approvedSketch(name: string, screen: string, frames: Record<string, string>) {
+/** A sketch with one screen drawn once: version 1 in use. */
+function drawnSketch(name: string, screen: string, frames: Record<string, string>) {
   const made = actions.createSketch(bp, { name, frames: BOTH, screens: [{ name: screen }] });
   const id = made.id;
   const sid = made.screens[0]!.id;
-  const s = studio.saveDrawnScreens(bp, id, [{ id: sid, name: screen, frames }], made.stamp).sketch;
-  actions.approveSketchScreen(bp, id, sid, s.stamp, { chat: null });
+  studio.saveDrawnScreens(bp, id, [{ id: sid, name: screen, frames }], made.stamp);
   return { id, screen: sid };
 }
 
 /** A ticket with "Booking / Form" and the Arabic "الحجز / نموذج الحجز" picked, as the Builder left it. */
 function builtTicket(): Ticket {
-  const form = approvedSketch('Booking', 'Form', { desktop: '<h1>Form, wide</h1>', mobile: '<h1>Form, small</h1>' });
-  const ar = approvedSketch('الحجز', 'نموذج الحجز', { desktop: arabicPage('نموذج الحجز'), mobile: arabicPage('نموذج الحجز') });
+  const form = drawnSketch('Booking', 'Form', { desktop: '<h1>Form, wide</h1>', mobile: '<h1>Form, small</h1>' });
+  const ar = drawnSketch('الحجز', 'نموذج الحجز', { desktop: arabicPage('نموذج الحجز'), mobile: arabicPage('نموذج الحجز') });
   const t = createTicket(bp, { title: 'Book a visit', ask: 'People book a visit online.' });
   designs.addTicketDesigns(bp, t.id, [{ sketch: form.id, screen: form.screen }, { sketch: ar.id, screen: ar.screen }]);
   return updateTicket(bp, t.id, (x) => (x.stage = 'test'));

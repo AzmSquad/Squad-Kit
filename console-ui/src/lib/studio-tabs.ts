@@ -1,8 +1,8 @@
-import type { ApprovalView, ScreenView } from './studio';
+import type { ScreenView } from './studio';
 
 /*
- * The screen tabs of a sketch and the list of all its screens (US-11, US-15, US-53): Add screen's stamp, the words a
- * tab, its Delete and the status chip use, and the approved mark both the tabs and the list show. Part of lib/studio,
+ * The screen tabs of a sketch and the list of all its screens (US-11, US-53): Add screen's stamp, and the words a tab
+ * and its Delete use. No screen is approved or locked (US-61). Part of lib/studio,
  * which gives these out again; this file reads only its types, so the two never load each other in a loop.
  */
 
@@ -41,31 +41,4 @@ export function timeOf(at?: string | null): string {
   if (!at) return '';
   const d = new Date(at);
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-}
-
-/** A screen is approved: locked, so "Use this one", Delete and changes are off until Reopen. */
-export const isApproved = (screen: Pick<ScreenView, 'status'> | undefined) => screen?.status === 'approved';
-
-/** When it was approved, like "23 Nov, 14:05"; empty when the time cannot be read. */
-export function approvalTime(at: string): string {
-  const d = new Date(at);
-  return Number.isNaN(d.getTime()) ? '' : `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${timeOf(at)}`;
-}
-
-/** "Approved by Alaa · 23 Nov, 14:05"; "Approved" alone for a screen approved before who and when were kept. */
-export function approvedByText(approved: ApprovalView | undefined): string {
-  if (!approved) return 'Approved';
-  const when = approvalTime(approved.at);
-  return `Approved${approved.by ? ` by ${approved.by}` : ''}${when ? ` · ${when}` : ''}`;
-}
-
-/** A screen's status as its chip says it: Draft, Ready or Approved. */
-export const statusLabel = (status: string) => (status ? status[0]!.toUpperCase() + status.slice(1) : 'Draft');
-
-/** Reopen's "Are you sure?" question, naming the screen and the version that stays. */
-export function reopenQuestion(screen: string, version: number | null): { title: string; holds: string } {
-  return {
-    title: `Reopen "${screen}"?`,
-    holds: `Are you sure? ${screen} goes back to Draft and its lock goes away. The next change makes a new version${version ? `; v${version} stays` : ''}.`,
-  };
 }

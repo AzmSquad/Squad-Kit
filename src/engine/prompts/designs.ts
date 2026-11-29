@@ -29,7 +29,7 @@ function designLines(designs: TicketDesign[]): string {
 /** The design to follow, for the ticket's text: empty when no screen is picked, so the ticket reads as it always did. */
 export function designsText(t: Pick<Ticket, 'designs'>): string {
   if (!t.designs?.length) return '';
-  return `\n\nDesigns from the Studio to build: approved screens, each a copy kept with the ticket at its approved version.
+  return `\n\nDesigns from the Studio to build: screens, each a copy kept with the ticket at the version picked.
 Each frame is one HTML file, the design of that screen at that width (Desktop, Mobile). Read them: they are the design
 to follow, not a description in words.
 ${designLines(t.designs)}
@@ -47,7 +47,7 @@ and never load them from the app.`;
  */
 export function designsQuestionsRule(t: Pick<Ticket, 'designs'>): string {
   if (!t.designs?.length) return '';
-  return `\n- The person picked ${t.designs.length === 1 ? 'an approved screen' : 'approved screens'} from the Studio as the design (listed with the ticket). Read each
+  return `\n- The person picked ${t.designs.length === 1 ? 'a screen' : 'screens'} from the Studio as the design (listed with the ticket). Read each
   frame's HTML file first: the screens are the design. Ask only about what the screens do not show (rules, data, what
   happens after a press), never about what a screen already shows. When the ticket's text and a screen disagree (the
   text asks for a field, a button or a word the screen does not have, or the other way round), ask a "clash" question
@@ -60,7 +60,7 @@ export function designsQuestionsRule(t: Pick<Ticket, 'designs'>): string {
  */
 export function designsSpecRule(t: Pick<Ticket, 'designs'>): string {
   if (!t.designs?.length) return '';
-  return `\n\nThe person picked ${t.designs.length === 1 ? 'an approved screen' : 'approved screens'} from the Studio as the design this ticket builds. Read each frame's
+  return `\n\nThe person picked ${t.designs.length === 1 ? 'a screen' : 'screens'} from the Studio as the design this ticket builds. Read each frame's
 HTML file: it is the design, not a description in words.
 ${designLines(t.designs)}
 Write the story and the "done when" list for these screens: what the person sees and does on each, by its name
@@ -71,7 +71,7 @@ Do not describe the look in words: the screens are the look.`;
 /** What the plan must say about the designs: each screen by its name, and the page of the app it becomes. */
 export function designsPlanRule(t: Pick<Ticket, 'designs'>): string {
   if (!t.designs?.length) return '';
-  return `\n- designs: this ticket builds ${t.designs.length === 1 ? 'an approved screen' : 'approved screens'} from the Studio:
+  return `\n- designs: this ticket builds ${t.designs.length === 1 ? 'a screen' : 'screens'} from the Studio:
 ${designLines(t.designs)}
   Name each one in the step that builds it, exactly as written, with the page of the app it becomes, like: Build
   "${t.designs[0]!.name}" as the page /${t.designs[0]!.screen}, matching its Desktop and Mobile design. Count each as a screen.`;
@@ -99,7 +99,7 @@ export function designsForTester(t: Pick<Ticket, 'designs' | 'steps'>): string {
     const step = stepFor(t, d);
     return `- "${d.name}": ${d.frames.map((f) => `${frameWord(f)} at size "${shotSizeOf(f)}"`).join(', ')}${step ? `. The plan: ${step}` : ''}`;
   });
-  return `\n\nDesigns from the Studio: this story built these approved screens as pages of the app. For each screen and each
+  return `\n\nDesigns from the Studio: this story built these screens as pages of the app. For each screen and each
 of its frames, take one more picture of the page built from it, at that frame's size, and name it in designs: screen
 (its name exactly as written here), frame (desktop, mobile …) and file. It sits beside the design on the proof, so show
 the whole page as it first opens, with only the steps it needs to show. A right-to-left (Arabic) page stays as it is.

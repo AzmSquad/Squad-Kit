@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **"Use this one" is the only pick: screen approval is gone from the Studio.** There is no "Approve screen" or
+  "Reopen" button, no lock, no Draft or Ready word and no "2 of 4 approved" on sketch cards; a sketch's header ends
+  with the screen's "v2 in use". The AI Designer can change any screen, each change is a new version, and an older one
+  comes back with "Use this one". A ticket's "Does this ticket follow a design from the Studio?" card lists every
+  screen with a drawing at its version in use, and the PDF export offers every option of every screen. A screen
+  approved earlier opens at its approved version, and its files stay as they were. `squad studio sketch screen
+  approve|reopen` and their board addresses now answer "Approval is no longer part of the Studio" and save nothing.
 - **Small Studio tidy-ups.** The exported PDF starts with the first screen: the cover page is gone. "New sketch" sits
   in the same row as the Sketches and Design systems tabs, at its other end, and the row wraps on a narrow window. The
   Design systems tab is faded with a "Future" mark and does not open; no design system shows in the Studio for now, and

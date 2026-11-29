@@ -5,8 +5,8 @@ import { asData } from './prompts.js';
 
 /**
  * What the AI Designer reads in its Link step (US-54, US-58, "Generate the prototype"), and the one shape its answer
- * comes back in. It is given every screen in the prototype, approved or not, the pages of each of its drawings (every
- * option A, B, C, or its one drawing; an approved screen at its approved version), and the buttons squad-kit found over
+ * comes back in. It is given every screen in the prototype, the pages of each of its drawings (every option A, B, C, or
+ * its one drawing), and the buttons squad-kit found over
  * all of them, by name: a link belongs to the screen and the button's name, so it works the same on every option. It hands in, for each button, the screen it should lead to, Back, or no link; squad-kit checks
  * the answer (linksProblem) and saves it only whole (engine/studio-link.ts). It draws nothing.
  */

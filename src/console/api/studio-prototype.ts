@@ -7,7 +7,7 @@ import { LinkBusy, linkProblem, linkWorking, startLinkJob } from '../../engine/s
 /**
  * A sketch's prototype (US-54, AB-179.1), under /api/v1/studio/sketches/<id>/prototype:
  *
- *   GET                         every screen with a drawing, approved or not, by one rule, each
+ *   GET                         every screen with a drawing, by one rule, each
  *                               drawing and option with its buttons marked, the links (working or broken, with a short
  *                               warning), the tabs ("In use", "Option A" …) with their screens, start and links checked
  *                               on each, the start screen, and whether Generate works now or what went wrong in the

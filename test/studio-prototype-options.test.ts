@@ -7,7 +7,7 @@ import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
 
 /**
  * US-58 The prototype shows every option of each screen (AB-183). The prototype's rules on the server
- * (studio-prototype-map.ts), one rule for every screen, approved or not: every screen with a drawing joins, with every
+ * (studio-prototype-map.ts), one rule for every screen: every screen with a drawing joins, with every
  * option of its ask; "In use" holds every screen at its drawing in use, and each "Option" tab only the screens with a
  * drawing of that letter, at it, with their own start screen and their links checked on them; Generate links the buttons of every drawing; and reading, as Play
  * does, writes nothing. Claude Code never starts here: its direct run is replaced and each run is kept to look at.
@@ -58,14 +58,13 @@ function snapshot(): Record<string, string> {
 }
 
 /**
- * The story's Booking: Form approved at version 2; Confirm not approved, drawn as Options A, B and C with B marked
+ * The story's Booking: Form at version 2 in use; Confirm drawn as Options A, B and C with B marked
  * "Use this one" ("Pay now" is on A and B, not on C); Done with no drawing yet.
  */
 function seedBooking() {
   let s = studio.saveSketch(bp, { name: 'Booking', frames: ['desktop', 'mobile'], screens: [{ name: 'Form' }, { name: 'Confirm' }, { name: 'Done' }] });
   s = studio.addVariant(bp, 'booking', 'form', { frames: both('<h1>Book v1</h1><button>Next</button>') }, s.stamp);
   s = studio.addVariant(bp, 'booking', 'form', { frames: both('<h1>Book</h1><button>Continue</button>'), choose: true }, s.stamp);
-  s = studio.approveScreen(bp, 'booking', 'form', s.stamp, { by: 'Alaa' }).sketch;
   s = studio.saveAskVariants(
     bp,
     'booking',
@@ -162,9 +161,12 @@ describe('done when 1: every screen with a drawing is in the prototype, with its
     expect(tab('in-use').screens.map((x) => x.id)).toEqual(['form', 'confirm', 'done']);
   });
 
-  it('keeps every option of an approved screen, in "In use" at its approved version and in each tab of its letters', () => {
-    // Confirm is approved at Option B, the one in use.
-    studio.approveScreen(bp, 'booking', 'confirm', sketch().stamp, { by: 'Alaa' });
+  it('keeps every option of a screen approved before US-61, in "In use" at its approved version and in each tab of its letters', () => {
+    // Confirm's file, as the old Approve screen wrote it at Option B, with an older pick of Option A left on it.
+    const file = screenFile(bp, 'booking', 'confirm');
+    const was = fs.readFileSync(file, 'utf8').replace(/^status: .*$/m, 'status: approved').replace(/^chosen: .*$/m, `chosen: ${versionOf('A')}`);
+    fs.writeFileSync(file, `${was}approved:\n  version: ${versionOf('B')}\n  at: '2026-11-20T09:30:00.000Z'\n  by: Alaa\n`);
+    const bytes = fs.readFileSync(file, 'utf8');
     const confirm = map().screens[1]!;
     expect(confirm.version).toBe(versionOf('B'));
     expect(confirm.drawings.map((d) => d.letter)).toEqual(['A', 'B', 'C']);
@@ -174,6 +176,8 @@ describe('done when 1: every screen with a drawing is in the prototype, with its
       { id: 'confirm', version: versionOf('A') },
     ]);
     expect(tab('C').screens).toEqual([{ id: 'confirm', version: versionOf('C') }]);
+    // Reading wrote nothing: the old file is as it was.
+    expect(fs.readFileSync(file, 'utf8')).toBe(bytes);
   });
 
   it('puts a screen with one drawing in "In use" and only in the tab of its own letter, Option A when it has none', () => {

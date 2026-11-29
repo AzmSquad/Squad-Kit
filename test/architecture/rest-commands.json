@@ -162,8 +162,8 @@
     "POST /api/v1/studio/sketches/:id/screens/:screen/pick": ["squad studio sketch pick <sketch> <screen> <variant> --stamp <stamp>", "squad studio chat <sketch> \"Use B\""],
     "POST /api/v1/studio/sketches/:id/screens": "squad studio sketch screen add <sketch> [name] --stamp <stamp>",
     "DELETE /api/v1/studio/sketches/:id/screens/:screen": "squad studio sketch screen delete <sketch> <screen> --stamp <stamp> --yes",
-    "POST /api/v1/studio/sketches/:id/screens/:screen/approve": "squad studio sketch screen approve <sketch> <screen> --stamp <stamp>",
-    "POST /api/v1/studio/sketches/:id/screens/:screen/reopen": "squad studio sketch screen reopen <sketch> <screen> --stamp <stamp> --yes"
+    "POST /api/v1/studio/sketches/:id/screens/:screen/approve": "squad studio sketch screen approve <sketch> <screen>",
+    "POST /api/v1/studio/sketches/:id/screens/:screen/reopen": "squad studio sketch screen reopen <sketch> <screen>"
   },
   "allowed": [
     { "route": "POST /api/v1/connections/:name/sign-in/cancel", "reason": "Cancel on the board's sign-in code: stops the sign-in this board started. In the terminal, Ctrl-C stops squad connect." },

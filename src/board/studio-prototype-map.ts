@@ -6,10 +6,9 @@ import { askVariantsOf, shownVariant } from './studio-export.js';
  * The prototype's rules (US-54, US-58, US-59, AB-179.1, AB-183.1), worked out on read from what is saved, and writing
  * nothing (AB-127.1):
  *
- * - Its screens: every screen with a drawing, in the screen order, with one rule for every screen, approved or not:
- *   every option of the ask its drawing in use came from (A, B, C, grouped as the PDF export groups them), or its one
- *   drawing. The drawing in use is the one the Screens view shows as in use: an approved screen's approved version,
- *   else the one marked "Use this one" (AB-140.1). A screen with no drawing is left out.
+ * - Its screens: every screen with a drawing, in the screen order, with one rule for every screen: every option of the
+ *   ask its drawing in use came from (A, B, C, grouped as the PDF export groups them), or its one drawing. The drawing
+ *   in use is the one "Use this one" marks, as the Screens view shows it (AB-186.1). A screen with no drawing is left out.
  * - Its tabs, for the whole flow: "In use", every screen at its drawing in use, then "Option A", "Option B" …, each
  *   with only the screens that have a drawing of that letter, at it, so options are never mixed. A screen's one drawing
  *   with no letter counts as Option A, so it is in "In use" and "Option A"; the drawing itself keeps no letter.
@@ -255,11 +254,11 @@ export interface PrototypeDrawing {
   rtl: boolean;
 }
 
-/** One screen in the prototype: a screen with a drawing, approved or not, by the same rule. */
+/** One screen in the prototype: a screen with a drawing, by the same rule for every screen. */
 export interface PrototypeScreen {
   id: string;
   name: string;
-  /** The version in use: the approved one, else the one marked "Use this one", as the Screens view shows it. */
+  /** The version in use: the one marked "Use this one", as the Screens view shows it. */
   version: number;
   /** Its drawings: its options A first, or its one drawing. */
   drawings: PrototypeDrawing[];
@@ -297,7 +296,7 @@ export interface PrototypeTab {
   label: string;
   /**
    * Its screens in the screen order, each at the version this tab shows. "In use" holds every screen; an "Option" tab
-   * only the screens with a drawing of that letter, at it, approved or not, one drawing or several (tabDrawing); a
+   * only the screens with a drawing of that letter, at it, one drawing or several (tabDrawing); a
    * screen's one drawing with no letter is in "Option A".
    */
   screens: { id: string; version: number }[];
@@ -338,7 +337,7 @@ function drawingOf(sketch: Sketch, v: ScreenVariant): PrototypeDrawing {
 }
 
 /**
- * One screen as the prototype holds it, or null when it has no drawing. One rule for every screen, approved or not: its
+ * One screen as the prototype holds it, or null when it has no drawing. One rule for every screen: its
  * drawings are the options of the ask its drawing in use came from (each letter's newest, and the one in use for its
  * own letter, as the variant cards and the PDF export group them), or its one drawing.
  */
@@ -378,7 +377,7 @@ const sameButton = (screen: string, a: string, b: string) => buttonKey(screen, a
 /**
  * The prototype of a sketch, worked out from its screens and its prototype file (US-54, US-58). Writes nothing.
  *
- * - Its screens: every screen with a drawing, approved or not, by one rule, in the screen order (screenOf).
+ * - Its screens: every screen with a drawing, by one rule, in the screen order (screenOf).
  * - Its tabs: "In use" holds every screen at its drawing in use; then one "Option" tab per letter, holding only the
  *   screens with a drawing of that letter, at it, so options are never mixed. A screen's one drawing is its Option A.
  * - Each link, on each tab: broken where the drawing shown lacks its button, or where the screen it leads to is not in

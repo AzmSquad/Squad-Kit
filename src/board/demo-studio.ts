@@ -7,12 +7,12 @@ import { AI_DESIGNER, type EditMark, type ScreenFile, type ScreenStatus, type Sk
  * The sample board's Studio (US-06, AB-131): one design system, "Brand", and nine sketches with edits by different
  * people, so the Sketches home shows its cards: "Checkout" drawn for desktop and mobile and redrawn by the AI Designer
  * for Sara, "Profile" just made by Omar with nothing drawn yet, and "Onboarding" drawn for desktop only, renamed by
- * Sara yesterday, with two of its five screens approved. For US-13 (rename, duplicate, delete), "Booking" has drawn
- * screens with one Approved, "Patient profile" three, and "Login" is a name already used. For US-17 (variants),
+ * Sara yesterday. For US-13 (rename, duplicate, delete), "Booking" has drawn screens, "Patient profile" three, and
+ * "Login" is a name already used. No screen is approved: "Use this one" is the only pick (US-61). For US-17 (variants),
  * "Feedback" follows no design system. For US-46 (export to PDF), Booking's Form is drawn as variants A, B and C and
  * "الحجز" is a long right-to-left form. For US-53, "Follow-up visit" has eight screens, one with a long name and
- * "Confirm" approved, so its row of screen tabs scrolls. For US-54 (the prototype), Booking's approved Home and Confirm
- * are linked, Confirm with an icon-only back button and one broken link, and "الحجز" has two approved Arabic screens
+ * "Confirm" drawn, so its row of screen tabs scrolls. For US-54 (the prototype), Booking's Home and Confirm
+ * are linked, Confirm with an icon-only back button and one broken link, and "الحجز" has two drawn Arabic screens
  * linked right to left. For US-58, Booking's Form joins the prototype with its Options A, B and C, linked to Confirm
  * by "Book visit" (on A and C) and "Next" (on B). The files are the ones the Studio store writes, with times in the past, so the sample board
  * looks lived in.
@@ -176,9 +176,7 @@ function writeSketch(bp: BoardPaths, id: string, sketch: SketchFile, screens: De
       for (const [f, html] of Object.entries(d.frames)) files[frameFile(bp, id, s.id, version, f)] = html;
       writeNewVersion(variantDir(bp, id, s.id, version), files);
     });
-    // An approved screen carries who approved it, when, and the version it froze (US-15).
-    const approved = s.status === 'approved' && s.drawings.length ? { approved: { version: s.drawings.length, at: s.edited.at, ...(s.edited.by ? { by: s.edited.by } : {}) } } : {};
-    const file: ScreenFile = { name: s.name, order: i + 1, status: s.status, chosen: s.chosen ?? (s.drawings.length || null), ...(s.unnamed ? { unnamed: true } : {}), ...approved, edited: s.edited };
+    const file: ScreenFile = { name: s.name, order: i + 1, status: s.status, chosen: s.chosen ?? (s.drawings.length || null), ...(s.unnamed ? { unnamed: true } : {}), edited: s.edited };
     writeShared(screenFile(bp, id, s.id), dumpYaml(file));
   });
 }
@@ -220,16 +218,16 @@ export function seedDemoStudio(bp: BoardPaths, opts: DemoStudioOptions = {}): vo
     { id: 'profile', name: 'Profile', status: 'draft', edited: mark(60, 'Omar'), drawings: [] },
   ]);
 
-  // US-13's examples: "Booking" with drawn screens, one Approved; "Patient profile" with 3; "Login", a used name. For
-  // US-46 (export to PDF), Booking's Home is approved, its Form is drawn as variants A, B and C (B in use), and its
-  // "New screen" has no drawing yet; Login has no approved screen.
+  // US-13's examples: "Booking" with drawn screens; "Patient profile" with 3; "Login", a used name. For
+  // US-46 (export to PDF), Booking's Home is drawn, its Form is drawn as variants A, B and C (B in use), and its
+  // "New screen" has no drawing yet.
   const home = (w: 'desktop' | 'mobile') => clinic('Welcome back, Mona', 'Your next visit and what to do next.', [['Next visit', 'Tue 17 Nov · 10:00'], ['Doctor', 'Dr. Hana Saleh · Cardiology']], 'Book a follow-up', w);
   const form = (w: 'desktop' | 'mobile') => clinic('Book a follow-up', 'Last visit: 2 Nov with Dr. Hana', [['Doctor', 'Dr. Hana Saleh · Cardiology'], ['Day', 'Tue 17 Nov'], ['Time', '10:00']], 'Book visit', w);
   const stepByStep = (w: 'desktop' | 'mobile') => clinic('Step 1 of 3 · Pick a doctor', 'One question at a time.', [['Dr. Hana Saleh', 'Cardiology'], ['Dr. Karim Nour', 'Family medicine']], 'Next', w);
   const calendar = (w: 'desktop' | 'mobile') => clinic('Pick a day', 'Free times this week, the soonest first.', [['Tue 17 Nov', '10:00 · 11:30'], ['Wed 18 Nov', '09:00 · 14:00'], ['Thu 19 Nov', '12:30']], 'Book visit', w);
   const ask = (letter: string, name: string, idea: string): VariantAskMarks => ({ ask: 'ask-demo-form', asked: 'Make the form feel calmer, less text.', letter, name, idea });
   writeSketch(bp, 'booking', { name: 'Booking', designSystem: brand, frames: ['desktop', 'mobile'], edited: mark(60 * 24, 'Sara') }, [
-    { id: 'home', name: 'Home', status: 'approved', edited: mark(30, 'Sara'), drawings: [{ minutes: 60 * 5, by: AI_DESIGNER, for: 'Sara', frames: both(home) }] },
+    { id: 'home', name: 'Home', status: 'ready', edited: mark(30, 'Sara'), drawings: [{ minutes: 60 * 5, by: AI_DESIGNER, for: 'Sara', frames: both(home) }] },
     {
       id: 'form',
       name: 'Form',
@@ -243,13 +241,13 @@ export function seedDemoStudio(bp: BoardPaths, opts: DemoStudioOptions = {}): vo
       ],
     },
     { id: 'new-screen', name: 'New screen', status: 'draft', edited: mark(60 * 3, 'Sara'), unnamed: true, drawings: [] },
-    // US-54: approved and linked from Home; its icon-only back button goes Back, and "Change the day" is a link whose
+    // US-54: linked from Home; its icon-only back button goes Back, and "Change the day" is a link whose
     // button a new drawing dropped ("Change the time" now), so it shows as broken.
-    { id: 'confirm', name: 'Confirm', status: 'approved', edited: mark(40, 'Sara'), drawings: [{ minutes: 60 * 2, by: AI_DESIGNER, for: 'Sara', frames: both(confirmVisit) }] },
+    { id: 'confirm', name: 'Confirm', status: 'ready', edited: mark(40, 'Sara'), drawings: [{ minutes: 60 * 2, by: AI_DESIGNER, for: 'Sara', frames: both(confirmVisit) }] },
   ], {
     links: [
       { screen: 'home', button: 'Book a follow-up', to: 'form' },
-      // US-58: Form is not approved and is drawn as Options A, B and C; "Book visit" is on A and C, "Next" on B.
+      // US-58: Form is drawn as Options A, B and C; "Book visit" is on A and C, "Next" on B.
       { screen: 'form', button: 'Book visit', to: 'confirm' },
       { screen: 'form', button: 'Next', to: 'confirm' },
       { screen: 'confirm', button: 'Back', back: true },
@@ -279,9 +277,9 @@ export function seedDemoStudio(bp: BoardPaths, opts: DemoStudioOptions = {}): vo
 
   // US-46's right-to-left example: "الحجز" with a long Arabic form that scrolls far below one screen's height.
   writeSketch(bp, 'arabic-booking', { name: 'الحجز', designSystem: brand, frames: ['desktop', 'mobile'], edited: mark(60 * 24 * 5 + 60, 'Omar') }, [
-    { id: 'booking-form', name: 'نموذج الحجز', status: 'approved', edited: mark(60 * 24 * 5 + 60, 'Omar'), drawings: [{ minutes: 60 * 24 * 5 + 60, by: 'Omar', frames: both(arabicForm) }] },
+    { id: 'booking-form', name: 'نموذج الحجز', status: 'ready', edited: mark(60 * 24 * 5 + 60, 'Omar'), drawings: [{ minutes: 60 * 24 * 5 + 60, by: 'Omar', frames: both(arabicForm) }] },
     // US-54: the Arabic prototype, linked and played right to left.
-    { id: 'booking-done', name: 'تأكيد الحجز', status: 'approved', edited: mark(60 * 24 * 5 + 60, 'Omar'), drawings: [{ minutes: 60 * 24 * 5 + 60, by: 'Omar', frames: both(arabicConfirm) }] },
+    { id: 'booking-done', name: 'تأكيد الحجز', status: 'ready', edited: mark(60 * 24 * 5 + 60, 'Omar'), drawings: [{ minutes: 60 * 24 * 5 + 60, by: 'Omar', frames: both(arabicConfirm) }] },
   ], {
     links: [
       { screen: 'booking-form', button: 'احجز الزيارة', to: 'booking-done' },
@@ -291,7 +289,7 @@ export function seedDemoStudio(bp: BoardPaths, opts: DemoStudioOptions = {}): vo
     edited: mark(60 * 24 * 5 + 60, 'Omar'),
   });
 
-  // US-53's row of screen tabs: eight screens, one with a long name, and "Confirm" approved with its drawing. The oldest
+  // US-53's row of screen tabs: eight screens, one with a long name, and "Confirm" with its drawing. The oldest
   // edit of the sample, so its card comes last.
   const old = 60 * 24 * 6;
   const visit: [string, string, ScreenStatus, ((w: 'desktop' | 'mobile') => string) | null][] = [
@@ -300,7 +298,7 @@ export function seedDemoStudio(bp: BoardPaths, opts: DemoStudioOptions = {}): vo
     ['day', 'Pick a day', 'draft', null],
     ['time', 'Pick a time', 'draft', null],
     ['details', 'Your details', 'draft', null],
-    ['confirm', 'Confirm', 'approved', (w) => clinic('Confirm your visit', 'Check the details, then confirm.', [['Doctor', 'Dr. Hana Saleh'], ['When', 'Tue 17 Nov · 10:00'], ['Where', 'Floor 2, Room 14']], 'Confirm visit', w)],
+    ['confirm', 'Confirm', 'ready', (w) => clinic('Confirm your visit', 'Check the details, then confirm.', [['Doctor', 'Dr. Hana Saleh'], ['When', 'Tue 17 Nov · 10:00'], ['Where', 'Floor 2, Room 14']], 'Confirm visit', w)],
     ['reminders', 'Reminders', 'draft', null],
     ['done', 'Done', 'draft', null],
   ];
@@ -311,10 +309,10 @@ export function seedDemoStudio(bp: BoardPaths, opts: DemoStudioOptions = {}): vo
     visit.map(([id, name, status, draw]) => ({ id, name, status, edited: mark(old, 'Sara'), drawings: draw ? [{ minutes: old, by: 'Sara', frames: both(draw) }] : [] })),
   );
 
-  // Drawn for desktop only, renamed by Sara yesterday; two of its five screens approved.
+  // Drawn for desktop only, renamed by Sara yesterday.
   const steps: [string, string, string, ScreenStatus][] = [
-    ['welcome', 'Welcome', 'Everything you need, in one place.', 'approved'],
-    ['account', 'Your account', 'Sign in or make an account in a minute.', 'approved'],
+    ['welcome', 'Welcome', 'Everything you need, in one place.', 'ready'],
+    ['account', 'Your account', 'Sign in or make an account in a minute.', 'ready'],
     ['interests', 'Your interests', 'Pick what you like, we do the rest.', 'ready'],
     ['notifications', 'Notifications', 'Hear about orders and offers.', 'draft'],
     ['all-set', 'All set', 'You are ready to go.', 'draft'],

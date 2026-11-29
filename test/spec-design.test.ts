@@ -61,7 +61,7 @@ function answered(track?: 'express') {
 }
 
 describe('the design step before the spec (US-55)', () => {
-  it('with approved Studio screens, the live squad waits for the design before the Analyst writes the spec', async () => {
+  it('with drawn Studio screens, the live squad waits for the design before the Analyst writes the spec', async () => {
     const { seedDemoStudio } = await import('../src/board/demo-studio.js');
     seedDemoStudio(bp);
     const t0 = answered();
@@ -72,8 +72,8 @@ describe('the design step before the spec (US-55)', () => {
     expect(t.waiting).toEqual({ kind: 'design', summary: 'Does this ticket follow a design from the Studio?' });
     expect(t.story).toBeUndefined();
     // Answered: the next plan-write is the Analyst's spec, with the picked screen.
-    const { approvedScreens } = await import('../src/board/ticket-designs.js');
-    const first = approvedScreens(bp)[0]!;
+    const { studioScreens } = await import('../src/board/ticket-designs.js');
+    const first = studioScreens(bp)[0]!;
     t = actions.answerDesign(bp, t.id, { picks: [{ sketch: first.sketch, screen: first.screen }] });
     answers.push(SPEC);
     await squad.step(t.id, 'plan-write');

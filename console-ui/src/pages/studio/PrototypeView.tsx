@@ -10,7 +10,7 @@ import { PrototypePlay } from './PrototypePlay';
 import { PrototypeSkeleton } from './Skeletons';
 
 /* ── A sketch's Prototype view (US-54, US-58, AB-179.1, AB-183.1) ──
-   Every screen with a drawing, approved or not, as a card in the screen order, with the links between them as arrows
+   Every screen with a drawing, as a card in the screen order, with the links between them as arrows
    above the cards (PrototypeMap.tsx). One rule for every screen: its options, or its one drawing; a screen with no
    drawing is left out. The top is one row, like the Screens view: on the left the count ("3 screens") and the tabs
    for the whole flow ("In use", "Option A" …); on the right "Generate the prototype" (the main button, which asks first

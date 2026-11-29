@@ -19,9 +19,8 @@ export { findButtons, prototypeMap, tabDrawing, IN_USE_TAB, type PrototypeMap, t
  *     - { screen: form, button: Continue, to: confirm }
  *     - { screen: confirm, button: Back, back: true }
  *
- * Every screen with a drawing is in the prototype, approved or not (US-58), and a link is kept by the button's name, so
- * one link works on every option of a screen. Approved screens stay locked (AB-140.1): links never touch a screen's own
- * file or its drawing, so linking an approved screen is not a change to it and its lock does not refuse it. Every change runs under the Studio lock with the
+ * Every screen with a drawing is in the prototype (US-58), and a link is kept by the button's name, so one link works on
+ * every option of a screen. Links never touch a screen's own file or its drawing. Every change runs under the Studio lock with the
  * sketch's stamp the person read (AB-129.1), and is marked with who and when (AB-131.1). Reading writes nothing and
  * fixes nothing (AB-127.1): a link whose button is gone, or whose screen is out of the prototype or of a tab, stays in
  * the file and is shown as broken there (studio-prototype-map.ts). Later stories (the HTML export, linking from the chat) read and save this
@@ -168,8 +167,7 @@ function saved(bp: BoardPaths, sketch: string): PrototypeSaved {
 
 /**
  * Sets one button's link by hand (US-54): to a screen, to Back, or to no link (null). No link takes a link away, even a
- * broken one; a new link must pass checkLink. Only this button's link changes. The approved screen's lock does not
- * refuse it: the screen's own files are not touched.
+ * broken one; a new link must pass checkLink. Only this button's link changes: the screen's own files are not touched.
  */
 export function setPrototypeLink(bp: BoardPaths, sketch: string, link: { screen: string; button: string; to: LinkTarget | null }, stamp: string, who: EditBy = {}): PrototypeSaved {
   checkedStudioId(sketch);

@@ -2,7 +2,7 @@ import type { BoardPaths } from './store.js';
 import { checkedStudioId, screenFile } from './studio-paths.js';
 import { plainFile } from './studio-files.js';
 import { NEW_SCREEN_NAME, checkScreenNameFree, checkedName, freeScreenName, screenNameKey, screenNames } from './studio-names.js';
-import { SCREEN_STATES, readScreenFile, readSketch, type ScreenFile, type ScreenStatus, type Sketch } from './studio-read.js';
+import { SCREEN_STATUSES, readScreenFile, readSketch, type ScreenFile, type ScreenStatus, type Sketch } from './studio-read.js';
 import { changeStudioItem, existingScreen, writeMarked, writeNewScreen, type EditBy } from './studio-write.js';
 
 /**
@@ -56,7 +56,7 @@ export function addNewScreen(bp: BoardPaths, sketch: string, input: { name?: str
   checkedStudioId(sketch);
   const wanted = typeof input.name === 'string' && input.name.trim() ? checkedName(input.name, 'screen') : null;
   const status = input.status ?? 'draft';
-  if (!(SCREEN_STATES as readonly string[]).includes(status)) throw new Error(`A screen is ${SCREEN_STATES.join(', ').replace(/, (?=[^,]*$)/, ' or ')}.`);
+  if (!(SCREEN_STATUSES as readonly string[]).includes(status)) throw new Error(`A screen is ${SCREEN_STATUSES.join(' or ')}.`);
   return changeStudioItem(bp, { kind: 'sketch', id: sketch }, stamp, () => {
     const current = readSketch(bp, sketch)!.screens;
     const name = wanted ?? freeScreenName(current, NEW_SCREEN_NAME);

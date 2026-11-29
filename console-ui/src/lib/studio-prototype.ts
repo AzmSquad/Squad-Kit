@@ -31,7 +31,7 @@ export interface ProtoDrawing {
 export interface ProtoScreen {
   id: string;
   name: string;
-  /** The version in use: the approved one, else the one marked "Use this one". */
+  /** The version in use: the one marked "Use this one". */
   version: number;
   /** Its options A first, or its one drawing. */
   drawings: ProtoDrawing[];

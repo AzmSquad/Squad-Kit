@@ -57,7 +57,7 @@ export function savedAnywayWords(rows: { name?: string; screen: string; version:
 /**
  * "Save them anyway": the kept drawings saved as a new version on top, with the stamp the page read, marked as the AI
  * Designer's work for the person who asked (AB-131.1). After the save, the reply says what was saved, the line goes at
- * the end of the chat, and the kept drawings go. A stale stamp or an approved screen is refused, and nothing changes.
+ * the end of the chat, and the kept drawings go. A stale stamp is refused, and nothing changes.
  */
 export function saveUnsaved(bp: BoardPaths, owner: ChatOwner, chat: string, id: string, stamp?: string): StudioChatMessage {
   const w = readUnsaved(bp, owner, id);

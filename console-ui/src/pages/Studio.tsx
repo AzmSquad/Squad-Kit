@@ -7,7 +7,6 @@ import {
   SKETCHES_PATH,
   STUDIO_TABS,
   VIEW_SIZES,
-  approvedText,
   coverPath,
   designSystemsKey,
   editedText,
@@ -135,14 +134,13 @@ function Sketches({ project, starting, onStarting, onSetUpDesignSystem }: { proj
 }
 
 /**
- * One sketch's card: its first screen small (desktop and mobile, as it has them), its name, screens, approved count,
- * design system and last edit. The whole card is one link to the sketch; its ⋯ menu (US-13) sits on top of it, with
+ * One sketch's card: its first screen small (desktop and mobile, as it has them), its name, screens, design system
+ * and last edit. The whole card is one link to the sketch; its ⋯ menu (US-13) sits on top of it, with
  * Rename, Duplicate and Delete.
  */
 function SketchCardView({ project, sketch, onProblem }: { project: string; sketch: SketchRow; onProblem(text: string | null): void }) {
   const card = sketch.card;
   const screens = card?.screens ?? sketch.screens.length;
-  const approved = approvedText(card?.approved ?? 0, screens);
   const designSystem = card ? card.designSystem : sketch.designSystem ? (sketch.designSystem.name ?? sketch.designSystem.id) : null;
   const edited = editedText(card?.edited);
   return (
@@ -155,7 +153,6 @@ function SketchCardView({ project, sketch, onProblem }: { project: string; sketc
           </span>
           <span className="sk-card-facts">
             <span className="sk-card-screens">{screensText(screens)}</span>
-            {approved && <span className="sk-card-approved">{approved}</span>}
           </span>
           {/* Hidden while design systems are Future (US-60, AB-185.1). */}
           {!designSystemsFuture() && (

@@ -38,24 +38,26 @@ describe('a fresh sample board', () => {
     expect(designSystemList(bp).designSystems.map((d) => [d.name, d.isDefault])).toEqual([['Brand', true]]);
     const by = Object.fromEntries(cards.map((s) => [s.id, s.card]));
     // Checkout: desktop and mobile, redrawn by the AI Designer for Sara.
-    expect(by.checkout).toMatchObject({ cover: { screen: 'cart', version: 2, views: ['desktop', 'mobile'] }, screens: 3, approved: 0, designSystem: 'Brand', edited: { by: 'AI Designer', for: 'Sara' } });
+    expect(by.checkout).toMatchObject({ cover: { screen: 'cart', version: 2, views: ['desktop', 'mobile'] }, screens: 3, designSystem: 'Brand', edited: { by: 'AI Designer', for: 'Sara' } });
     // Profile: just made by Omar, nothing drawn yet.
-    expect(by.profile).toMatchObject({ cover: null, screens: 1, approved: 0, edited: { by: 'Omar' } });
-    // Onboarding: desktop only, renamed by Sara, two of five approved.
-    expect(by.onboarding).toMatchObject({ cover: { views: ['desktop'] }, screens: 5, approved: 2, edited: { by: 'Sara' } });
+    expect(by.profile).toMatchObject({ cover: null, screens: 1, edited: { by: 'Omar' } });
+    // Onboarding: desktop only, renamed by Sara. No card counts approved screens (US-61).
+    expect(by.onboarding).toMatchObject({ cover: { views: ['desktop'] }, screens: 5, edited: { by: 'Sara' } });
+    expect(Object.values(by).every((c) => !('approved' in (c as object)))).toBe(true);
     expect(sketchCover(bp, 'checkout').frames.mobile).toContain('Your cart');
   });
 
-  it('has "Follow-up visit" with 8 screens in order, one with a long name, and Confirm approved with its drawing (US-53)', () => {
+  it('has "Follow-up visit" with 8 screens in order, one with a long name, and Confirm with its drawing (US-53)', () => {
     seedDemoBoard(bp, { speed: 50 });
     const visit = readSketch(bp, 'follow-up-visit')!;
     expect(visit.name).toBe('Follow-up visit');
     expect(visit.screens.map((s) => s.name)).toEqual(['Choose a doctor', 'Booking follow-up for older patients in Arabic and English', 'Pick a day', 'Pick a time', 'Your details', 'Confirm', 'Reminders', 'Done']);
     const confirm = visit.screens.find((s) => s.name === 'Confirm')!;
-    expect(confirm).toMatchObject({ status: 'approved', chosen: 1, approved: { version: 1, by: 'Sara' } });
-    expect(visit.screens.filter((s) => s.status === 'approved').map((s) => s.name)).toEqual(['Confirm']);
+    expect(confirm).toMatchObject({ chosen: 1 });
+    // No sample screen is approved (US-61): "Use this one" is the only pick.
+    expect(visit.screens.every((s) => !('approved' in s))).toBe(true);
     const card = sketchList(bp).find((s) => s.id === 'follow-up-visit')!.card;
-    expect(card).toMatchObject({ screens: 8, approved: 1, designSystem: 'Brand' });
+    expect(card).toMatchObject({ screens: 8, designSystem: 'Brand' });
   });
 
   it('starts with only the sample sketches again: a sketch started on the last run is not kept without its messages', () => {

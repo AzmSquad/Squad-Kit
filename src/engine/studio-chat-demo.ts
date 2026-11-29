@@ -7,11 +7,12 @@ import { sketchNameFrom } from '../board/studio-start.js';
 import { designSystemToFollow } from '../board/studio-future.js';
 import type { ChatOptions, ChatTurn, ChatWorker } from './studio-chat.js';
 import { DEFAULT_ASK_VARIANTS, type ChatLanguage, type ChatSort } from './studio-chat-prompts.js';
+import { CHAT_WORDS } from './studio-chat-words.js';
 
 /**
  * The sample board's AI Designer (US-52): no AI and no sign-in, only a few fixed replies, so the Studio's chat can be
  * shown. A question gets an answer and a "maybe" a question back, both changing nothing; export and frames are "not
- * available yet", and approving points to the screen's own buttons (US-15); "rename the sketch to …" and "duplicate this sketch" are done, and "delete this sketch" points to the card menu; anything else changes every screen, one at a time, slowly enough to press Stop. A sketch
+ * available yet", and approving gets the answer that approval is no longer part of the Studio (US-61); "rename the sketch to …" and "duplicate this sketch" are done, and "delete this sketch" points to the card menu; anything else changes every screen, one at a time, slowly enough to press Stop. A sketch
  * with no screens gets a booking form and its confirmation. A sketch started from the start page (US-08) is named from
  * a few plain words ("book" → Booking / Form); a short first message gets two questions first, a longer one has its
  * first screen drawn once per variant, each a little different.
@@ -139,9 +140,10 @@ export function demoSort(text: string, language: ChatLanguage, lastReply: string
       };
     }
   }
-  // Approving and reopening are done with the screen's own buttons (US-15), so the person decides.
-  if (/\b(?:approve|reopen)\b|اعتمد|اعتماد|أعد\s+فتح/.test(t) && !/[?؟]/.test(t)) {
-    return { kind: 'unavailable', action: 'approve-screen', reply: T(language, 'I do not approve or reopen screens from the chat. Use "Approve screen" or "Reopen" above the screen.', 'لا أعتمد الشاشات ولا أعيد فتحها من المحادثة. استخدم زر «Approve screen» أو «Reopen» فوق الشاشة.') };
+  // Approval is gone (US-61, AB-186.1): asking to approve, reopen or lock a screen gets the same plain answer as the
+  // board and the terminal, and nothing is saved.
+  if (/\b(?:approve|reopen|lock)\b|اعتمد|اعتماد|أعد\s+فتح/.test(t) && !/[?؟]/.test(t)) {
+    return { kind: 'unavailable', action: 'approve-screen', reply: CHAT_WORDS[language].approvalGone };
   }
   const unavailable: [RegExp, string, string, string][] = [
     [/export|pdf|png|download|تصدير|تنزيل/, 'export', 'Exporting', 'التصدير'],

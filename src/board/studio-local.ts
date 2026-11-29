@@ -69,8 +69,8 @@ export interface PickMark {
 }
 
 /**
- * Approve or Reopen on a screen (US-15, AB-143.1): the screen, the version it was approved at, who did it and when.
- * Its line says "Alaa approved Form at v3" or "Alaa reopened Form".
+ * The line the old Approve or Reopen left on a screen (US-15, before US-61): kept in a chat's history as it was
+ * written, "Alaa approved Form at v3". Nothing writes one any more (AB-186.1).
  */
 export interface ApprovalLine {
   screen: string;
@@ -102,7 +102,7 @@ export interface StudioChatMessage {
   start?: StartMark;
   /** An "action" line for "Use this one" (US-18): what was picked, by whom and when. */
   picked?: PickMark;
-  /** An "action" line for Approve or Reopen (US-15): which screen, at which version, by whom and when. */
+  /** An "action" line the old Approve or Reopen left (before US-61), kept in the history as written. */
   approval?: ApprovalLine;
   /** A Designer reply (US-57): the steps of its work, and how long it took in milliseconds. */
   steps?: ChatStepMark[];

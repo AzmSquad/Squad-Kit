@@ -46,7 +46,7 @@ let stampN = 0;
 const newStamp = () => `s${++stampN}`;
 
 const nameKey = (n: string) => n.trim().toLowerCase();
-const card = (s: FakeSketch) => ({ ...s, designSystem: null, card: { cover: null, screens: s.screens.length, approved: s.screens.filter((x) => x.status === 'approved').length, designSystem: null, edited: null } });
+const card = (s: FakeSketch) => ({ ...s, designSystem: null, card: { cover: null, screens: s.screens.length, designSystem: null, edited: null } });
 
 function fakeServer(url: string, init: RequestInit = {}) {
   const method = init.method ?? 'GET';
@@ -143,7 +143,7 @@ beforeEach(() => {
   stampN = 0;
   changes = [];
   sketches = [
-    { id: 'booking', name: 'Booking', stamp: newStamp(), screens: [{ id: 'form', name: 'Form', status: 'approved' }, { id: 'confirmation', name: 'Confirmation', status: 'draft' }] },
+    { id: 'booking', name: 'Booking', stamp: newStamp(), screens: [{ id: 'form', name: 'Form', status: 'ready' }, { id: 'confirmation', name: 'Confirmation', status: 'draft' }] },
     { id: 'login', name: 'Login', stamp: newStamp(), screens: [{ id: 'sign-in', name: 'Sign in', status: 'draft' }] },
     { id: 'patient-profile', name: 'Patient profile', stamp: newStamp(), screens: ['Overview', 'Visits', 'Edit details'].map((n) => ({ id: n.toLowerCase().replace(/ /g, '-'), name: n, status: 'draft' })) },
   ];
@@ -223,7 +223,7 @@ describe('done when 2: Duplicate from the card menu', () => {
       expect(cardOf(n).querySelector('.sk-card-screens').textContent).toBe('2 screens');
       expect(cardOf(n).querySelector('.sk-card-approved')).toBeNull();
     }
-    expect(cardOf('Booking').querySelector('.sk-card-approved').textContent).toBe('1 of 2 approved');
+    expect(cardOf('Booking').textContent).not.toMatch(/approved/i);
   });
 
   it('shows a refusal in plain words above the cards', async () => {

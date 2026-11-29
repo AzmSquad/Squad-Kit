@@ -1,17 +1,17 @@
 import { addActivity, readMeta, updateTicket, type BoardPaths } from './store.js';
 import { scheduleSquad } from './schedule.js';
 import { BoardActionError } from './actions/errors.js';
-import { addTicketDesigns, approvedScreens, type DesignPick } from './ticket-designs.js';
+import { addTicketDesigns, studioScreens, type DesignPick } from './ticket-designs.js';
 import type { Ticket, Waiting } from './types.js';
 
 /**
  * The design step of a ticket (US-55, US-56): before the Analyst reads the ticket and asks its questions, a ticket of a
- * project with approved Studio screens waits with one card, "Does this ticket follow a design from the Studio?". The
- * person ticks the approved screens and presses "Use these designs", or presses "No design"; the Analyst then reads the
+ * project with Studio screens that have a drawing waits with one card, "Does this ticket follow a design from the Studio?". The
+ * person ticks the screens (each at its version in use, US-61) and presses "Use these designs", or presses "No design"; the Analyst then reads the
  * ticket with the picked screens and asks only what they do not show, and the spec and the plan use the same screens.
  * A ticket made before this, already past its questions, gets the same card once before the spec instead (AB-181.1).
  * This is the only place screens are picked; the Story tab shows them as cards, with Remove until the build starts.
- * The step is skipped by itself when the project has no approved screen, when it was answered before (or the ticket
+ * The step is skipped by itself when the project has no screen with a drawing, when it was answered before (or the ticket
  * came with screens picked already), and on a story that builds by itself or goes Express. The answer is kept on the
  * ticket (designAsked), with the project, so it is asked once.
  */
@@ -33,12 +33,12 @@ type DesignWaiting = Waiting & { before?: 'read' };
 /** The card stopped before the Analyst's first read: the answer goes on to that read, not to the spec. */
 export const designBeforeRead = (t: Pick<Ticket, 'waiting'>) => t.waiting?.kind === 'design' && (t.waiting as DesignWaiting).before === 'read';
 
-/** The ticket asks for a design now: full track, before its spec, nothing picked or answered, and approved screens exist. */
+/** The ticket asks for a design now: full track, before its spec, nothing picked or answered, and drawn screens exist. */
 export function designAskDue(bp: BoardPaths, t: Ticket): boolean {
   if (t.track === 'express' || t.track === 'auto' || t.specApproved || t.story !== undefined) return false;
   if (t.designs?.length || t.designAsked) return false;
   try {
-    return approvedScreens(bp).length > 0;
+    return studioScreens(bp).length > 0;
   } catch {
     // A Studio that cannot be read asks nothing: the ticket goes on as before.
     return false;
@@ -64,8 +64,8 @@ export function waitForDesign(bp: BoardPaths, t: Ticket, at: DesignPoint = 'spec
 }
 
 /**
- * The person's answer: the approved screens ticked ("Use these designs"), at least one, or none ("No design"). Ticked
- * screens are copied at their approved version into the ticket's folder. Then the Analyst reads the ticket and asks
+ * The person's answer: the screens ticked ("Use these designs"), at least one, or none ("No design"). Ticked
+ * screens are copied at their version in use into the ticket's folder. Then the Analyst reads the ticket and asks
  * its questions, or, on a ticket already past them, writes the spec. Refused when the ticket does not wait any more.
  */
 export function answerDesign(bp: BoardPaths, id: string, answer: { picks?: DesignPick[]; none?: boolean }, who: { by?: string } = {}): Ticket {
@@ -73,7 +73,7 @@ export function answerDesign(bp: BoardPaths, id: string, answer: { picks?: Desig
     if (t.waiting?.kind !== 'design') throw new BoardActionError('This ticket does not wait for a design any more. Reload to see where it is.');
   }));
   const picks = answer.none ? [] : (answer.picks ?? []);
-  if (!answer.none && !picks.length) throw new BoardActionError('Tick at least one approved screen, or press No design.');
+  if (!answer.none && !picks.length) throw new BoardActionError('Tick at least one screen, or press No design.');
   if (picks.length) addTicketDesigns(bp, id, picks, who);
   const speed = readMeta(bp).speed;
   return updateTicket(bp, id, (t) => {

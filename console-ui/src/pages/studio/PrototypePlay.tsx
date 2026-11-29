@@ -13,7 +13,7 @@ import { PrototypeTabs } from './PrototypeMap';
    it is in the new tab, else goes to that tab's start screen. A click on a button with
    a link working on this tab goes to its screen; a Back link goes to the screen before that is in the tab. A broken link, or a button with no link, does nothing. Desktop and Mobile switch
    while playing, on the same screen. Esc or Close leaves Play, back to the Prototype view. A right-to-left screen plays
-   right to left, as it was drawn. Play shows no approval mark, and only reads: the tab picked is never saved, so
+   right to left, as it was drawn. Play only reads: the tab picked is never saved, so
    the variant in use in the sketch stays as it was. */
 
 export function PrototypePlay({ data, frame: first, onClose }: { data: PrototypeData; frame: string | undefined; onClose(): void }) {

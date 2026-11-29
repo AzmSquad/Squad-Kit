@@ -6,9 +6,9 @@ import { Hono } from 'hono';
 import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
 
 /**
- * US-54 Prototype: link the approved screens (AB-179). The prototype store (studio-prototype.ts: one prototype.yaml in
+ * US-54 Prototype: link the screens (AB-179). The prototype store (studio-prototype.ts: one prototype.yaml in
  * the sketch's own folder, saved with the stamp read, under the Studio lock), its rules (studio-prototype-map.ts: the
- * approved screens at their approved version, the buttons by name, working and broken links, the start screen), the AI
+ * screens at their version in use, the buttons by name, working and broken links, the start screen), the AI
  * Designer's Link step through the one runner (studio-link.ts), the sample board's linker, and the routes. Claude Code
  * never starts here: its direct run is replaced and each run is kept to look at.
  */
@@ -65,8 +65,8 @@ const map = (id = 'booking') => studio.prototypeMap(sketch(id), studio.readProto
 const linkLines = (id = 'booking') => map(id).links.map((l) => `${l.screen}/${l.button} → ${'back' in l.to ? 'Back' : l.to.screen}${l.broken ? ` (${l.broken})` : ''}`);
 
 /**
- * "Booking" with Form, Confirm, Done and Receipt, in that order: Form approved at v2 (its v1 had "Next"), Confirm
- * approved at v1, Done drawn but not approved (US-58: it is in the prototype too), Receipt with no drawing yet. "Login"
+ * "Booking" with Form, Confirm, Done and Receipt, in that order: Form at v2 in use (its v1 had "Next"), Confirm at
+ * v1, Done drawn too (US-58: every drawn screen is in the prototype), Receipt with no drawing yet. "Login"
  * with one screen and no drawing.
  */
 function seedBooking() {
@@ -75,8 +75,6 @@ function seedBooking() {
   s = studio.addVariant(bp, 'booking', 'form', { frames: FORM, choose: true }, s.stamp);
   s = studio.addVariant(bp, 'booking', 'confirm', { frames: CONFIRM }, s.stamp);
   s = studio.addVariant(bp, 'booking', 'done', { frames: DONE }, s.stamp);
-  s = studio.approveScreen(bp, 'booking', 'form', s.stamp, { by: 'Alaa' }).sketch;
-  s = studio.approveScreen(bp, 'booking', 'confirm', s.stamp, { by: 'Alaa' }).sketch;
   studio.saveSketch(bp, { name: 'Login', frames: ['desktop'], screens: [{ name: 'Sign in' }] });
   return s;
 }
@@ -148,7 +146,7 @@ describe('the buttons of a drawing, named the same on every frame', () => {
 });
 
 describe('done when 1: the Prototype tab shows every drawn screen at its drawing in use, with a start screen', () => {
-  it('shows Form and Confirm at the version each was approved at, and Done; Receipt is left out; Form is the start', () => {
+  it('shows Form and Confirm at the version each has in use, and Done; Receipt is left out; Form is the start', () => {
     const m = map();
     expect(m.screens.map((s) => [s.name, s.version])).toEqual([
       ['Form', 2],
@@ -215,10 +213,9 @@ describe('done when 3: a link set by hand, saved with the sketch', () => {
     expect(snapshot()).toEqual(before);
   });
 
-  it('is not refused by the approved screen\'s lock, and leaves the screen\'s own files as they were', () => {
+  it('leaves the screen\'s own files as they were', () => {
     const screenFiles = () => Object.entries(snapshot()).filter(([k]) => k.includes('/screens/'));
     const before = screenFiles();
-    expect(sketch().screens.find((s) => s.id === 'form')!.status).toBe('approved');
     studio.setPrototypeLink(bp, 'booking', { screen: 'form', button: 'Continue', to: { screen: 'confirm' } }, sketch().stamp);
     expect(screenFiles()).toEqual(before);
   });
@@ -253,7 +250,7 @@ describe('done when 3: a link set by hand, saved with the sketch', () => {
   });
 });
 
-describe('done when 5: a changed or reopened screen', () => {
+describe('done when 5: a changed screen', () => {
   /** Confirm is the start, Form's Continue leads to Confirm, and Confirm's Edit back to Form. */
   function linked() {
     let stamp = studio.setPrototypeStart(bp, 'booking', 'confirm', sketch().stamp).stamp;
@@ -263,9 +260,7 @@ describe('done when 5: a changed or reopened screen', () => {
 
   it('shows "Continue" as broken with a short warning when a new drawing of Form drops it', () => {
     let stamp = linked();
-    stamp = studio.reopenScreen(bp, 'booking', 'form', stamp).sketch.stamp;
-    stamp = studio.addVariant(bp, 'booking', 'form', { frames: { desktop: page('<button>Book now</button>'), mobile: page('<button>Book now</button>') }, choose: true }, stamp).stamp;
-    studio.approveScreen(bp, 'booking', 'form', stamp);
+    studio.addVariant(bp, 'booking', 'form', { frames: { desktop: page('<button>Book now</button>'), mobile: page('<button>Book now</button>') }, choose: true }, stamp);
     const m = map();
     expect(m.screens[0]!.version).toBe(3);
     const cont = m.links.find((l) => l.button === 'Continue')!;
@@ -278,9 +273,9 @@ describe('done when 5: a changed or reopened screen', () => {
     expect(linkLines()).toEqual(['confirm/Edit → form']);
   });
 
-  it('keeps Confirm in while it is reopened (US-58), with its links working and Play starting there', () => {
+  it('keeps Confirm in after a pick (US-58), with its links working and Play starting there', () => {
     const stamp = linked();
-    studio.reopenScreen(bp, 'booking', 'confirm', stamp);
+    studio.pickVariant(bp, 'booking', 'confirm', 1, stamp);
     const m = map();
     expect(m.screens.map((s) => s.name)).toEqual(['Form', 'Confirm', 'Done']);
     expect(linkLines()).toEqual(['form/Continue → confirm', 'confirm/Edit → form']);

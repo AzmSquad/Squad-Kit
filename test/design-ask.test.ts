@@ -6,12 +6,12 @@ import { Hono } from 'hono';
 import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
 
 /**
- * US-55 and US-56, the design step of a ticket: before the Analyst reads a new ticket, a ticket of a project with
- * approved Studio screens waits with "Does this ticket follow a design from the Studio?". The person ticks approved
- * screens and presses "Use these designs", or presses "No design"; the Analyst then reads the ticket, with the picked
+ * US-55, US-56 and US-61, the design step of a ticket: before the Analyst reads a new ticket, a ticket of a project
+ * with Studio screens that have a drawing waits with "Does this ticket follow a design from the Studio?". The person
+ * ticks screens (at their version in use) and presses "Use these designs", or presses "No design"; the Analyst then reads the ticket, with the picked
  * screens, and asks only what they do not show; the spec and the plan use the same screens. A ticket made before
  * US-56, already past its questions, gets the card once before the spec instead (AB-181.1). It is skipped by itself
- * when the project has no approved screen, when screens are picked already, when it was answered before, and on
+ * when the project has no screen with a drawing, when screens are picked already, when it was answered before, and on
  * Express and a story that builds by itself. The sample board's squad and the live squad both play it here.
  */
 
@@ -46,11 +46,10 @@ let app: Hono;
 const BOTH = ['desktop', 'mobile'];
 const pages = (words: string) => ({ desktop: `<h1>${words}, wide</h1>`, mobile: `<h1>${words}, small</h1>` });
 
-/** "Booking": Form approved at version 1, Summary still a draft. */
+/** "Booking": Form and Summary, each drawn once (US-61: no screen is approved). */
 function booking() {
   const made = actions.createSketch(bp, { name: 'Booking', frames: BOTH, screens: [{ name: 'Form' }, { name: 'Summary' }] });
-  const s = studio.saveDrawnScreens(bp, 'booking', [{ id: 'form', name: 'Form', frames: pages('Form') }, { id: 'summary', name: 'Summary', frames: pages('Summary') }], made.stamp).sketch;
-  actions.approveSketchScreen(bp, 'booking', 'form', s.stamp, { chat: null });
+  studio.saveDrawnScreens(bp, 'booking', [{ id: 'form', name: 'Form', frames: pages('Form') }, { id: 'summary', name: 'Summary', frames: pages('Summary') }], made.stamp);
 }
 
 /** A new ticket, as the person makes it: the Analyst's first read is its next step. */
@@ -103,7 +102,7 @@ afterEach(() => {
 });
 
 describe('a new ticket waits for the design before the Analyst reads it (US-56)', () => {
-  it('with approved screens, the card shows first: the Analyst has not read the ticket or asked anything', () => {
+  it('with drawn screens, the card shows first: the Analyst has not read the ticket or asked anything', () => {
     booking();
     const t = step(newTicket().id);
     expect(t.waiting).toEqual({ kind: 'design', summary: 'Does this ticket follow a design from the Studio?', before: 'read' });
@@ -169,8 +168,8 @@ describe('a new ticket waits for the design before the Analyst reads it (US-56)'
     const t = step(newTicket().id);
     const empty = await call(`/api/v1/tickets/${t.id}/designs/answer`, { picks: [] });
     expect(empty.status).toBe(400);
-    expect(((await empty.json()) as { error: string }).error).toBe('Tick at least one approved screen, or press No design.');
-    expect(() => ask.answerDesign(bp, t.id, {})).toThrow('Tick at least one approved screen, or press No design.');
+    expect(((await empty.json()) as { error: string }).error).toBe('Tick at least one screen, or press No design.');
+    expect(() => ask.answerDesign(bp, t.id, {})).toThrow('Tick at least one screen, or press No design.');
     expect(readTicket(bp, t.id)!.waiting?.kind).toBe('design');
     ask.answerDesign(bp, t.id, { none: true });
     expect(() => ask.answerDesign(bp, t.id, { none: true })).toThrow('This ticket does not wait for a design any more.');
@@ -194,9 +193,8 @@ describe('the step is skipped by itself', () => {
     expect(t.activity.some((a) => a.text.includes('design from the Studio'))).toBe(false);
   };
 
-  it('when the project has no approved screen', () => {
-    const made = actions.createSketch(bp, { name: 'Booking', frames: BOTH, screens: [{ name: 'Form' }] });
-    studio.saveDrawnScreens(bp, 'booking', [{ id: 'form', name: 'Form', frames: pages('Form') }], made.stamp);
+  it('when the project has no screen with a drawing', () => {
+    actions.createSketch(bp, { name: 'Booking', frames: BOTH, screens: [{ name: 'Form' }] });
     const t = step(newTicket().id);
     startsAsToday(t);
     expect(t.activity[0]!.who).toBe('analyst');
@@ -241,7 +239,7 @@ describe('a ticket made before this change, already past its questions', () => {
     const after = ask.answerDesign(bp, t.id, { picks: FORM });
     expect(after.squad?.phase).toBe('plan-write');
     expect(after.status).toBe('Analyst is writing the spec');
-    expect(P.specPrompt(after)).toContain('The person picked an approved screen from the Studio');
+    expect(P.specPrompt(after)).toContain('The person picked a screen from the Studio');
     const next = step(t.id);
     expect(next.waiting?.kind).not.toBe('design');
     expect(next.status).toBe('Analyst is writing the spec');
@@ -298,7 +296,7 @@ describe('the live squad plays the same step', () => {
     expect(calls[0]!.prompt).not.toContain(RULE);
   });
 
-  it('with no approved screen, the Analyst reads the ticket at once', async () => {
+  it('with no drawn screen, the Analyst reads the ticket at once', async () => {
     const squad = live();
     const t0 = newTicket();
     answers.push({ summary: 'People book a visit online.', questions: [] });

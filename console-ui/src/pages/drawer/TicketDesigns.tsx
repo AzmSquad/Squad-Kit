@@ -2,14 +2,14 @@ import { useCallback, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PROJECT, worthRetrying } from '../../api/client';
 import type { Ticket } from '../../api/types';
-import { frameLabel, getTicketDesigns, removeTicketDesign, ticketDesignsKey, type ApprovedScreen } from '../../api/ticket-designs';
+import { frameLabel, getTicketDesigns, removeTicketDesign, ticketDesignsKey, type StudioScreen } from '../../api/ticket-designs';
 import { usePrefs } from '../../lib/prefs';
 import { VIEW_SIZES, sealedHtml } from '../../lib/studio';
 import '../../styles/ticket-designs.css';
 
 /**
- * "Designs from the Studio" on a ticket's Story tab (US-55): the approved screens the ticket follows, each a frozen copy
- * at its approved version, as cards with their picture, drawn from the ticket's own copy, their frames and Remove.
+ * "Designs from the Studio" on a ticket's Story tab (US-55): the screens the ticket follows, each a frozen copy
+ * at the version it was picked at, as cards with their picture, drawn from the ticket's own copy, their frames and Remove.
  * They are picked only in the design step before the questions (DesignAsk.tsx). Once the build has started, Remove is
  * gone. A ticket with no picked screen shows nothing here.
  */
@@ -63,8 +63,8 @@ export function TicketDesigns({ t }: { t: Ticket }) {
   );
 }
 
-/** The approved screens to tick, each with its small picture, on the design step's card. */
-export function ScreenTicks({ screens, ticked, onToggle }: { screens: ApprovedScreen[]; ticked: string[]; onToggle(s: ApprovedScreen): void }) {
+/** The Studio screens to tick, each with its small picture, on the design step's card. */
+export function ScreenTicks({ screens, ticked, onToggle }: { screens: StudioScreen[]; ticked: string[]; onToggle(s: StudioScreen): void }) {
   return (
     <ul className="td-pick">
       {screens.map((s) => {
@@ -87,7 +87,7 @@ export function ScreenTicks({ screens, ticked, onToggle }: { screens: ApprovedSc
   );
 }
 
-/** One approved screen's key in a tick list. */
+/** One screen's key in a tick list. */
 export const screenKey = (s: { sketch: string; screen: string }) => `${s.sketch}/${s.screen}`;
 
 /** A screen drawn at its frame's real width, made small to fit, in a sealed frame: no scripts and no network. */

@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * US-46 Export sketch to PDF (AB-171.1) on the board: the sketch's ⋯ menu with its Export group ("Export sketch to PDF"
- * on; PNG, JPG, SVG and HTML off with a small "Future" label), the export window (All screens or Approved screens only,
- * the frames, the screens with Select all, and "Include all variants of draft screens"), the busy "Making the PDF…",
+ * on; PNG, JPG, SVG and HTML off with a small "Future" label), the export window (the frames, the screens with Select
+ * all, and "Include all variants", with no approval choice and no Draft mark, US-61), the busy "Making the PDF…",
  * and the download named "<sketch name>.pdf". Real React in a jsdom page, with a fake board server.
  */
 
@@ -34,7 +34,7 @@ const h = React.createElement;
 const drawn = (version: number, words: string, o: object = {}) => ({ version, frames: ['desktop', 'mobile'], html: { desktop: `<h1>${words}</h1>`, mobile: `<h1>${words}</h1>` }, ...o });
 const ask = (letter: string, name: string) => ({ ask: 'ask-1', letter, name, idea: `${name} idea` });
 
-/** Booking: Home approved, Form as variants A, B and C, and an empty "New screen". Login: no screen approved. */
+/** Booking: Home, Form as variants A, B and C, and an empty "New screen". Login: one screen. */
 const SKETCHES: Record<string, any> = {
   booking: {
     id: 'booking',
@@ -43,13 +43,13 @@ const SKETCHES: Record<string, any> = {
     frames: ['desktop', 'mobile'],
     stamp: 's1',
     screens: [
-      { id: 'home', name: 'Home', order: 1, status: 'approved', chosen: 1, approved: { version: 1, at: '2026-11-20T10:00:00Z' }, variants: [drawn(1, 'Home')] },
+      { id: 'home', name: 'Home', order: 1, status: 'ready', chosen: 1, variants: [drawn(1, 'Home')] },
       { id: 'form', name: 'Form', order: 2, status: 'draft', chosen: 2, variants: [drawn(1, 'A', ask('A', 'One page')), drawn(2, 'B', ask('B', 'Split steps')), drawn(3, 'C', ask('C', 'Calendar first'))] },
       { id: 'new-screen', name: 'New screen', order: 3, status: 'draft', chosen: null, unnamed: true, variants: [] },
     ],
   },
   login: { id: 'login', name: 'Login', designSystem: null, frames: ['desktop', 'mobile'], stamp: 's2', screens: [{ id: 'sign-in', name: 'Sign in', order: 1, status: 'draft', chosen: 1, variants: [drawn(1, 'Sign in')] }] },
-  'arabic-booking': { id: 'arabic-booking', name: 'الحجز', designSystem: null, frames: ['desktop'], stamp: 's3', screens: [{ id: 'booking-form', name: 'نموذج الحجز', order: 1, status: 'approved', chosen: 1, approved: { version: 1, at: '2026-11-20T10:00:00Z' }, variants: [drawn(1, 'نموذج')] }] },
+  'arabic-booking': { id: 'arabic-booking', name: 'الحجز', designSystem: null, frames: ['desktop'], stamp: 's3', screens: [{ id: 'booking-form', name: 'نموذج الحجز', order: 1, status: 'ready', chosen: 1, variants: [drawn(1, 'نموذج')] }] },
 };
 
 let exports: { url: string; body: any }[];
@@ -70,7 +70,7 @@ function fakeServer(url: string, init: RequestInit = {}) {
     return new Promise<Response>((r) => (release = () => r(answer())));
   }
   if (method !== 'GET') others.push({ method, url });
-  if (url === '/p/mawid/api/v1/studio/sketches') return json({ sketches: Object.values(SKETCHES).map((s) => ({ ...s, card: { cover: null, screens: s.screens.length, approved: 0, designSystem: null, edited: null } })) });
+  if (url === '/p/mawid/api/v1/studio/sketches') return json({ sketches: Object.values(SKETCHES).map((s) => ({ ...s, card: { cover: null, screens: s.screens.length, designSystem: null, edited: null } })) });
   if (url === '/p/mawid/api/v1/studio/design-systems') return json({ designSystems: [], default: null });
   if (url === '/p/mawid/api/v1/studio/app-picture') return json({ ok: false, why: 'No app.' });
   const m = /^\/p\/mawid\/api\/v1\/studio\/sketches\/([^/]+)(\/chats(?:\/main)?)?$/.exec(url);
@@ -163,21 +163,19 @@ describe('done when 1: the sketch\'s menu has an Export group', () => {
   });
 });
 
-describe('done when 2: All screens, the busy state and the download', () => {
-  it('asks All screens or Approved screens only, ticks every drawn screen, marks Form as Draft and leaves "New screen" off', async () => {
+describe('done when 2: every drawn screen, the busy state and the download', () => {
+  it('ticks every drawn screen, with no approval choice and no Draft mark, and leaves "New screen" off (US-61)', async () => {
     await openMenu('/studio/sketches/booking');
     await press(item('Export sketch to PDF'));
     expect(dialog().getAttribute('aria-label')).toBe('Export sketch to PDF');
-    expect(boxOf('All screens').checked).toBe(true);
-    expect(boxOf('Approved screens only').disabled).toBe(false);
+    expect(dialog().textContent).not.toMatch(/approv|Draft|All screens/i);
+    expect(dialog().querySelector('input[type="radio"], .xp-draft')).toBeNull();
     expect(all('legend', dialog()).map((l) => l.textContent)).toEqual(['Frames', 'Screens']);
     expect(boxOf('Desktop').checked && boxOf('Mobile').checked).toBe(true);
     expect(ticked()).toEqual(['Home', 'Form']);
-    expect(rowOf('Form').querySelector('.xp-draft').textContent).toBe('Draft');
-    expect(rowOf('Home').querySelector('.xp-draft')).toBeNull();
     expect(boxOf('New screen').disabled).toBe(true);
     expect(rowOf('New screen').querySelector('.xp-note').textContent).toBe('Not drawn yet');
-    expect(boxOf('Include all variants of draft screens').checked).toBe(false);
+    expect(boxOf('Include all variants').checked).toBe(false);
     expect(boxOf('Select all').checked).toBe(true);
   });
 
@@ -204,30 +202,23 @@ describe('done when 2: All screens, the busy state and the download', () => {
     expect(others).toEqual([]);
   });
 
-  it('sends "Include all variants of draft screens" when it is ticked', async () => {
+  it('sends "Include all variants" when it is ticked', async () => {
     await openMenu('/studio/sketches/booking');
     await press(item('Export sketch to PDF'));
-    await press(boxOf('Include all variants of draft screens'));
+    await press(boxOf('Include all variants'));
     await press(exportButton());
     expect(exports[0]!.body).toEqual({ screens: ['home', 'form'], frames: ['desktop', 'mobile'], allVariants: true });
   });
 });
 
-describe('done when 3: Approved screens only, and a sketch with none approved', () => {
-  it('ticks only Home for Booking\'s "Approved screens only"', async () => {
+describe('done when 3: picking the screens', () => {
+  it('ticks only Home when Form is unticked', async () => {
     await openMenu('/studio/sketches/booking');
     await press(item('Export sketch to PDF'));
-    await press(boxOf('Approved screens only'));
+    await press(boxOf('Form'));
     expect(ticked()).toEqual(['Home']);
     await press(exportButton());
     expect(exports[0]!.body).toEqual({ screens: ['home'], frames: ['desktop', 'mobile'], allVariants: false });
-  });
-
-  it('turns "Approved screens only" off for Login, with "No approved screens yet"', async () => {
-    await openMenu('/studio/sketches/login');
-    await press(item('Export sketch to PDF'));
-    expect(boxOf('Approved screens only').disabled).toBe(true);
-    expect(rowOf('Approved screens only').querySelector('.xp-note').textContent).toBe('No approved screens yet');
   });
 
   it('keeps Export off with no screen ticked, and keeps the last frame ticked', async () => {
@@ -260,11 +251,9 @@ describe('done when 5: an Arabic sketch downloads as "الحجز.pdf"', () => {
 
 describe('the board helpers', () => {
   const screens = SKETCHES.booking.screens;
-  it('tick every drawn screen for All screens and the approved ones for Approved screens only', () => {
-    expect(X.ticksFor('all', screens)).toEqual(['home', 'form']);
-    expect(X.ticksFor('approved', screens)).toEqual(['home']);
-    expect(X.hasApprovedScreens(screens)).toBe(true);
-    expect(X.hasApprovedScreens(SKETCHES.login.screens)).toBe(false);
+  it('tick every drawn screen when the window opens, with no approval helpers left', () => {
+    expect(X.firstTicks(screens)).toEqual(['home', 'form']);
+    for (const gone of ['ticksFor', 'hasApprovedScreens', 'isApprovedScreen', 'NO_APPROVED']) expect((X as Record<string, unknown>)[gone]).toBeUndefined();
     expect(X.isDrawn(screens[2])).toBe(false);
   });
 

@@ -1,8 +1,8 @@
 import { api, assetUrl, send } from './client';
 
 /**
- * A ticket's designs from the Studio (US-55): the approved screens the squad builds, each a frozen copy at its approved
- * version, saved with the ticket. The server's routes are in src/console/api/ticket-designs.ts.
+ * A ticket's designs from the Studio (US-55): the screens the squad builds, each a frozen copy at the version in use
+ * when it was picked (US-61), saved with the ticket. The server's routes are in src/console/api/ticket-designs.ts.
  */
 
 /** One frame's pictures on the proof: the design drawn from the frozen copy and the Tester's after picture. */
@@ -31,8 +31,8 @@ export interface TicketDesigns {
   designs: TicketDesign[];
 }
 
-/** An approved screen of the Studio the person may tick. */
-export interface ApprovedScreen {
+/** A Studio screen with a drawing the person may tick, at its version in use (US-61). */
+export interface StudioScreen {
   sketch: string;
   screen: string;
   name: string;
@@ -48,7 +48,7 @@ export const ticketDesignsKey = (project: string | null, id: string) => ['ticket
 
 export const getTicketDesigns = (id: string) => api<TicketDesigns>(base(id));
 
-export const getApprovedScreens = (id: string) => api<{ locked: boolean; screens: ApprovedScreen[] }>(`${base(id)}/approved`);
+export const getStudioScreens = (id: string) => api<{ locked: boolean; screens: StudioScreen[] }>(`${base(id)}/screens`);
 
 /** The answer to the design step: the screens ticked ("Use these designs"), or none ("No design"). */
 export const answerDesign = (id: string, answer: { picks: { sketch: string; screen: string }[] } | { none: true }) => send<TicketDesigns>(`${base(id)}/answer`, 'POST', answer);

@@ -33,7 +33,7 @@ export function screenStampsOf(bp: BoardPaths, sketch: string): Record<string, s
 
 /**
  * The screens of `drawn` changed since `seen` was read, by name: a screen drawn on whose files changed (a new drawing, a
- * rename, an approval), gone, or a new screen whose name another new screen took meanwhile. A renamed sketch, an empty
+ * rename, a pick), gone, or a new screen whose name another new screen took meanwhile. A renamed sketch, an empty
  * screen added, or a change to another screen is no change to these. Null when the sketch itself is gone.
  */
 export function changedScreens(bp: BoardPaths, sketch: string, seen: Record<string, string | null>, drawn: { id?: string; name: string }[]): string[] | null {

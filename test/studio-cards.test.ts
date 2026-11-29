@@ -152,7 +152,7 @@ describe('each change marks the file it saves (AB-131.1)', () => {
     expect(readSketch(bp, 'old')).toMatchObject({ name: 'Old one', lastEdit: null, screens: [{ id: 'home', name: 'Home' }] });
     expect(readSketch(bp, 'old')!.screens[0]!.edited).toBeUndefined();
     const card = sketchList(bp).find((s) => s.id === 'old')!.card;
-    expect(card).toEqual({ cover: null, screens: 1, approved: 0, designSystem: null, edited: null });
+    expect(card).toEqual({ cover: null, screens: 1, designSystem: null, edited: null });
 
     // Its drawings, made before too, already say when and by whom.
     fs.mkdirSync(path.join(dir, 'screens', 'home', 'v1'));
@@ -162,22 +162,15 @@ describe('each change marks the file it saves (AB-131.1)', () => {
   });
 });
 
-describe('approved screens (US-06 done when 1 and 2)', () => {
-  it('counts the screens marked Approved, never the Ready ones; a person still marks only draft or ready', () => {
-    const statuses = ['approved', 'ready', 'approved', 'draft', 'ready'] as const;
+describe('screen marks (US-06, US-61)', () => {
+  it('a card counts no approved screens, and a person marks only draft or ready: "approved" is refused', () => {
+    const statuses = ['ready', 'draft', 'ready'] as const;
     saveSketch(bp, { name: 'Onboarding', frames: ['desktop'], screens: statuses.map((status, i) => ({ name: `Step ${i + 1}`, status })) }, null, { by: 'Sara' });
     expect(readSketch(bp, 'onboarding')!.screens.map((s) => s.status)).toEqual([...statuses]);
-    expect(sketchList(bp)[0]!.card).toMatchObject({ screens: 5, approved: 2 });
-
-    saveSketch(bp, { name: 'Checkout', frames: ['desktop'], screens: [{ name: 'Cart', status: 'ready' }, { name: 'Payment' }, { name: 'Done' }] }, null, { by: 'Sara' });
-    expect(sketchList(bp).find((s) => s.id === 'checkout')!.card).toMatchObject({ screens: 3, approved: 0 });
-
-    // Approving comes with its own button (US-15): the board and the terminal cannot set it yet, and a rename keeps it.
+    expect(sketchList(bp)[0]!.card).not.toHaveProperty('approved');
     const stamp = getSketch(bp, 'onboarding').stamp;
-    expect(() => changeScreen(bp, 'onboarding', 'step-4', { status: 'approved' as never }, stamp)).toThrow(/draft or ready/);
+    expect(() => changeScreen(bp, 'onboarding', 'step-1', { status: 'approved' as never }, stamp)).toThrow(/draft or ready/);
     expect(() => createSketch(bp, { name: 'Profile', screens: [{ name: 'Me', status: 'approved' as never }] })).toThrow(/draft or ready/);
-    changeScreen(bp, 'onboarding', 'step-1', { name: 'Welcome' }, stamp);
-    expect(getSketch(bp, 'onboarding').screens[0]).toMatchObject({ name: 'Welcome', status: 'approved' });
   });
 });
 
@@ -188,7 +181,7 @@ describe('the cards (US-06)', () => {
     createSketch(bp, { name: 'Checkout', designSystem: { id: 'brand' }, frames: ['desktop', 'mobile'], screens: [{ name: 'Cart' }, { name: 'Payment', status: 'ready' }, { name: 'Done' }] });
     addVariant(bp, 'checkout', 'cart', { frames: { desktop: html('Cart'), mobile: html('Cart, small') }, madeBy: 'Sara' }, getSketch(bp, 'checkout').stamp);
     const [card] = sketchList(bp);
-    expect(card!.card).toEqual({ cover: { screen: 'cart', version: 1, views: ['desktop', 'mobile'] }, screens: 3, approved: 0, designSystem: 'Brand', edited: { at: at(-120), by: 'Sara' } });
+    expect(card!.card).toEqual({ cover: { screen: 'cart', version: 1, views: ['desktop', 'mobile'] }, screens: 3, designSystem: 'Brand', edited: { at: at(-120), by: 'Sara' } });
     expect(sketchCover(bp, 'checkout')).toEqual({ screen: 'cart', version: 1, frames: { desktop: html('Cart'), mobile: html('Cart, small') } });
   });
 

@@ -8,33 +8,24 @@
 import { ApiError, NO_ANSWER, UnauthorizedError, apiPath, currentToken } from '../api/client';
 import { sketchApiPath, type ScreenView } from './studio';
 
-/** The window's first choice: every drawn screen, or the approved ones only. */
-export type ExportScope = 'all' | 'approved';
-
 /** The other export choices in the sketch's menu, off until US-44, US-45 and US-47 bring them. */
 export const FUTURE_EXPORTS = ['PNG', 'JPG', 'SVG', 'HTML'] as const;
 
 export const EXPORT_PDF = 'Export sketch to PDF';
 export const MAKING_PDF = 'Making the PDF…';
-export const NO_APPROVED = 'No approved screens yet';
 export const NOT_DRAWN = 'Not drawn yet';
 
-type ScreenLike = Pick<ScreenView, 'id' | 'status' | 'chosen' | 'variants'> & { approved?: { version: number } };
+type ScreenLike = Pick<ScreenView, 'id' | 'chosen' | 'variants'>;
 
-export const isApprovedScreen = (s: Pick<ScreenView, 'status'>) => s.status === 'approved';
-
-/** A screen has a drawing to export: the version it was approved at, or its chosen one, with at least one frame. */
+/** A screen has a drawing to export: its version in use, the one "Use this one" marks, with at least one frame. */
 export function isDrawn(s: ScreenLike): boolean {
-  const shown = (isApprovedScreen(s) && s.approved ? s.variants.find((v) => v.version === s.approved!.version) : undefined) ?? s.variants.find((v) => v.version === s.chosen);
+  const shown = s.variants.find((v) => v.version === s.chosen);
   return Boolean(shown && Object.keys(shown.html ?? {}).length);
 }
 
-/** True when "Approved screens only" can be picked: some approved screen has a drawing. */
-export const hasApprovedScreens = (screens: ScreenLike[]) => screens.some((s) => isApprovedScreen(s) && isDrawn(s));
-
-/** The screens a choice ticks, in the screen list's order: every drawn one, or the drawn approved ones. */
-export function ticksFor(scope: ExportScope, screens: ScreenLike[]): string[] {
-  return screens.filter((s) => isDrawn(s) && (scope === 'all' || isApprovedScreen(s))).map((s) => s.id);
+/** The screens ticked when the window opens, in the screen list's order: every drawn one. */
+export function firstTicks(screens: ScreenLike[]): string[] {
+  return screens.filter(isDrawn).map((s) => s.id);
 }
 
 /** Select all's box: ticked when every drawn screen is, half-ticked when some are, empty when none. Screens with no drawing are skipped. */

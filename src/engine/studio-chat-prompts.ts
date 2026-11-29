@@ -1,5 +1,5 @@
 import { asData } from './prompts.js';
-import { APPROVED_NOTE, MAX_SCREENS, MAX_SCREEN_NAME, SCREENS_SCHEMA, type BriefScreen } from './studio-prompts.js';
+import { MAX_SCREENS, MAX_SCREEN_NAME, SCREENS_SCHEMA, type BriefScreen } from './studio-prompts.js';
 
 /**
  * What the AI Designer reads in the Studio's chat (US-52, AB-177.1): each message is first sorted (an answer, a
@@ -25,12 +25,12 @@ export function languageOf(text: string): ChatLanguage {
 export const STUDIO_ACTIONS: readonly { id: string; words: string; on: 'sketch' | 'design-system' | 'both'; available: boolean }[] = [
   { id: 'change-screens', words: 'Change screens of the sketch, draw new screens in its frames, or draw 1 to 3 variants of screens to choose from', on: 'sketch', available: true },
   { id: 'rename-sketch', words: 'Rename the sketch: put the new name in "name". A name another sketch uses is refused', on: 'sketch', available: true },
-  { id: 'duplicate-sketch', words: 'Duplicate the sketch as "… copy", every screen as Draft at the drawing it shows now, with no conversation', on: 'sketch', available: true },
+  { id: 'duplicate-sketch', words: 'Duplicate the sketch as "… copy", every screen at the drawing in use now, with no conversation', on: 'sketch', available: true },
   { id: 'change-design-system', words: "Change the design system's tokens (colors, fonts, spacing, corners) and its components", on: 'design-system', available: true },
   { id: 'add-frame', words: 'Add a frame to the sketch (mobile, tablet …) or remove one', on: 'sketch', available: false },
   { id: 'export', words: 'Export screens or the design system (PDF, PNG, HTML, code)', on: 'both', available: false },
-  // Done only with the screen's own buttons (US-15), so the person decides: the chat points to them.
-  { id: 'approve-screen', words: 'Approve a screen or reopen it (done only with the "Approve screen" and "Reopen" buttons above the screen)', on: 'sketch', available: false },
+  // Gone with US-61 (AB-186.1): approval is no longer part of the Studio. squad-kit answers it in its own words.
+  { id: 'approve-screen', words: 'Approve, reopen or lock a screen (approval is no longer part of the Studio: a screen\'s option is picked with "Use this one")', on: 'sketch', available: false },
   { id: 'pick-variant', words: 'Use another variant of a screen ("Use B"), as its card\'s "Use this one" button does, or an older version', on: 'sketch', available: true },
   { id: 'make-default', words: 'Make a design system the default, or move the sketch to another design system', on: 'both', available: false },
   // Never done from the chat (US-13): the person deletes a sketch from its card's menu, so they see the confirmation.
@@ -207,7 +207,7 @@ function screensText(screens: BriefScreen[]): string {
   return screens
     .map((s) => {
       const files = Object.entries(s.files).map(([frame, file]) => `${frame}: ${file}`);
-      return `- ${s.name} (id ${s.id}${s.approved ? `, ${APPROVED_NOTE}` : ''})${files.length ? `: ${files.join(', ')}` : ', not drawn yet'}`;
+      return `- ${s.name} (id ${s.id})${files.length ? `: ${files.join(', ')}` : ', not drawn yet'}`;
     })
     .join('\n');
 }
@@ -224,12 +224,6 @@ export function chatSortPrompt(b: ChatBrief): string {
   if (b.lookingAt?.screen || b.lookingAt?.frame) parts.push(`The person is looking at${b.lookingAt.screen ? ` the screen "${b.lookingAt.screen}"` : ''}${b.lookingAt.frame ? ` in its ${b.lookingAt.frame} frame` : ''}. "This" and "it" mean that, unless they say otherwise.`);
   if (b.earlier.length) parts.push(asData('The conversation so far', b.earlier.map((m) => `${m.role === 'person' ? 'Person' : 'You'}: ${m.text}`).join('\n')));
   if (b.picked?.length) parts.push(`Since your last reply, the person picked ${b.picked.map((p) => `"${p}"`).join(', then ')} with the variant's "Use this one" button. That is the screen's current version now: its pages listed above are the picked one, and any change starts from it.`);
-  if (b.target.kind === 'sketch' && b.target.screens.some((s) => s.approved)) {
-    const names = b.target.screens.filter((s) => s.approved).map((s) => `"${s.name}"`);
-    parts.push(
-      `${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} approved: locked until the person reopens ${names.length === 1 ? 'it' : 'them'} with Reopen. Never list an approved screen in "screens", and never pick a variant of one. When the message asks to change one, list only the other screens it asks for, and say in "reply" that the approved one needs Reopen first. Questions about approved screens are answered as usual.`,
-    );
-  }
   if (b.pictures.length) parts.push(`The person added ${b.pictures.length === 1 ? 'a picture' : `${b.pictures.length} pictures`} to this message as a reference. Read ${b.pictures.length === 1 ? 'it' : 'them'} first:\n${b.pictures.map((p) => `- ${p}`).join('\n')}`);
   parts.push(
     `What the Studio can do:\n${actionsText(b.target.kind)}`,
@@ -296,11 +290,10 @@ export interface ScreenPages {
 }
 
 /**
- * The flow a drawing must match (US-11): the sketch's other approved screens, or, when none is approved, the drawing
- * each other screen uses now. Empty when the sketch has no other drawn screen.
+ * The flow a drawing must match (US-11): the drawing each other screen of the sketch uses now (US-61: no screen is
+ * approved). Empty when the sketch has no other drawn screen.
  */
 export interface ScreenFlow {
-  approved: boolean;
   screens: ScreenPages[];
 }
 
@@ -330,9 +323,7 @@ function pagesText(files: Record<string, string>): string {
 export function flowText(flow: ScreenFlow | undefined): string | null {
   if (!flow?.screens.length) return null;
   const list = flow.screens.map((s) => `- ${s.name}: ${pagesText(s.files)}`).join('\n');
-  return flow.approved
-    ? `The sketch's approved screens, to match so the flow looks the same from screen to screen (the same header, colors, type, spacing and buttons). Read them first:\n${list}`
-    : `No screen of the sketch is approved yet. The drawing each other screen uses now, to match so the flow looks the same from screen to screen (the same header, colors, type, spacing and buttons). Read them first:\n${list}`;
+  return `The drawing each other screen of the sketch uses now, to match so the flow looks the same from screen to screen (the same header, colors, type, spacing and buttons). Read them first:\n${list}`;
 }
 
 /** The prompt for one screen of a change, in the same session as the sorting. A screen drawn as variants says which one. */

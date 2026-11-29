@@ -70,7 +70,7 @@ function booking() {
   s = studio.saveDrawnScreens(bp, 'booking', [{ id: 'form', name: 'Form', frames: { desktop: page('Form v1'), mobile: page('Form v1 mobile') } }, { id: 'confirmation', name: 'Confirmation', frames: { desktop: page('Done') } }], s.stamp).sketch;
   s = studio.addVariant(bp, 'booking', 'form', { frames: { desktop: page('Form v2') }, choose: true }, s.stamp);
   s = studio.pickVariant(bp, 'booking', 'form', 1, s.stamp);
-  s = studio.saveSketch(bp, { id: 'booking', name: 'Booking', designSystem: { id: ds.id, version: 1 }, frames: ['desktop', 'mobile'], screens: [{ id: 'form', name: 'Form', order: 1, status: 'approved' }] }, s.stamp);
+  s = studio.saveSketch(bp, { id: 'booking', name: 'Booking', designSystem: { id: ds.id, version: 1 }, frames: ['desktop', 'mobile'], screens: [{ id: 'form', name: 'Form', order: 1, status: 'ready' }] }, s.stamp);
   studio.saveThumbnail(bp, 'booking', 'form', 1, Buffer.from('png'));
   studio.saveChat(bp, 'booking', 'main', { messages: [{ role: 'person', text: 'A booking page' }] });
   actions.createSketch(bp, { name: 'Login' });
@@ -131,7 +131,7 @@ describe('the name rule (AB-138.1)', () => {
 });
 
 describe('Duplicate', () => {
-  it('copies all screens at their current drawing, as Draft, with no conversation, twice: "Booking copy", then "Booking copy 2"', () => {
+  it('copies all screens at their drawing in use, with no conversation, twice: "Booking copy", then "Booking copy 2"', () => {
     const b = booking();
     const before = snapshot();
     const one = actions.duplicateSketch(bp, 'booking', b.stamp);
@@ -158,9 +158,9 @@ describe('Duplicate', () => {
     }
 
     const cards = Object.fromEntries(actions.sketchList(bp).map((c) => [c.id, c.card]));
-    expect(cards['booking-copy']).toMatchObject({ screens: 2, approved: 0 });
-    expect(cards['booking-copy-2']).toMatchObject({ screens: 2, approved: 0 });
-    expect(cards.booking).toMatchObject({ screens: 2, approved: 1 });
+    expect(cards['booking-copy']).toMatchObject({ screens: 2 });
+    expect(cards['booking-copy-2']).toMatchObject({ screens: 2 });
+    expect(cards.booking).toMatchObject({ screens: 2 });
 
     // Booking itself is unchanged: its files, its stamp, its conversation and thumbnail.
     const after = snapshot();
@@ -270,7 +270,8 @@ describe('squad studio sketch …', () => {
     const b = booking();
     cli.studioSketchList(bp);
     const out = said.join('');
-    expect(out).toContain(`Booking  booking · 2 screens, 1 approved · stamp ${b.stamp}`);
+    expect(out).toContain(`Booking  booking · 2 screens · stamp ${b.stamp}`);
+    expect(out).not.toMatch(/approved/);
     expect(out).toContain('Login  login · 0 screens');
   });
 
@@ -283,11 +284,11 @@ describe('squad studio sketch …', () => {
     expect(() => cli.studioSketchRename(bp, 'nope', ['X'], {})).toThrow(/^This project has no sketch "nope"\. Its sketches: booking, login\./);
   });
 
-  it('duplicate makes "… copy" with all screens Draft', () => {
+  it('duplicate makes "… copy" with every screen at its drawing in use', () => {
     booking();
     cli.studioSketchDuplicate(bp, 'Booking', {});
     cli.studioSketchDuplicate(bp, 'booking', {});
-    expect(said.join('')).toContain('Made "Booking copy" (booking-copy) from "Booking": 2 screens, all Draft.');
+    expect(said.join('')).toContain('Made "Booking copy" (booking-copy) from "Booking": 2 screens, each at the drawing in use.');
     expect(said.join('')).toContain('Made "Booking copy 2" (booking-copy-2)');
     expect(actions.getSketch(bp, 'booking-copy-2').screens.every((s) => s.status === 'draft')).toBe(true);
   });
@@ -332,12 +333,12 @@ describe('squad studio sketch …', () => {
   it('are real commands with --stamp, and delete has --yes', () => {
     const sketch = cli.studioCommand().commands.find((c) => c.name() === 'sketch')!;
     // "pick" is a variant card's "Use this one" (US-18); "screen" is Add screen and a tab's Delete (US-11), and
-    // Approve screen and Reopen (US-15).
+    // Approve and Reopen are gone (US-61): only their hidden "no longer part of the Studio" answer is left.
     expect(sketch.commands.map((c) => c.name())).toEqual(['list', 'rename', 'duplicate', 'delete', 'pick', 'screen']);
     const opts = Object.fromEntries(sketch.commands.map((c) => [c.name(), c.options.map((o) => o.long)]));
     expect(opts).toEqual({ list: [], rename: ['--stamp'], duplicate: ['--stamp'], delete: ['--stamp', '--yes'], pick: ['--stamp'], screen: [] });
     const screen = sketch.commands.find((c) => c.name() === 'screen')!;
-    expect(Object.fromEntries(screen.commands.map((c) => [c.name(), c.options.map((o) => o.long)]))).toEqual({ add: ['--stamp'], delete: ['--stamp', '--yes'], approve: ['--stamp'], reopen: ['--stamp', '--yes'] });
+    expect(Object.fromEntries(screen.commands.map((c) => [c.name(), c.options.map((o) => o.long)]))).toEqual({ add: ['--stamp'], delete: ['--stamp', '--yes'], approve: [], reopen: [] });
   });
 });
 
@@ -383,7 +384,7 @@ describe('the AI Designer (AB-177.1)', () => {
     expect(actions.getSketch(bp, 'booking').lastEdit).toMatchObject({ by: 'AI Designer', for: 'Alaa' });
 
     const copied = await sendChatMessage(bp, { owner, text: 'Duplicate this sketch' });
-    expect(copied.reply.text).toBe('Done. I made "Book a visit copy" with 2 screens, all Draft, and no conversation. "Book a visit" is unchanged.');
+    expect(copied.reply.text).toBe('Done. I made "Book a visit copy" with 2 screens, each at the drawing in use, and no conversation. "Book a visit" is unchanged.');
     expect(actions.getSketch(bp, 'book-a-visit-copy').screens.map((s) => s.status)).toEqual(['draft', 'draft']);
 
     const del = await sendChatMessage(bp, { owner, text: 'Delete this sketch' });

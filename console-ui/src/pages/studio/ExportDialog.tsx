@@ -6,28 +6,24 @@ import { Modal } from '../../components/ui';
 import { frameName, sketchApiPath, sketchKey, type SketchFull } from '../../lib/studio';
 import {
   EXPORT_PDF,
-  NO_APPROVED,
   NOT_DRAWN,
   canExport,
   exportBody,
-  hasApprovedScreens,
-  isApprovedScreen,
+  firstTicks,
   isDrawn,
   selectAllState,
-  ticksFor,
   toggleAll,
   toggleFrame,
   toggleScreen,
   type ExportRequest,
-  type ExportScope,
 } from '../../lib/studio-export';
 
 /* ── The export window (US-46, AB-171.1) ──
-   "All screens" or "Approved screens only" (off with "No approved screens yet" when no screen is approved), then the
-   frames, all ticked and at least one kept ticked, then the screens with Select all, a small Draft mark next to the
-   screens not approved yet, and the screens with no drawing off with "Not drawn yet". Last, "Include all variants of
-   draft screens", not ticked at first. Export is off with no screen ticked. Nothing else goes in the window: Export
-   hands the three choices to the menu, which makes the PDF and downloads it. */
+   The frames, all ticked and at least one kept ticked, then the screens with Select all, every drawn one ticked and
+   the screens with no drawing off with "Not drawn yet". Each screen is exported at its version in use (US-61). Last,
+   "Include all variants", not ticked at first: pages for every option of every screen. Export is off with no screen
+   ticked. Nothing else goes in the window: Export hands the three choices to the menu, which makes the PDF and
+   downloads it. */
 
 export function ExportDialog({ project, sketch, onClose, onExport }: { project: string; sketch: { id: string; name: string }; onClose(): void; onExport(body: ExportRequest): void }) {
   // The sketch with its screens and drawings: already read when the workspace is open, read now from a card.
@@ -50,9 +46,7 @@ export function ExportDialog({ project, sketch, onClose, onExport }: { project: 
 
 function ExportChoices({ sketch, onClose, onExport }: { sketch: SketchFull; onClose(): void; onExport(body: ExportRequest): void }) {
   const screens = [...sketch.screens].sort((a, b) => a.order - b.order);
-  const approvedOnly = hasApprovedScreens(screens);
-  const [scope, setScope] = useState<ExportScope>('all');
-  const [ticked, setTicked] = useState<string[]>(() => ticksFor('all', screens));
+  const [ticked, setTicked] = useState<string[]>(() => firstTicks(screens));
   const [frames, setFrames] = useState<string[]>(sketch.frames);
   const [allVariants, setAllVariants] = useState(false);
   const all = selectAllState(screens, ticked);
@@ -60,25 +54,9 @@ function ExportChoices({ sketch, onClose, onExport }: { sketch: SketchFull; onCl
   useEffect(() => {
     if (allBox.current) allBox.current.indeterminate = all === 'some';
   }, [all]);
-  const pickScope = (next: ExportScope) => {
-    setScope(next);
-    setTicked(ticksFor(next, screens));
-  };
   const ok = canExport(ticked, frames);
   return (
     <div className="xp">
-      <fieldset className="xp-group" aria-label="Which screens">
-        <label className="xp-row">
-          <input type="radio" name="xp-scope" checked={scope === 'all'} onChange={() => pickScope('all')} />
-          <span>All screens</span>
-        </label>
-        <label className={`xp-row ${approvedOnly ? '' : 'off'}`}>
-          <input type="radio" name="xp-scope" checked={scope === 'approved'} disabled={!approvedOnly} onChange={() => pickScope('approved')} />
-          <span>Approved screens only</span>
-          {!approvedOnly && <span className="xp-note">{NO_APPROVED}</span>}
-        </label>
-      </fieldset>
-
       <fieldset className="xp-group" aria-label="Frames">
         <legend>Frames</legend>
         {sketch.frames.map((f) => {
@@ -108,7 +86,7 @@ function ExportChoices({ sketch, onClose, onExport }: { sketch: SketchFull; onCl
                 <span className="xp-name" dir="auto">
                   {s.name}
                 </span>
-                {!drawn ? <span className="xp-note">{NOT_DRAWN}</span> : !isApprovedScreen(s) && <span className="xp-draft">Draft</span>}
+                {!drawn && <span className="xp-note">{NOT_DRAWN}</span>}
               </label>
             );
           })}
@@ -117,7 +95,7 @@ function ExportChoices({ sketch, onClose, onExport }: { sketch: SketchFull; onCl
 
       <label className="xp-row xp-variants">
         <input type="checkbox" checked={allVariants} onChange={(e) => setAllVariants(e.target.checked)} />
-        <span>Include all variants of draft screens</span>
+        <span>Include all variants</span>
       </label>
 
       <div className="xp-foot">

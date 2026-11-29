@@ -22,14 +22,12 @@ export function chosenFiles(bp: BoardPaths, sketch: Sketch, screen: string): Rec
 }
 
 /**
- * The flow a drawing in a sketch must match (US-11): the other screens' approved pages, or, when none of them is
- * approved, the drawing each other screen uses now. `except` is the screen being drawn. It only reads.
+ * The flow a drawing in a sketch must match (US-11): the drawing each other screen uses now, the one "Use this one"
+ * picked (US-61). `except` is the screen being drawn. It only reads.
  */
 export function flowOf(bp: BoardPaths, sketch: Sketch, except?: string): ScreenFlow {
   const others = sketch.screens.filter((s) => s.id !== except && s.chosen !== null);
-  const approved = others.filter((s) => s.status === 'approved');
-  const pool = approved.length ? approved : others;
-  return { approved: approved.length > 0, screens: pool.map((s) => ({ name: s.name, files: chosenFiles(bp, sketch, s.id) })).filter((s) => Object.keys(s.files).length) };
+  return { screens: others.map((s) => ({ name: s.name, files: chosenFiles(bp, sketch, s.id) })).filter((s) => Object.keys(s.files).length) };
 }
 
 /** The screen a piece of work starts from (US-11, "start from a copy of Form"), with its current pages. */

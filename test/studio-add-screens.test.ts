@@ -10,7 +10,7 @@ import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
  * US-11 Add screens to a sketch (AB-136). Add screen makes "New screen" at once, then "New screen 2", not named yet
  * (the mark sits on its own screen.yaml). The AI Designer's first drawing of it, from the chat, names it from the
  * description through the one free-name helper ("Form 2" when "Form" is used) and draws its variants in the sketch's
- * design system and frames, matching the sketch's approved screens, or else the drawing each other screen uses now.
+ * design system and frames, matching the drawing each other screen uses now.
  * A screen name is unique in its sketch, so "Sketch / Screen" is unique in the project (AB-136.1), from the board, the
  * terminal and the AI Designer alike. Claude Code itself never starts: its direct run is replaced.
  */
@@ -361,35 +361,26 @@ describe('done when 2: the AI Designer draws and names the new screen from the c
 describe('done when 3: every drawing gets the flow to match', () => {
   beforeEach(live);
 
-  it('Form approved: the new screen is given Form only; with none approved, each other screen\'s current drawing (Confirmation\'s B)', async () => {
+  it('the new screen is given each other screen\'s drawing in use (Confirmation\'s B): no screen is approved (US-61)', async () => {
     const s = booking();
-    const picked = studio.pickVariant(bp, 'booking', 'confirmation', 2, s.stamp, { by: 'Sara' });
+    studio.pickVariant(bp, 'booking', 'confirmation', 2, s.stamp, { by: 'Sara' });
     const sketch = studio.readSketch(bp, 'booking')!;
     expect(flowOf(bp, sketch, 'new-screen')).toEqual({
-      approved: false,
       screens: [
         { name: 'Form', files: { desktop: '.squad/studio/sketches/booking/screens/form/v1/desktop.html', mobile: '.squad/studio/sketches/booking/screens/form/v1/mobile.html' } },
         { name: 'Confirmation', files: { desktop: '.squad/studio/sketches/booking/screens/confirmation/v2/desktop.html', mobile: '.squad/studio/sketches/booking/screens/confirmation/v2/mobile.html' } },
       ],
     });
-
-    // Form is approved (US-15 adds the button; the store already keeps the status).
-    const approved = studio.saveSketch(bp, { id: 'booking', name: 'Booking', designSystem: sketch.designSystem, frames: BOTH, screens: [{ id: 'form', name: 'Form', status: 'approved', order: 1 }] }, picked.stamp);
-    const added = actions.addScreen(bp, 'booking', {}, approved.stamp);
-    answers.push({ kind: 'change', reply: 'I will draw it.', screenName: 'Payment', variants: 1, screens: [{ id: 'new-screen', name: 'Payment', change: 'A payment page' }] }, variant('Payment', 'One page'));
-    await send('A payment page', 'new-screen', { stamp: added.stamp });
-    expect(calls[1]!.prompt).toContain("The sketch's approved screens, to match");
-    expect(calls[1]!.prompt).toContain('screens/form/v1/desktop.html');
-    expect(calls[1]!.prompt).not.toContain('screens/confirmation/');
   });
 
-  it('with none approved, the drawing is given Form\'s and Confirmation\'s Variant B', async () => {
+  it('the drawing is given Form\'s and Confirmation\'s drawings in use, with no word of approval', async () => {
     const s = booking();
     const picked = studio.pickVariant(bp, 'booking', 'confirmation', 2, s.stamp, { by: 'Sara' });
     const added = actions.addScreen(bp, 'booking', {}, picked.stamp);
     answers.push({ kind: 'change', reply: 'I will draw it.', screenName: 'Payment', variants: 1, screens: [{ id: 'new-screen', name: 'Payment', change: 'A payment page' }] }, variant('Payment', 'One page'));
     await send('A payment page', 'new-screen', { stamp: added.stamp });
-    expect(calls[1]!.prompt).toContain('No screen of the sketch is approved yet');
+    expect(calls[1]!.prompt).toContain('The drawing each other screen of the sketch uses now');
+    expect(calls[1]!.prompt).not.toMatch(/approved/);
     expect(calls[1]!.prompt).toContain('- Form: desktop: .squad/studio/sketches/booking/screens/form/v1/desktop.html');
     expect(calls[1]!.prompt).toContain('- Confirmation: desktop: .squad/studio/sketches/booking/screens/confirmation/v2/desktop.html');
     expect(calls[1]!.prompt).not.toContain('screens/confirmation/v1/');

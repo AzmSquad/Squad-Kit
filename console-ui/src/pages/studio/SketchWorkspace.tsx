@@ -3,13 +3,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { ChevronLeft } from 'lucide-react';
 import { PROJECT, api } from '../../api/client';
-import { askCards, chatsKey, emptyScreenText, frameName, isApproved, lookingAtText, readWorkspaceView, saveStudioTab, saveWorkspaceView, sketchKey, sketchesKey, type ConversationData, type SketchFull, type WorkspaceView } from '../../lib/studio';
+import { askCards, chatsKey, emptyScreenText, frameName, lookingAtText, readWorkspaceView, saveStudioTab, saveWorkspaceView, sketchKey, sketchesKey, type ConversationData, type SketchFull, type WorkspaceView } from '../../lib/studio';
 import { draftsFor, type DraftsView } from '../../lib/studio-work';
 import { ChatPanel } from './ChatPanel';
 import { designSystemsFuture } from '../../lib/studio-future';
 import { DraftFrames, PageFrame } from './DraftFrames';
 import { PrototypeView } from './PrototypeView';
-import { ScreenApproval } from './ScreenApproval';
 import { ScreenTabs } from './ScreenTabs';
 import { SketchNameHeader } from './SketchActions';
 import { SketchMenu } from './SketchMenu';
@@ -24,15 +23,15 @@ import { useMarkStudioSeen } from '../../lib/studio-seen';
    Which screen and frame are picked stays in this browser tab (AB-127.1); opening the workspace writes nothing. A click on the name in the header renames the sketch (US-13).
    The screen tabs always end with "+ Add screen" (US-11): a new tab, "New screen", selected at once, that the AI
    Designer draws and names from the chat; each tab has a Delete that asks first.
-   The header's "Approve screen" (US-15) freezes the screen shown, with a lock, "Approved by Alaa · time" and Reopen;
-   while it is approved, its "Use this one" and its tab's Delete are off, and the chat says the Designer leaves it.
+   The header ends with the version in use of the screen shown, "v2 in use" (US-61): "Use this one" is the only pick,
+   and no screen is locked. "Use this one" and a tab's Delete wait only while the AI Designer works.
    The header's ⋯ menu (SketchMenu.tsx) has Rename, Duplicate and Delete, and the Export group (US-46).
    "Screens | Prototype" in the header, right after the sketch's name (US-54): the sketch opens on Screens; on Prototype the chat is hidden
    (it stays as it was, for coming back) and the prototype's map takes the full width, with its own one top row (PrototypeView.tsx).
    While the AI Designer draws (US-57), the screen shows the work's frames, A, B, C, each drawing as soon as it is done,
    or its current drawing marked "Redrawing"; drawings that could not save stay "Not saved" (DraftFrames.tsx). */
 
-/** What the workspace shows: the screens with the chat, or the prototype of the approved screens. */
+/** What the workspace shows: the screens with the chat, or the sketch's prototype. */
 type WorkspaceMode = 'screens' | 'prototype';
 
 export function SketchWorkspacePage() {
@@ -77,7 +76,7 @@ export function SketchWorkspace({ project, id }: { project: string; id: string }
   // The frames of the AI Designer's work going on, or its drawings kept "Not saved" (US-57).
   const [drafts, setDrafts] = useState<DraftsView | null>(null);
 
-  // The conversation open in the chat: "Use this one", Approve and Reopen add their line there (US-18, US-15, AB-143.1).
+  // The conversation open in the chat: "Use this one" adds its line there (US-18, AB-143.1).
   const [chat, setChat] = useState<string | null>(null);
   const picked = useCallback(
     (answer: { conversation: ConversationData | null }) => {
@@ -98,8 +97,6 @@ export function SketchWorkspace({ project, id }: { project: string; id: string }
   const html = variant && frame ? variant.html[frame] : undefined;
   // The chosen variant came from an ask (US-17): that ask's variants show side by side.
   const cards = screen ? askCards(screen) : null;
-  // Approved (US-15): locked until Reopen.
-  const locked = isApproved(screen);
   const shown = draftsFor(drafts, screen?.id, screens.map((x) => x.id));
   const savedAnyway = (data: ConversationData) => {
     const chats = chatsKey(project, 'sketch', id);
@@ -123,7 +120,6 @@ export function SketchWorkspace({ project, id }: { project: string; id: string }
         stamp={s.stamp}
         chat={chat}
         working={doing !== null}
-        locked={locked}
         onPicked={picked}
       />
     ) : html !== undefined ? (
@@ -169,7 +165,12 @@ export function SketchWorkspace({ project, id }: { project: string; id: string }
             }}
           />
         )}
-        {s && screen && !proto && <ScreenApproval key={screen.id} sketch={s} screen={screen} version={variant?.version ?? null} chat={chat} working={doing !== null} onDone={picked} onRefused={answered} />}
+        {/* The version in use of the screen shown (US-61), the one "Use this one" marks; nothing while it has no drawing. */}
+        {s && screen && !proto && variant && (
+          <span className="ws-in-use" role="status">
+            v{variant.version} in use
+          </span>
+        )}
       </div>
       {sketch.isError ? (
         <div className="page">
@@ -189,7 +190,6 @@ export function SketchWorkspace({ project, id }: { project: string; id: string }
               onWorking={working}
               designSystem={s.designSystem ? (s.designSystem.name ?? s.designSystem.id) : null}
               onConversation={setChat}
-              locked={locked ? screen!.name : null}
               onDrafts={setDrafts}
             />
           ) : (
@@ -199,7 +199,7 @@ export function SketchWorkspace({ project, id }: { project: string; id: string }
             {/* On Prototype, its own one row holds the frame switch (US-58): no second row. */}
             {s && !proto && (
               <div className="ws-bar">
-                <ScreenTabs sketch={s} screens={screens} selected={screen?.id} onSelect={(x) => choose({ screen: x })} onChanged={answered} />
+                <ScreenTabs sketch={s} screens={screens} selected={screen?.id} onSelect={(x) => choose({ screen: x })} onChanged={answered} working={doing !== null} />
                 {frames.length > 0 && (
                   <div className="seg ws-frames" role="tablist" aria-label="Frames">
                     {frames.map((f) => (

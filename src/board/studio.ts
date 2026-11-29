@@ -29,7 +29,7 @@ import { checkScreenNames, nameOnDrawing } from './studio-screens.js';
 import { MAX_NAME, checkSketchNameFree, checkedName, freeScreenName, freeSketchId, freeSketchName, screenNameKey, studioIdFor } from './studio-names.js';
 import {
   DEFAULT_FRAMES,
-  SCREEN_STATES,
+  SCREEN_STATUSES,
   readDesignSystem,
   readSystemFile,
   readScreenFile,
@@ -50,7 +50,6 @@ import {
 import {
   askMarksOf,
   changeStudioItem,
-  checkNotApproved,
   checkFrames,
   checkStudioStamp,
   checkedHtml,
@@ -70,8 +69,8 @@ import {
  * studio-read.ts (the saved shapes, the reads and the default design system), studio-files.ts (listing, the change
  * stamp and writing), studio-lock.ts (one change at a time per project), studio-names.ts (one sketch name per
  * project, and the free-name and free-id helpers, AB-138.1), studio-write.ts (the stamp check, the edit marks and the
- * writing of a variant, and the lock on an approved screen), studio-approval.ts (approving and reopening a screen,
- * US-15, with the pick and the screen delete its lock guards), studio-tokens.ts (the token check of a variant's pages,
+ * writing of a variant), studio-pick.ts ("Use this one", the only pick since US-61, and the screen delete),
+ * studio-tokens.ts (the token check of a variant's pages,
  * US-17) and studio-local.ts (thumbnails and chats, on this computer).
  *
  * Each item (one design system, one sketch) is its own folder of plain YAML, JSON and HTML. Versions (v1, v2 …) only
@@ -86,7 +85,6 @@ import {
 export {
   AI_DESIGNER,
   DEFAULT_FRAMES,
-  SCREEN_STATES,
   SCREEN_STATUSES,
   byMadeOrder,
   defaultDesignSystemOf,
@@ -97,7 +95,6 @@ export {
   studioItemDir,
   studioStamp,
   type BrokenStudioItem,
-  type ApprovalMark,
   type DesignSystem,
   type DesignSystemVersion,
   type EditMark,
@@ -112,8 +109,8 @@ export {
   type VariantAskMarks,
 } from './studio-read.js';
 export { tokenWarnings } from './studio-tokens.js';
-export { CHANGED_ELSEWHERE, StudioChangedElsewhere, StudioScreenApproved, approvedWords, changeStudioItem, checkStudioStamp, type EditBy, type VariantInput } from './studio-write.js';
-export { approveScreen, deleteScreen, pickVariant, reopenScreen } from './studio-approval.js';
+export { APPROVAL_GONE, CHANGED_ELSEWHERE, StudioChangedElsewhere, changeStudioItem, checkStudioStamp, type EditBy, type VariantInput } from './studio-write.js';
+export { deleteScreen, pickVariant } from './studio-pick.js';
 export { stampOfFolder } from './studio-files.js';
 export { StudioExportRefused, exportPlan, type ExportChoice, type ExportOption, type ExportPage, type ExportPlan, type ExportScreen } from './studio-export.js';
 export { addNewScreen, nameNewScreen } from './studio-screens.js';
@@ -247,7 +244,7 @@ export function saveSketch(bp: BoardPaths, input: SketchInput, stamp: string | n
   const screens = (input.screens ?? []).map((s, i) => {
     const screenName = checkedName(s.name, 'screen');
     const status = s.status ?? 'draft';
-    if (!(SCREEN_STATES as readonly string[]).includes(status)) throw new Error(`A screen is ${SCREEN_STATES.join(', ').replace(/, (?=[^,]*$)/, ' or ')}.`);
+    if (!(SCREEN_STATUSES as readonly string[]).includes(status)) throw new Error(`A screen is ${SCREEN_STATUSES.join(' or ')}.`);
     return { id: checkedStudioId(s.id ?? studioIdFor(screenName)), name: screenName, order: typeof s.order === 'number' && Number.isFinite(s.order) ? s.order : i + 1, status };
   });
   if (new Set(screens.map((s) => s.id)).size !== screens.length || new Set(screens.map((s) => screenNameKey(s.name))).size !== screens.length) {
@@ -260,19 +257,12 @@ export function saveSketch(bp: BoardPaths, input: SketchInput, stamp: string | n
     if (sketchBefore?.name !== name) checkSketchNameFree(bp, name, id);
     // The screen-name rule (AB-136.1), for every screen before anything is written.
     const befores = checkScreenNames(bp, id, name, screens, stamp === null);
-    // The lock (US-15, AB-140.1): an approved screen stays approved until Reopen. Its name and place may change: they
-    // do not change its design. Checked for every screen before anything is written. (The board and the terminal mark
-    // only draft or ready; approving is its own action, approveScreen.)
-    screens.forEach((s, i) => {
-      const before = befores[i];
-      if (before?.status === 'approved' && s.status !== 'approved') checkNotApproved({ id: s.id, ...before });
-    });
     writeMarked(sketchFile(bp, id), sketchBefore, sketch, who);
     screens.forEach((s, i) => {
       const before = befores[i]!;
       // A screen not named yet keeps its mark until it gets a name of its own: a rename clears it.
       const unnamed = before?.unnamed && before.name === s.name;
-      const screen: ScreenFile = { name: s.name, order: s.order, status: s.status, chosen: before?.chosen ?? null, ...(unnamed ? { unnamed: true } : {}), ...(before?.approved ? { approved: before.approved } : {}) };
+      const screen: ScreenFile = { name: s.name, order: s.order, status: s.status, chosen: before?.chosen ?? null, ...(unnamed ? { unnamed: true } : {}) };
       writeMarked(screenFile(bp, id, s.id), before, screen, who);
     });
     return readSketch(bp, id)!;
@@ -315,8 +305,6 @@ export function saveDrawnScreens(bp: BoardPaths, sketch: string, drawn: DrawnScr
     // Each drawing goes to the screen it names, by id then by name as the screen-name rule compares them (AB-136.1), or
     // to a new screen; two drawings for one screen are refused before anything is written.
     const found = screens.map((d) => screenNamed(current, d));
-    // An approved screen is not drawn again until it is reopened (US-15, AB-140.1): refused before anything is written.
-    for (const f of found) if (f) checkNotApproved(f);
     const keys = found.map((f, i) => f?.id ?? `new:${screenNameKey(screens[i]!.name)}`);
     if (new Set(keys).size !== keys.length) throw new Error('Two screens in the sketch have the same name.');
     const known: { id: string; name: string; order: number }[] = current.map((c) => ({ id: c.id, name: c.name, order: c.order }));
@@ -362,7 +350,6 @@ export function saveScreenVariants(
     for (const d of drawn) checkFrames(bp, sketch, d);
     const current = readSketch(bp, sketch)!.screens;
     const found = screenNamed(current, { ...(screen.id ? { id: screen.id } : {}), name });
-    if (found) checkNotApproved(found);
     const id = found?.id ?? writeNewScreen(bp, sketch, current, name, { by: by.madeBy, for: by.madeFor });
     const versions = drawn.map((frames, i) => writeVariant(bp, sketch, id, frames, { ...by, choose: i === 0 }));
     return { sketch: readSketch(bp, sketch)!, screen: id, versions };
@@ -440,12 +427,6 @@ export function saveAskVariants(
   if (!drawn.length) throw new Error('There are no variants to save.');
   return changeStudioItem(bp, { kind: 'sketch', id: sketch }, stamp, () => {
     for (const s of drawn) for (const v of s.variants) checkFrames(bp, sketch, v.frames);
-    // An approved screen gets no new variant until it is reopened (US-15, AB-140.1): refused before anything is written.
-    const before = readSketch(bp, sketch)!.screens;
-    for (const s of drawn) {
-      const found = screenNamed(before, { ...(s.id ? { id: s.id } : {}), name: s.name });
-      if (found) checkNotApproved(found);
-    }
     const saved: { screen: string; version: number; letter: string; name: string }[] = [];
     for (const s of drawn) {
       const current = readSketch(bp, sketch)!.screens;
@@ -554,7 +535,7 @@ export function deleteSketch(bp: BoardPaths, id: string, stamp: string): { scree
 /**
  * Duplicates a sketch (US-13, AB-138), with the stamp of the source the caller read: a new sketch named "Booking copy"
  * (then "Booking copy 2" …, AB-138.1) with the same design system and frames, and each screen with the same name and
- * order, as Draft, with the drawing it shows now saved as its version 1. Older variants, thumbnails and the
+ * order, with the drawing in use now saved as its version 1. Older variants, thumbnails and the
  * conversation are not copied. The copy is marked as made by `who` (AB-131.1); the source is not touched.
  */
 export function duplicateSketch(bp: BoardPaths, source: string, stamp: string, who: EditBy = {}): Sketch {

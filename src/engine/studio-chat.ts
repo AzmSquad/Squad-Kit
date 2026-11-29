@@ -188,7 +188,7 @@ function briefOf(bp: BoardPaths, turn: ChatTurn, sketch: Sketch | null): ChatBri
   const lookingAt = screenName || turn.lookingAt?.frame ? { ...(screenName ? { screen: screenName } : {}), ...(turn.lookingAt?.frame ? { frame: turn.lookingAt.frame } : {}) } : undefined;
   return {
     ...common,
-    target: { kind: 'sketch', name: sketch.name, frames: sketch.frames, screens: sketch.screens.map((s) => ({ id: s.id, name: s.name, files: chosenFiles(bp, sketch, s.id), ...(s.status === 'approved' ? { approved: true } : {}) })) },
+    target: { kind: 'sketch', name: sketch.name, frames: sketch.frames, screens: sketch.screens.map((s) => ({ id: s.id, name: s.name, files: chosenFiles(bp, sketch, s.id) })) },
     ...(follows && ds ? { designSystem: { name: follows.name, version: ds.version, dir: relative(bp, designSystemVersionDir(bp, follows.id, ds.version)) } } : {}),
     ...(lookingAt ? { lookingAt } : {}),
   };
@@ -250,26 +250,10 @@ async function liveWorker(bp: BoardPaths, turn: ChatTurn, o: ChatOptions): Promi
 
 type Reply = Pick<StudioChatMessage, 'text' | 'kind' | 'saved' | 'unsaved'>;
 
-/**
- * The work without the sketch's approved screens (US-15, AB-140.1): they stay at their version until they are
- * reopened, as the store's lock says. Gives back the rest of the work and the approved screens' names, for the reply.
- */
-export function withoutApproved<T extends { screen?: string }>(sketch: Sketch, work: T[]): { work: T[]; locked: string[] } {
-  const locked: string[] = [];
-  const open = work.filter((w) => {
-    const s = w.screen ? sketch.screens.find((x) => x.id === w.screen) : undefined;
-    if (s?.status !== 'approved') return true;
-    if (!locked.includes(s.name)) locked.push(s.name);
-    return false;
-  });
-  return { work: open, locked };
-}
-
 async function changeSketch(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort: ChatSort, worker: ChatWorker, o: ChatOptions): Promise<Reply> {
   const W = WORDS[turn.language];
-  // An approved screen is left out and said so; the other screens change as asked (US-15).
-  const { work, locked } = withoutApproved(sketch, workOf(sketch, sort));
-  if (!work.length) return { kind: 'answer', text: W.approved(locked) };
+  // Every screen can change (US-61): each change is saved as a new version, and an older one is picked again with "Use this one".
+  const work = workOf(sketch, sort);
   planScreens(o.progress, work.map((w) => ({ ...w, redraw: sketch.screens.some((s) => s.id === w.screen && s.chosen !== null) })));
   const done: DrawnScreen[] = [];
   const notes: string[] = [];
@@ -289,7 +273,6 @@ async function changeSketch(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort
   }
   const stopped = Boolean(o.signal?.aborted);
   if (!done.length) return stopped ? { kind: 'stopped', text: W.stoppedNothing } : { kind: 'failed', text: why ?? W.stoppedNothing };
-  const lockedWords = locked.length ? [W.approved(locked)] : [];
   o.onProgress?.('Saving the new version');
   o.progress?.saving();
   // One new version for the finished screens, with the stamp read when the message was sent (AB-129.1).
@@ -298,13 +281,12 @@ async function changeSketch(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort
   const by = { madeBy: AI_DESIGNER, ...(asker ? { madeFor: asker } : {}), ...(notes.length ? { note: notes.join(' ') } : {}) };
   // A refused save goes through anyway when only other things changed; else the drawings are kept "Not saved" (US-57).
   const out = saveOrKeep(bp, turn, { sketch: sketch.id, kind: 'screens', screens: done, by }, (stamp) => saveDrawnScreens(bp, sketch.id, done, stamp, by));
-  if ('kept' in out) return { kind: 'not-saved', text: [W.notSaved(out.changed), ...lockedWords].join('\n\n'), unsaved: out.kept };
+  if ('kept' in out) return { kind: 'not-saved', text: W.notSaved(out.changed), unsaved: out.kept };
   const saved = out.saved;
   const rows = saved.saved.map((s) => ({ screen: s.screen, name: saved.sketch.screens.find((x) => x.id === s.screen)?.name ?? s.screen, version: s.version }));
   const list = rows.map((s) => `${s.name} v${s.version}`).join(', ');
-  if (stopped) return { kind: 'stopped', text: [W.stopped(list), ...lockedWords].join('\n\n'), saved: rows };
-  // With an approved screen left out, the plan said in the sorting no longer holds: what was done is said instead.
-  const text = [locked.length ? '' : sort.reply.trim(), ...notes, W.changed(list), ...lockedWords, ...(why ? [W.partly(why)] : [])].filter(Boolean).join('\n\n');
+  if (stopped) return { kind: 'stopped', text: W.stopped(list), saved: rows };
+  const text = [sort.reply.trim(), ...notes, W.changed(list), ...(why ? [W.partly(why)] : [])].filter(Boolean).join('\n\n');
   return { kind: 'changed', text, saved: rows };
 }
 
@@ -315,12 +297,8 @@ async function changeSketch(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort
  * in one change with the stamp of the turn, each screen's variant A in use, and their pages checked against the
  * design system's tokens as they are saved. Stop keeps the finished variants only: the one being drawn is dropped.
  */
-async function drawVariants(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort: ChatSort, asked: Work[], each: number, worker: ChatWorker, o: ChatOptions, first = false): Promise<Reply> {
+async function drawVariants(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort: ChatSort, work: Work[], each: number, worker: ChatWorker, o: ChatOptions, first = false): Promise<Reply> {
   const W = WORDS[turn.language];
-  // An approved screen gets no new variants until it is reopened (US-15): it is left out and said so.
-  const { work, locked } = withoutApproved(sketch, asked);
-  if (!work.length) return { kind: 'answer', text: W.approved(locked) };
-  const lockedWords = locked.length ? [W.approved(locked)] : [];
   const total = work.length * each;
   const ds = designSystemToFollow(sketch);
   const tokensDir = ds ? relative(bp, designSystemVersionDir(bp, ds.id, ds.version)) : undefined;
@@ -369,7 +347,7 @@ async function drawVariants(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort
   const by = { madeBy: AI_DESIGNER, ...(asker ? { madeFor: asker } : {}), ...(notes.length ? { note: notes.join(' ') } : {}) };
   const ask = { id: newAskId(), words: turn.text };
   const out = saveOrKeep(bp, turn, { sketch: sketch.id, kind: 'variants', ask, screens: finished, by }, (stamp) => saveAskVariants(bp, sketch.id, ask, finished, stamp, by));
-  if ('kept' in out) return { kind: 'not-saved', text: [W.notSaved(out.changed), ...lockedWords].join('\n\n'), unsaved: out.kept };
+  if ('kept' in out) return { kind: 'not-saved', text: W.notSaved(out.changed), unsaved: out.kept };
   const saved = out.saved;
   const nameOf = (screen: string) => saved.sketch.screens.find((x) => x.id === screen)?.name ?? screen;
   const oneScreen = new Set(saved.saved.map((s) => s.screen)).size === 1;
@@ -384,9 +362,9 @@ async function drawVariants(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort
     if (v?.warnings?.length && v.checkedWith) checks.push(W.offTokens(label(s), v.checkedWith.name, v.warnings.map((x) => x.value).join(', ')));
   }
   const rows = saved.saved.map((s) => ({ screen: s.screen, name: nameOf(s.screen), version: s.version }));
-  const found = [...checks, ...(plain ? [W.plainStyles] : []), ...lockedWords];
+  const found = [...checks, ...(plain ? [W.plainStyles] : [])];
   if (stopped) return { kind: 'stopped', text: [W.stoppedVariants(list), ...found].join('\n\n'), saved: rows };
-  const text = [locked.length ? '' : sort.reply.trim(), W.drewVariants(rows.length, oneScreen ? nameOf(saved.saved[0]!.screen) : null, list), ...found, ...(why ? [W.partly(why)] : [])];
+  const text = [sort.reply.trim(), W.drewVariants(rows.length, oneScreen ? nameOf(saved.saved[0]!.screen) : null, list), ...found, ...(why ? [W.partly(why)] : [])];
   return { kind: 'changed', text: text.filter(Boolean).join('\n\n'), saved: rows };
 }
 
@@ -427,8 +405,6 @@ function pickFromChat(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort: Chat
   const w = workOf(sketch, sort)[0];
   const screen = w?.screen ? sketch.screens.find((s) => s.id === w.screen) : undefined;
   if (!screen) return { kind: 'failed', text: W.noScreen(w?.name ?? '') };
-  // An approved screen keeps the variant it was approved at until it is reopened (US-15).
-  if (screen.status === 'approved') return { kind: 'answer', text: W.approved([screen.name]) };
   const letter = sort.letter?.trim().toUpperCase();
   const target = letter ? variantOfLetter(screen, letter) : (screen.variants.find((v) => v.version === sort.version) ?? null);
   const said = letter ?? `v${sort.version}`;
@@ -517,6 +493,8 @@ export async function answerChatTurn(bp: BoardPaths, turn: ChatTurn, given: Chat
         named = WORDS[turn.language].named(r.sketch.name, r.sketch.screens.find((s) => s.id === r.screen)?.name ?? sort.screenName.trim());
       }
       if ('error' in sort) reply = o.signal?.aborted ? { kind: 'stopped', text: WORDS[turn.language].stoppedNothing } : { kind: 'failed', text: sort.error };
+      // Approval is gone (US-61, AB-186.1): asking to approve, reopen or lock a screen gets squad-kit's own plain answer.
+      else if (sort.kind === 'unavailable' && sort.action === 'approve-screen' && sketch) reply = { kind: 'unavailable', text: WORDS[turn.language].approvalGone };
       else if (sort.kind === 'unavailable' && sort.action === 'delete' && sketch) reply = { kind: 'unavailable', text: [sort.reply.trim(), WORDS[turn.language].deleteHere].filter(Boolean).join('\n\n') };
       else if (sort.kind !== 'change') reply = { kind: sort.kind as ChatReplyKind, text: sort.reply.trim() };
       else if (sketch && isSketchAction(sort.action)) reply = sketchAction(bp, turn, sketch, sort);
@@ -528,10 +506,7 @@ export async function answerChatTurn(bp: BoardPaths, turn: ChatTurn, given: Chat
         // Variants keep to the sketch's design system (US-17). With none selected, nothing is drawn: the board shows an
         // alert to select one, or to skip, which sends the message again with plain styles, this once. While design
         // systems are Future (AB-185.1) there is no stop: they are drawn from the brief and the project's own look.
-        // Every screen asked for is approved (US-15): that is said first, since nothing would be drawn anyway.
-        const open = withoutApproved(sketch, workOf(sketch, sort));
-        if (!open.work.length) reply = { kind: 'answer', text: WORDS[turn.language].approved(open.locked) };
-        else if (asksForDesignSystem(sketch, turn.plainStyles)) reply = { kind: 'needs-design-system', text: WORDS[turn.language].needsDesignSystem(sketch.name) };
+        if (asksForDesignSystem(sketch, turn.plainStyles)) reply = { kind: 'needs-design-system', text: WORDS[turn.language].needsDesignSystem(sketch.name) };
         else reply = await drawVariants(bp, turn, sketch, sort, workOf(sketch, sort), variantsAsked(sort)!, w, o);
       } else if (sketch) reply = await changeSketch(bp, turn, sketch, sort, w, o);
       else reply = await changeSystem(bp, turn, sort, w, o);

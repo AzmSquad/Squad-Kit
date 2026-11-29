@@ -127,8 +127,6 @@ export interface SketchCardInfo {
   /** The first screen's chosen drawing and its views (desktop, mobile) to show, or null when it has none yet. */
   cover: { screen: string; version: number; views: string[] } | null;
   screens: number;
-  /** Screens marked Approved; Ready ones do not count. */
-  approved: number;
   designSystem: string | null;
   edited: EditMark | null;
 }
@@ -158,11 +156,6 @@ export interface SketchCover {
 export function screensText(n: number): string {
   if (!n) return 'No screens yet';
   return `${n} ${n === 1 ? 'screen' : 'screens'}`;
-}
-
-/** "2 of 5 approved", or null while none is approved: a card with none says nothing about approving. */
-export function approvedText(approved: number, screens: number): string | null {
-  return approved > 0 ? `${approved} of ${screens} approved` : null;
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -296,7 +289,7 @@ export const screensPath = (sketch: string) => `${sketchApiPath(sketch)}/screens
 export const screenApiPath = (sketch: string, screen: string) => `${screensPath(sketch)}/${encodeURIComponent(screen)}`;
 
 /* The screen tabs' and the screens list's helpers live in studio-tabs.ts (US-53); they are given out here as before. */
-export { addScreenStamp, approvalTime, approvedByText, deleteScreenQuestion, emptyScreenText, frameName, isApproved, reopenQuestion, statusLabel, tabAfterDelete, timeOf } from './studio-tabs';
+export { addScreenStamp, deleteScreenQuestion, emptyScreenText, frameName, tabAfterDelete, timeOf } from './studio-tabs';
 
 /** What a delete answers: the sketch's name and how many screens went with it. */
 export interface DeletedSketch {
@@ -343,8 +336,6 @@ export interface ChatMessageView {
   role: 'person' | 'designer' | 'action';
   /** An "action" line for a pick. */
   picked?: PickMarkView;
-  /** An "action" line for Approve or Reopen (US-15): "Alaa approved Form at v3". */
-  approval?: ApprovalLineView;
   text: string;
   at?: string;
   /** Addresses of the message's pictures, served from this computer's chat folder. */
@@ -474,35 +465,7 @@ export interface ScreenView {
   chosen: number | null;
   /** Not named yet (US-11, AB-136.1): added with Add screen, its first drawing by the AI Designer names it. */
   unnamed?: boolean;
-  /** Approved (US-15): the version it froze, who and when, as its screen.yaml says; only while its status is "approved". */
-  approved?: ApprovalView;
   variants: VariantView[];
-}
-
-/* ── Approve and reopen a screen (US-15, AB-140) ── */
-
-/** A screen's approval, as saved on its own file: the version it froze, who approved it and when. */
-export interface ApprovalView {
-  version: number;
-  at: string;
-  by?: string;
-}
-
-/** The line Approve or Reopen added to the conversation: which screen, at which version, who and when. */
-export interface ApprovalLineView extends ApprovalView {
-  screen: string;
-  screenName: string;
-  reopened?: boolean;
-}
-
-/** Where Approve screen and Reopen are sent, with the sketch's stamp and the conversation open beside the screen. */
-export const approvalPath = (sketch: string, screen: string, what: 'approve' | 'reopen') => `${sketchApiPath(sketch)}/screens/${encodeURIComponent(screen)}/${what}`;
-
-/** What Approve screen and Reopen answer: the sketch as saved, what was done, and the conversation with its new line. */
-export interface ApprovalAnswer {
-  sketch: SketchFull;
-  done: ApprovalLineView | null;
-  conversation: ConversationData | null;
 }
 
 /** One sketch read on its own, with each variant's HTML by frame. */

@@ -23,7 +23,7 @@ import type { StudioPlace } from './studio-places.js';
 
 /**
  * "Generate the prototype" (US-54, US-58): the AI Designer links each button on every drawing of every screen in the
- * prototype (every option of a screen not approved yet, not only the one in use) to the screen it should lead to, or
+ * prototype (every option of a screen, not only the one in use) to the screen it should lead to, or
  * Back. It goes through the one Designer runner (AB-141.1), as its own step, "link": it waits for a
  * place in the shared limit, reads files only, and its answer is checked (studio-link-prompts.ts) and asked for once
  * more when it does not fit. squad-kit then saves the links whole, replacing the old ones, with the sketch's stamp the
