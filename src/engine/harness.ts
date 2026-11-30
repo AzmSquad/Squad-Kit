@@ -6,6 +6,8 @@ import { WARN_AT } from '../board/budget.js';
 import { MAX_CHECKLIST_QUESTIONS, MAX_RULES, MAX_RULE_CHARS, MAX_TYPED_CHARS, readHarness, ruleNote, type Addition } from '../board/additions.js';
 import { MAX_FOLDER_FILES, MAX_FOLDER_FILE_BYTES } from '../board/additions-folder.js';
 import { MAX_PARTS, partsOf, severalParts } from '../board/parts.js';
+import { MAX_RUN_STORIES } from '../board/epic-tree.js';
+import { TRACKER_LOOK_MS } from '../board/epic-run.js';
 import { parallelLimit } from '../core/settings.js';
 import type { AgentRole } from './agents.js';
 import { BRD_READ_MS, BRD_WRITE_MS, LONGEST_READ_MS } from './breakdown-job.js';
@@ -26,6 +28,7 @@ import { DEFAULT_QUALITY, QUALITIES, QUALITY_NOTE, QUALITY_PRESETS } from './lev
 import { BEFORE_SHOTS_MS, BLIP_WAITS_MIN, BUILD_STEP_MS, KEPT_APP_MS, MAX_CHECK_TRIES, MAX_REVIEW_ROUNDS, PROOF_STEP_MS, REVIEW_STEP_MS, WORDS_STEP_MS } from './live.js';
 import { MAX_NOTE_BYTES } from './media.js';
 import { OUTSIDE_LOOK_MS } from './merged-outside.js';
+import { CHECK_ROUNDS, JOB_START_MS, UNRUN_MS } from './pr-checks.js';
 import { LOOK_MS } from './contribution/look.js';
 import { WAIT_LIMIT_MS } from './product-lock.js';
 import { MIN_SIZE } from './proof-check.js';
@@ -121,6 +124,7 @@ function lineStages(): HarnessStage[] {
       g('brd-questions', 'Only real gaps and clashes', `At most ${MAX_QUESTIONS} questions on a document, where it leaves a gap or disagrees with itself.`, 'A technical one goes back to the agent.'),
       y('brd-approve', 'You approve the breakdown', 'Nothing is built or sent to your tracker before that. Every story needs its "done when".', 'Approve is refused and says what to fix.'),
       g('brd-queue', 'Stories start in order', 'The next starts when what it needs is merged and a place is free.', 'Your budget, your AI limit or two stopped stories hold the queue, with a reason.'),
+      y('epic-run', 'A whole epic from your tracker', `Build all on an epic or a feature: its stories keep your tracker's structure, none added or split. The Analyst reads all of it and asks you once, you approve once, then each story builds and merges by itself, at most ${MAX_RUN_STORIES} in one run. A story changed in your tracker waits for you to read it again, a closed one leaves the run, and a new one joins only when you add it.`, 'squad-kit moves the epic and its features forward in your tracker. A move it cannot make is logged and stops nothing.'),
       g('first-story', 'A project with no code starts with one story', 'squad-kit adds Set up the product: it picks the tools and makes a first version. Nothing else starts until it merges, so every story builds on the same start.', 'Another ticket waits, and says which one it waits for.'),
     ]),
     stage('story', 'Story', 'The Analyst reads your story and asks only what it leaves open.', on(you('You answer'), skip('No questions'), skip('Approved before')), [
@@ -173,7 +177,7 @@ function lineStages(): HarnessStage[] {
       g('broken', 'Not working yet', 'Pictures that show it does not work never pass.', `Back to the Builder ${MAX_PROOF_ROUNDS - 1 === 1 ? 'once' : `${MAX_PROOF_ROUNDS - 1} times`}. Then a card.`),
       g('off-screen', 'Not on a screen', 'Takes two voices: the Tester and the check. If every "done when" ends that way, you decide.'),
       g('api-proof', 'Answers from your API', "Work with no screen can show a saved answer from this story's own API."),
-      g('phone-pictures', 'Phone apps on a real phone', "A phone app's pictures come from squad-kit's own hidden phone, each named with its device: its iPhone and iPad on a Mac, or its Android phone and tablet (Google's own emulator). An app for both uses the iPhone on a Mac when its tools are ready, else Android; Settings can choose. One phone runs at a time, and it shuts down after 10 minutes unused. With its tools missing, pictures of the web version stand in, and the story says so.", "With no web version either, it waits for the tools and goes on once they are there. An app that does not build or a phone that does not start: a card, and you decide."),
+      g('phone-pictures', 'Phone apps on a real phone', "A phone app's pictures come from squad-kit's own hidden phone, each named with its device: its iPhone and iPad on a Mac, or its Android phone and tablet (Google's own emulator). An app for both uses the iPhone on a Mac when its tools are ready, else Android; Settings can choose. One phone runs at a time. It shuts down a minute after a story's proof, unless another story takes it, and after 10 minutes unused. With its tools missing, pictures of the web version stand in, and the story says so.", "With no web version either, it waits for the tools and goes on once they are there. An app that does not build or a phone that does not start: a card, and you decide."),
       g('window', 'Fixed tools only', "The Tester uses squad-kit's own tools, on this story's app only.", `Refused. ${REFUSALS_TO_STOP} refusals stop it.`),
     ]),
     stage('yours', 'Your check', 'You look at the proof, try the app, and ask anything.', on(you('You decide'), you('You decide'), skip('On its own')), [
@@ -187,6 +191,7 @@ function lineStages(): HarnessStage[] {
       g('merge', 'A clean merge', 'The latest code comes in first. A clash is never forced.', `The newest code comes in by itself, up to ${MAX_BASE_TRIES} times. Then a card.`),
       g('pull-request', 'Pull requests', `squad-kit opens and merges them. Waiting for an approver is a normal wait. One merged on the code host is noticed within ${OUTSIDE_LOOK_MS / 60_000} minutes, or at once with Check again.`, 'Try again, or let the release merge the work.'),
       y('owner-notes', "The owner's notes", "A pull request to someone else's repo (the one yours was copied from) waits for its owner: squad-kit never merges there. Notes from people who can change that repo come back to the story; nobody else's reach the Builder.", 'Fix these, or answer them yourself. The fix goes to the same pull request, and each note is answered with its commit.'),
+      g('pr-checks', "The code host's checks", `A check that fails on the pull request is read, and the Builder fixes it, or starts the project's own job for it (one a label starts). The fix goes to the same pull request, and it merges once the checks pass.`, `After ${CHECK_ROUNDS} tries, a card for an engineer. It still merges by itself once the check passes.`),
       g('owner-closed', 'Closed without merging', 'A pull request closed on the code host without merging, by its owner or while it waited, is said on the story. Nothing here changes.', 'Send it again, or leave it closed.'),
       g('checkout', 'Your own copy is safe', 'With changes in the same files, the merge waits. It never overwrites them.'),
     ]),
@@ -245,6 +250,7 @@ function limitRows(meta?: BoardMeta): HarnessLimit[] {
     tries({ MAX_RETAKES }, 'Retakes', 'For a "done when" the pictures don\'t show clearly.'),
     tries({ MAX_PROOF_ROUNDS: MAX_PROOF_ROUNDS - 1 }, 'Returns after a broken picture', 'To the Builder. Then you decide.'),
     tries({ MAX_BASE_TRIES }, 'Clash retries', 'While the code keeps moving.'),
+    tries({ CHECK_ROUNDS }, "Fixes for your code host's check", 'By the Builder, on a pull request. Then a card for an engineer.'),
     tries({ BLIP_WAITS_MIN: BLIP_WAITS_MIN.length }, 'Waits after a lost connection', `After ${BLIP_WAITS_MIN.join(', ')} minutes. Then a card.`),
     pics({ MAX_PICTURES_PER_DONE_WHEN }, 'Pictures for each "done when"', 'So each part can show.'),
     pics({ MAX_PICTURES }, 'Pictures in one proof step', 'Counting each one taken again.'),
@@ -279,6 +285,9 @@ function limitRows(meta?: BoardMeta): HarnessLimit[] {
     time({ PIPELINE_MS }, 'Your after-release step', 'Inside the guard, after a release.'),
     time({ RELEASE_PR_WAIT_MS }, "A release's own pull request", 'On a branch that only takes pull requests: the release waits this long for its checks, then Send again merges it.'),
     time({ MAX_LANDING_WAIT_MS }, 'Waiting for a story to merge', 'Before the newest code comes in.'),
+    time({ TRACKER_LOOK_MS }, "Looking for new stories under a run's epic", 'They join only when you add them. A move of the epic your tracker refused is tried again then.'),
+    time({ JOB_START_MS }, 'A project job squad-kit started', "Before it counts as done when it doesn't show among the pull request's checks."),
+    time({ UNRUN_MS }, 'A failed check running again', 'On the newest commit of the pull request, before a card says it did not. No merge before it passes.'),
     time({ OUTSIDE_LOOK_MS }, 'Looking for merges on your code host', 'Pull requests merged there, outside squad-kit. Check again looks now.'),
     time({ WAIT_LIMIT_MS }, 'Waiting for the product'),
     time({ TRY_YIELDS_AFTER_MS }, 'Trying a story yourself', 'Once another story needs it.'),
@@ -287,6 +296,7 @@ function limitRows(meta?: BoardMeta): HarnessLimit[] {
     time({ RETRY_MS }, 'Looking again at your AI limit', "When your AI tool doesn't say when it ends."),
     size({ parallel: parallelLimit(meta?.parallel) }, 'Stories at once', 'Across your projects. Change it in Settings.'),
     size({ MAX_PARTS }, 'Parts of one product'),
+    size({ MAX_RUN_STORIES }, 'Stories in one run of an epic', 'The rest are left out, and Build all says so.'),
     size({ MAX_UPLOADS }, 'Files on one story'),
     size({ MAX_RULES }, 'Rules your team can add', 'Remove one to add another.'),
     size({ MAX_RULE_CHARS }, 'Characters in one rule', 'Agents read every rule at every step, so each stays short.'),
@@ -390,6 +400,7 @@ function rowDetails(meta: BoardMeta | undefined, root: string | undefined): Reco
     'brd-questions': code('engine/breakdown-job.ts', ['Limit', `${MAX_QUESTIONS} questions`]),
     'brd-approve': code('board/requirements-actions.ts', ['See it in', 'The Requirements page']),
     'brd-queue': code('board/requirements-build.ts', ['Places', `${parallelLimit(meta?.parallel)} at once`]),
+    'epic-run': code('board/epic-import.ts', ['While it builds', 'src/board/epic-run.ts'], ['The Analyst', 'src/engine/epic-fill.ts']),
     'first-story': code('board/first-story.ts'),
     questions: code('engine/question-filter.ts', ['Refused', Object.values(HARNESS_REFUSED).join(', ')], ['Tries', `${TECHNICAL_TRIES} back to its agent`]),
     spec: code('board/actions/approve.ts', ['See it in', tab('Spec')]),
@@ -438,6 +449,7 @@ function rowDetails(meta: BoardMeta | undefined, root: string | undefined): Reco
     merge: code('board/bring-in.ts', ['Limit', `${MAX_BASE_TRIES} tries`]),
     'pull-request': code('engine/sync.ts', ['Limit', `${min(NETWORK_GIT_MS)} to reach your code host`]),
     'owner-notes': code('engine/contribution/look.ts', ['Looks again', `Every ${min(LOOK_MS)}, and at once with Check again`], ['Terminal', 'squad pr <story>']),
+    'pr-checks': code('engine/pr-checks.ts', ['Tries', `${CHECK_ROUNDS} Builder rounds`], ['Reads', "The failed check's output on GitHub"]),
     'owner-closed': code('engine/contribution/look.ts'),
     checkout: code('board/auto.ts'),
     release: code('engine/release.ts', ['Runs', run('deploy')], ['Limit', min(PIPELINE_MS)]),

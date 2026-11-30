@@ -142,6 +142,139 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whom ("Edited 10 minutes ago by AI Designer for Sara"). Cards are sorted by last edit, newest first, and a click
   opens the sketch. A picture that is not ready yet shows a plain placeholder. The sample board has three sketches.
 
+## [1.3.42] — 2026-11-25
+
+### Added
+
+- **A failed check on the pull request is squad-kit's to handle, not yours.** When GitHub's check fails on a story's
+  pull request, squad-kit reads why (the failed tests and what the check printed) and the Builder fixes it in a normal
+  fix round: the checks, the review, the proof and Looks right run as usual, and the fix goes to the same pull request.
+  When the fix is one of the project's own jobs that a label starts on a pull request (such as one that makes golden
+  pictures on Linux), the Builder names it and squad-kit starts it there. squad-kit merges once the checks pass. Only
+  after two rounds does a plain card ask for an engineer, with a link to the check, and squad-kit still merges by itself
+  once it passes. A draft or another hold on GitHub gets the same plain card. A story held back by an older version is
+  picked up on the next look.
+
+### Fixed
+
+- **A pull request just pushed to waits for its checks to start.** A fix sent to an older pull request could be merged
+  before GitHub started its checks on the new commit.
+
+## [1.3.41] — 2026-11-25
+
+### Added
+
+- **Build all: a whole Epic or Feature from the tracker, story after story.** On the Backlog's tree, Build all on an
+  epic or a feature shows what it would build, in order: what a story needs first, then the tracker's own order; the
+  stories already on the board carry on there, and closed ones are left out. The Analyst reads every story once and
+  asks only the real gaps and clashes, all at once; it writes a missing "done when" and adds a need the tracker lacks,
+  each marked. One approval turns Build continuously on: each story builds, is checked and merges by itself, up to the
+  "at once" setting, and stops only when it needs you. The epic and its features move forward in the tracker with their
+  stories. A story changed in the tracker after the approval waits for you; a new one shows on the run with Add to the
+  run; no story is ever built twice, by two runs or by Start on the Backlog. Releasing stays yours. Terminal:
+  `squad backlog build <ref>`, `squad requirements add-new <id>`. Azure DevOps, GitHub sub-issues and Jira.
+
+### Fixed
+
+- **GitHub Issues: the Backlog's tree.** The epics and features were listed as stories, so the tree did not show. They
+  show as epics and features now, and an issue with sub-issues counts as one when it has no label or type.
+
+## [1.3.40] — 2026-11-25
+
+### Added
+
+- **Get them: the Android pieces Flutter needs, in one press.** When your own Android SDK (Android Studio's) lacks what
+  the project's Flutter builds with (a platform, the NDK), the Tools page's Android line and the waiting story offer
+  Get them: squad-kit gets its own Android tools with those pieces, into its own folder, with real progress, and builds
+  with them from then on. Your Android Studio is never changed. Google's license comes first, on your press, as before;
+  Android Studio's own steps stay as the other way. The Squad lead's Get it and `squad tools get android` do the same.
+- **Get it for the iPhone simulator.** When Xcode has no iPhone simulator, squad-kit gets it from Apple with Xcode's own
+  download (`xcodebuild -downloadPlatform iOS`), only on your press (about 8 GB), with its progress, and says plainly
+  when it did not finish.
+
+### Changed
+
+- **Xcode's line opens the App Store**, with its two steps: Get it there, then open Xcode once and press Agree. Apple
+  lets only you do these.
+
+## [1.3.39] — 2026-11-24
+
+### Added
+
+- **Flutter tests prove a "done when".** A Test line on a Flutter app runs its one test by name (`flutter test
+  --plain-name`, through FVM when the project does), reads its result, and Flutter's tests are counted. A test the
+  story added that cannot even load on main's code, because what it tests did not exist there, counts as failing before
+  the change; one main already had still proves nothing that way.
+- **Pictures on both phones.** An app built for the iPhone and Android, with both phones' tools ready and the phone
+  left on automatic, gets its proof pictures on both: the Tester takes each one on the iPhone, and on Android too where
+  a "done when" names Android or both phones, iPhone pictures first, as one phone runs at a time. The Android app is
+  built before the Tester starts, and its phone comes up at its first picture. Each picture names its device.
+- **The phone's own moves in the pictures:** the home screen with the app's icon and its name, its pages, and the phone
+  turned sideways, through Maestro on the iPhone and Android. A phone turned for a picture is turned back after it.
+  The plan now asks for pictures of these, and only a real notification or call is left to another proof.
+- **Where the code is, on the Changes tab:** the squad's copy and its branch, until it reaches your folder, and Open
+  pull request once there is one.
+
+### Changed
+
+- **A planned picture squad-kit can't take is a calm row, not a red stop.** When the Tester and squad-kit's check
+  agree a planned picture can't be taken here, the proof is ready for you with that row in amber, "Picture not taken",
+  and why. You decide at Looks right. Red stays for a picture that shows the app broken; a planned answer or rows not
+  made still stop. The self-build track never accepts such a story by itself.
+- **"Not on a screen" as a kind is now "Checked by the Reviewer"**, which is what it means. The old name still works
+  in `squad prove`.
+- **One simulator of each size.** When squad-kit makes a new iPhone or iPad simulator of its own, it removes the one it
+  replaces, by its saved id, when it is not running. It never removes a simulator it did not make.
+
+### Fixed
+
+- **Closing the Device Hub window stops the app**, as closing Simulator does (Xcode 27).
+- **No Android pictures where they can't be taken:** when another program's adb server runs (Flutter's, Android
+  Studio's), Maestro cannot tap squad-kit's Android phone through it, so the pictures stay on the iPhone instead of
+  waiting for a phone that never answers.
+
+## [1.3.38] — 2026-11-24
+
+### Fixed
+
+- **Run opens the iPhone window on Xcode 27.** squad-kit opened Apple's window by the name "Simulator", and Xcode 27
+  has no app by that name: its Device Hub shows the simulators now. The window opens by bundle id, Simulator first,
+  else the Device Hub, and a run there ends by its Stop or the idle shutdown, never by a guess about the window.
+- **No "Use the web version now" for an app with no web version.** A start command that runs the app on a phone
+  (`flutter run -d iPhone`) with no web address counted as a web version, and that path ran the phone build inside
+  squad-kit's guard, where Xcode cannot write its own log folder.
+- **Your own Run never waits for a busy computer.** Only a story's pictures wait for room before the phone starts.
+- **The Squad lead never sends a project manager to an engineer for squad-kit's own trouble** (a build, the phone, a
+  folder squad-kit could not write): it says what failed and what to press. Engineer reports stay for the project's
+  own code, servers and accounts.
+
+## [1.3.37] — 2026-11-24
+
+### Changed
+
+- **The proof takes only the pictures that prove something.** squad-kit's own rule locked every "done when" with a word
+  like "show", "screen" or "page" to a screenshot, so "the code checks show no issues and all tests pass" and "the
+  README explains setup in under one page" got pictures. A line whose result is that the tests or code checks pass, one
+  the Reviewer proves by reading the code, and one about the phone's home screen, the app icon or turning the phone is
+  no longer locked: it keeps the kind the Analyst gave it. The Analyst and the Express plan are told what squad-kit's
+  pictures can show (the app's own screens, on one device) and write the rest as a Test or Not on a screen line, so a
+  story no longer stops on pictures nobody could take.
+- **The Tester gets the checks' result instead of running them again.** In the proof, run_checks on code that has not
+  changed since the checks step passed answers with that step's result, and the story says so. One test file still runs.
+- **A high load alone waits 2 minutes before squad-kit starts its phone**, not 10: a load that lasts does not go down by
+  waiting. Low memory still waits up to 10 minutes.
+- **squad-kit's phone shuts down a minute after a story's proof**, unless another story or a person takes it, instead
+  of staying up 10 minutes. An idle simulator on a busy Mac can have its own parts stopped by the system, and macOS then
+  shows their crash reports.
+- **squad-kit's look at the proof's pictures runs on the review's own level.** It is no second opinion on the code, so
+  it is no longer raised to the Builder's level and effort after a failed try.
+
+### Fixed
+
+- After a check the Tester ran, the story's line says again what the Tester is doing, not "Checking that the app
+  builds".
+- "Could not show … after 2 more tries" is said only when those tries ran.
+
 ## [1.3.36] — 2026-11-24
 
 ### Fixed
