@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { Search } from 'lucide-react';
 import { PROJECT, api } from '../api/client';
 import {
   DESIGN_SYSTEMS_PATH,
@@ -28,6 +29,7 @@ import { NewSketchButton, StartSketch } from './studio/StartSketch';
 import { DesignSystemsSkeleton, SketchesSkeleton } from './studio/Skeletons';
 import { useMarkStudioSeen } from '../lib/studio-seen';
 import { designSystemsFuture } from '../lib/studio-future';
+import { findSketches, hasStudioSearch, studioSearchFrom, withSearch, type FoundSketch, type StudioSearch } from '../lib/studio-search';
 
 /** A Studio tab that is Future (US-60, AB-185.1): faded, with the Future pill, and it does not open. */
 const isFutureTab = (t: StudioTab) => t === 'systems' && designSystemsFuture();
@@ -40,7 +42,17 @@ const isFutureTab = (t: StudioTab) => t === 'systems' && designSystemsFuture();
 export function StudioPage({ project = PROJECT ?? '' }: { project?: string }) {
   // Opening any Studio page, a sketch from a link too, takes the sidebar's New away (AB-178.1).
   useMarkStudioSeen(project);
-  const [tab, setTab] = useState<StudioTab>(() => readStudioTab(project));
+  // The search and filters live in the address (US-07, AB-132.1); a link that carries one opens on Sketches.
+  const address = studioSearchFrom(useSearch({ strict: false }) as Record<string, unknown>);
+  const navigate = useNavigate();
+  const [tab, setTab] = useState<StudioTab>(() => (hasStudioSearch(address) ? 'sketches' : readStudioTab(project)));
+  // The box's words, shown at once as typed; each change is written to the address too, without a Back step.
+  const [words, setWords] = useState(address.q ?? '');
+  const search: StudioSearch = withSearch(address, { q: words });
+  const changeSearch = (change: Partial<StudioSearch>) => {
+    if ('q' in change) setWords(change.q ?? '');
+    void navigate({ to: '/studio', search: withSearch(search, change), replace: true });
+  };
   // New sketch's start page over the cards (US-08): this page's own choice, saved nowhere.
   const [starting, setStarting] = useState(false);
   const list = useSketches(project);
@@ -51,6 +63,7 @@ export function StudioPage({ project = PROJECT ?? '' }: { project?: string }) {
     saveStudioTab(project, t);
   };
   // New sketch sits in the tabs row, at its other end (US-60): on Sketches, once there are cards to start over.
+  // The search box (US-07) shows with it, beside the tabs, while the Sketches tab shows cards.
   const newSketch = tab === 'sketches' && !starting && (list.data?.sketches.length ?? 0) > 0;
 
   return (
@@ -74,6 +87,12 @@ export function StudioPage({ project = PROJECT ?? '' }: { project?: string }) {
           )}
         </div>
         {newSketch && (
+          <label className="studio-search">
+            <Search size={15} aria-hidden="true" />
+            <input type="search" value={words} placeholder="Search sketches and screens" aria-label="Search sketches and screens" dir="auto" onChange={(e) => changeSearch({ q: e.target.value })} />
+          </label>
+        )}
+        {newSketch && (
           <div className="studio-top-end">
             <NewSketchButton onClick={() => setStarting(true)} />
           </div>
@@ -81,7 +100,11 @@ export function StudioPage({ project = PROJECT ?? '' }: { project?: string }) {
       </div>
       <div className="scroll">
         <div className="page" id="studio-panel" role="tabpanel" aria-labelledby={`studio-tab-${tab}`}>
-          {tab === 'systems' ? <DesignSystems project={project} /> : <Sketches project={project} starting={starting} onStarting={setStarting} onSetUpDesignSystem={() => pick('systems')} />}
+          {tab === 'systems' ? (
+            <DesignSystems project={project} />
+          ) : (
+            <Sketches project={project} starting={starting} onStarting={setStarting} onSetUpDesignSystem={() => pick('systems')} search={search} onSearch={changeSearch} />
+          )}
         </div>
       </div>
     </>
@@ -101,7 +124,21 @@ function useDesignSystems(project: string) {
  * New sketch (US-08), in the tabs row (US-60), opens the same start page over the cards; it is this page's own choice
  * and saves nothing.
  */
-function Sketches({ project, starting, onStarting, onSetUpDesignSystem }: { project: string; starting: boolean; onStarting(on: boolean): void; onSetUpDesignSystem: () => void }) {
+function Sketches({
+  project,
+  starting,
+  onStarting,
+  onSetUpDesignSystem,
+  search,
+  onSearch,
+}: {
+  project: string;
+  starting: boolean;
+  onStarting(on: boolean): void;
+  onSetUpDesignSystem: () => void;
+  search: StudioSearch;
+  onSearch(change: Partial<StudioSearch>): void;
+}) {
   const list = useSketches(project);
   const systems = useDesignSystems(project);
   // A refused Duplicate, in the server's words, until the next action.
@@ -117,6 +154,8 @@ function Sketches({ project, starting, onStarting, onSetUpDesignSystem }: { proj
     const listed = systems.isSuccess ? systems.data.designSystems : undefined;
     return <StartSketch project={project} noDesignSystem={noDesignSystem} onSetUpDesignSystem={onSetUpDesignSystem} systems={listed} onBack={sketches.length ? () => onStarting(false) : undefined} />;
   }
+  // The search and the design system filter (US-07) keep only the cards that match; the server's list is not changed.
+  const found = findSketches(sketches, search);
   return (
     <>
       {problem && (
@@ -124,11 +163,22 @@ function Sketches({ project, starting, onStarting, onSetUpDesignSystem }: { proj
           {problem}
         </p>
       )}
-      <ul className="sk-cards" aria-label="Sketches">
-        {sketches.map((s) => (
-          <SketchCardView key={s.id} project={project} sketch={s} onProblem={setProblem} />
-        ))}
-      </ul>
+      <DesignSystemFilter project={project} chosen={search.ds} onChoose={(ds) => onSearch({ ds })} />
+      {found.length ? (
+        <ul className="sk-cards" aria-label="Sketches">
+          {found.map((f) => (
+            <SketchCardView key={f.sketch.id} project={project} sketch={f.sketch} matches={f.screens} onProblem={setProblem} />
+          ))}
+        </ul>
+      ) : (
+        <div className="studio-empty sk-no-match" role="status">
+          <p className="sk-no-match-title">No match</p>
+          <p className="note">No sketch or screen matches this search.</p>
+          <button type="button" className="btn" onClick={() => onSearch({ q: '', ds: '' })}>
+            Clear filters
+          </button>
+        </div>
+      )}
     </>
   );
 }
@@ -136,15 +186,16 @@ function Sketches({ project, starting, onStarting, onSetUpDesignSystem }: { proj
 /**
  * One sketch's card: its first screen small (desktop and mobile, as it has them), its name, screens, design system
  * and last edit. The whole card is one link to the sketch; its ⋯ menu (US-13) sits on top of it, with
- * Rename, Duplicate and Delete.
+ * Rename, Duplicate and Delete. A card found by its screens (US-07) shows them on a "Matches:" line, each a link to
+ * that screen; the line sits outside the card's main link, the way the ⋯ menu does.
  */
-function SketchCardView({ project, sketch, onProblem }: { project: string; sketch: SketchRow; onProblem(text: string | null): void }) {
+function SketchCardView({ project, sketch, matches = [], onProblem }: { project: string; sketch: SketchRow; matches?: FoundSketch['screens']; onProblem(text: string | null): void }) {
   const card = sketch.card;
   const screens = card?.screens ?? sketch.screens.length;
   const designSystem = card ? card.designSystem : sketch.designSystem ? (sketch.designSystem.name ?? sketch.designSystem.id) : null;
   const edited = editedText(card?.edited);
   return (
-    <li className="sk-card">
+    <li className={matches.length ? 'sk-card has-matches' : 'sk-card'}>
       <Link to="/studio/sketches/$id" params={{ id: sketch.id }} className="sk-card-link">
         <Thumbnails project={project} sketch={sketch} />
         <span className="sk-card-body">
@@ -167,8 +218,40 @@ function SketchCardView({ project, sketch, onProblem }: { project: string; sketc
           )}
         </span>
       </Link>
+      {matches.length > 0 && (
+        <p className="sk-card-matches">
+          <span>Matches:</span>
+          {matches.map((x) => (
+            <Link key={x.id} to="/studio/sketches/$id" params={{ id: sketch.id }} search={{ screen: x.id }} className="sk-card-match" dir="auto">
+              {x.name}
+            </Link>
+          ))}
+        </p>
+      )}
       <SketchMenu project={project} sketch={{ id: sketch.id, name: sketch.name, stamp: sketch.stamp, screens }} onProblem={onProblem} />
     </li>
+  );
+}
+
+/**
+ * The design system filter (US-07): "All systems", then one choice per design system, kept in the address as `ds`.
+ * It reads the one Future switch (AB-185.1): while design systems are Future it is not drawn at all.
+ */
+function DesignSystemFilter({ project, chosen, onChoose }: { project: string; chosen: string | undefined; onChoose(ds: string): void }) {
+  const systems = useDesignSystems(project);
+  if (designSystemsFuture() || !systems.isSuccess || !systems.data.designSystems.length) return null;
+  const options = [{ id: '', name: 'All systems' }, ...systems.data.designSystems.map((ds) => ({ id: ds.id, name: ds.name }))];
+  const on = chosen ?? '';
+  return (
+    <div className="sk-filters">
+      <div className="seg sk-filter" role="group" aria-label="Design system">
+        {options.map((o) => (
+          <button key={o.id || 'all'} type="button" aria-pressed={o.id === on} className={o.id === on ? 'on' : ''} dir="auto" onClick={() => onChoose(o.id)}>
+            {o.name}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

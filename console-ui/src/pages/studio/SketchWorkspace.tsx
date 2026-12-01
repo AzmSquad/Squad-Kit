@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { sketchSearchFrom } from '../../lib/studio-search';
 import { ChevronLeft } from 'lucide-react';
 import { PROJECT, api } from '../../api/client';
 import { askCards, chatsKey, emptyScreenText, frameName, lookingAtText, readWorkspaceView, saveStudioTab, saveWorkspaceView, sketchKey, sketchesKey, type ConversationData, type SketchFull, type WorkspaceView } from '../../lib/studio';
@@ -36,10 +37,12 @@ type WorkspaceMode = 'screens' | 'prototype';
 
 export function SketchWorkspacePage() {
   const { id } = useParams({ from: '/studio/sketches/$id' });
-  return <SketchWorkspace project={PROJECT ?? ''} id={id} />;
+  // A link to one screen (US-07, AB-132.1): `screen` on the sketch's address, the search's "Matches:" links.
+  const linked = sketchSearchFrom(useSearch({ strict: false }) as Record<string, unknown>).screen;
+  return <SketchWorkspace key={id} project={PROJECT ?? ''} id={id} linkedScreen={linked} />;
 }
 
-export function SketchWorkspace({ project, id }: { project: string; id: string }) {
+export function SketchWorkspace({ project, id, linkedScreen }: { project: string; id: string; linkedScreen?: string }) {
   // Opening any Studio page, a sketch from a link too, takes the sidebar's New away (AB-178.1).
   useMarkStudioSeen(project);
   const base = `/api/v1/studio/sketches/${encodeURIComponent(id)}`;
@@ -50,11 +53,17 @@ export function SketchWorkspace({ project, id }: { project: string; id: string }
   const [view, setView] = useState<WorkspaceView>(() => readWorkspaceView(project, id));
   const [mode, setMode] = useState<WorkspaceMode>('screens');
   const proto = mode === 'prototype';
+  // The screen a link opened on wins over the one remembered in this tab while it exists, until the person picks one.
+  const [linked, setLinked] = useState(linkedScreen);
   const choose = (next: WorkspaceView) => {
-    const v = { ...view, ...next };
+    const v = { ...view, ...(linked && screens.some((x) => x.id === linked) ? { screen: linked } : {}), ...next };
     if ('screen' in next && next.screen === undefined) delete v.screen;
     setView(v);
     saveWorkspaceView(project, id, v);
+    if ('screen' in next && linked) {
+      setLinked(undefined);
+      void navigate({ to: '/studio/sketches/$id', params: { id }, search: {}, replace: true });
+    }
   };
   const answered = useCallback(() => {
     void qc.invalidateQueries({ queryKey: key, exact: true });
@@ -90,7 +99,7 @@ export function SketchWorkspace({ project, id }: { project: string; id: string }
 
   const s = sketch.data;
   const screens = [...(s?.screens ?? [])].sort((a, b) => a.order - b.order);
-  const screen = screens.find((x) => x.id === view.screen) ?? screens[0];
+  const screen = screens.find((x) => x.id === linked) ?? screens.find((x) => x.id === view.screen) ?? screens[0];
   const frames = s?.frames ?? [];
   const frame = view.frame && frames.includes(view.frame) ? view.frame : frames[0];
   const variant = screen?.variants.find((v) => v.version === screen.chosen);

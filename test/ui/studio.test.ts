@@ -210,7 +210,8 @@ describe('the Studio in the sidebar', () => {
 
   it('opens at /p/<project>/studio, with the tab not in the address', () => {
     const router = read('console-ui/src/router.tsx');
-    expect(router).toContain("const studio = createRoute({ getParentRoute: () => rootRoute, path: '/studio', component: StudioPage });");
+    // Only the search and filters are in the address (US-07, AB-132.1, test/ui/studio-search.test.ts).
+    expect(router).toContain("const studio = createRoute({ getParentRoute: () => rootRoute, path: '/studio', validateSearch: studioSearchFrom, component: StudioPage });");
     expect(router).toMatch(/rootRoute\.addChildren\(\[[^\]]*\barchitecture, studio\b/);
     // Every board page sits under /p/<project>: the router's base.
     expect(router).toContain("basepath: PROJECT_BASE || '/'");
@@ -329,7 +330,7 @@ describe('the Studio page', () => {
     // changes, each in its own file. The card menu (SketchMenu.tsx, US-46) also holds Export, which saves nothing.
     for (const file of ['console-ui/src/pages/Studio.tsx', 'console-ui/src/lib/studio.ts'])
       expect(read(file)).not.toMatch(/lib\/data|useAct|apiFetch|fetch\(|useMutation|\bsend\b|method:/);
-    expect([...read('console-ui/src/pages/Studio.tsx').matchAll(/from '([^']+)'/g)].map((m) => m[1])).toEqual(['react', '@tanstack/react-query', '@tanstack/react-router', '../api/client', '../lib/studio', './studio/SketchMenu', './studio/StartSketch', './studio/Skeletons', '../lib/studio-seen', '../lib/studio-future']);
+    expect([...read('console-ui/src/pages/Studio.tsx').matchAll(/from '([^']+)'/g)].map((m) => m[1])).toEqual(['react', '@tanstack/react-query', '@tanstack/react-router', 'lucide-react', '../api/client', '../lib/studio', './studio/SketchMenu', './studio/StartSketch', './studio/Skeletons', '../lib/studio-seen', '../lib/studio-future', '../lib/studio-search']);
   });
 });
 
@@ -1282,7 +1283,7 @@ describe('US-60 Small Studio tidy-ups: New sketch with the tabs, Design systems 
     booking();
     await open('mawid');
     const top = page.querySelector('.studio-top') as any;
-    expect([...top.children].map((el: any) => el.tagName + (el.className ? `.${el.className.split(' ').join('.')}` : ''))).toEqual(['H1', 'DIV.seg.studio-seg', 'DIV.studio-top-end']);
+    expect([...top.children].map((el: any) => el.tagName + (el.className ? `.${el.className.split(' ').join('.')}` : ''))).toEqual(['H1', 'DIV.seg.studio-seg', 'LABEL.studio-search', 'DIV.studio-top-end']);
     expect(top.querySelector('.studio-top-end').textContent.trim()).toBe('New sketch');
     expect(page.querySelector('.sk-toolbar')).toBeNull();
     expect(page.getElementById('studio-panel')!.querySelector('.sk-new')).toBeNull();

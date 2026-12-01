@@ -1346,10 +1346,16 @@ ul.ticketnotes .grow, .addnote .grow { flex: 1; }
 /* US-60: New sketch at the row's other end. The row grows and wraps on a narrow window, so nothing overlaps. */
 .studio-top { height: auto; min-height: 64px; flex-wrap: wrap; row-gap: 10px; padding-top: 10px; padding-bottom: 10px; }
 .studio-top-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+/* US-07: the search box beside the tabs. */
+.studio-search { display: inline-flex; align-items: center; gap: 8px; flex: 0 1 340px; min-width: 180px; height: 34px; padding: 0 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px; color: var(--dim); }
+.studio-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.studio-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 13.5px; padding: 0; box-shadow: none; }
 /* A phone-sized window: New sketch goes on its own line under the tabs, lined up with their left edge. */
 @media (max-width: 760px) {
   .studio-top-end { margin-left: 0; flex-basis: 100%; justify-content: flex-start; }
 }
+/* There the search box takes its own whole line too. */
+@media (max-width: 760px) { .studio-search { flex-basis: 100%; } }
 /* A tab that is Future (US-60, AB-185.1): faded, with the one Future pill beside its name, and it does not open. */
 .studio-seg button.studio-tab-future { display: inline-flex; align-items: center; gap: 7px; color: var(--dim); cursor: default; }
 .studio-seg button.studio-tab-future:hover { color: var(--dim); }
@@ -1424,6 +1430,18 @@ button.sk-opt:hover:not(:disabled) { border-color: var(--line-strong); }
 .sk-card-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--muted); }
 .sk-card-ds { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
 .sk-card-edited { font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
+/* US-07: a card found by its screens ends with a "Matches:" line, outside the card's main link but inside its frame. */
+.sk-card.has-matches { display: flex; flex-direction: column; border-radius: 12px; box-shadow: var(--card-shadow); }
+.sk-card.has-matches .sk-card-link { flex: 1; height: auto; border-bottom: 0; border-radius: 12px 12px 0 0; box-shadow: none; }
+.sk-card-matches { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 0 16px 14px; background: var(--surface); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 12px 12px; font-size: 12.5px; color: var(--muted); }
+.sk-card-match { color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
+.sk-card-match:hover { text-decoration: underline; }
+/* "No match", and the design system filter above the cards. */
+.sk-no-match { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.sk-no-match-title { margin: 0; font-size: 17px; font-weight: 650; }
+.sk-no-match .btn { margin-top: 8px; }
+.sk-filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.sk-filter { width: fit-content; max-width: 100%; overflow-x: auto; }
 /* On a phone a card is narrower than both pictures side by side: they are drawn a little smaller, whole. */
 @media (max-width: 520px) { .sk-thumbs { zoom: 0.82; } }
 .sk-back { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); }

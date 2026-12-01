@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Search the Studio's sketches and screens.** "Search sketches and screens" beside the Studio's tabs finds a sketch
+  by its name or by a screen's name, whatever the capital letters. A card found by a screen shows it under "Matches:",
+  and a click opens the sketch at that screen. The search is kept in the page address, so a reload or a shared link
+  shows the same cards; "No match" offers "Clear filters".
 - **"Use this one" is the only pick: screen approval is gone from the Studio.** There is no "Approve screen" or
   "Reopen" button, no lock, no Draft or Ready word and no "2 of 4 approved" on sketch cards; a sketch's header ends
   with the screen's "v2 in use". The AI Designer can change any screen, each change is a new version, and an older one
