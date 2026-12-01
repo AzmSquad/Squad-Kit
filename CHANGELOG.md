@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **New project works when the home folder is a git repository.** A git repository at the home folder or above it (a
+  git init run there by mistake) no longer blocks every place under it: the new project gets its own repository, as
+  usual. A place inside another project's repository is still refused, and the message now names that repository's
+  folder. Fixes #43.
+
 ## [1.3.42] — 2026-11-25
 
 ### Added

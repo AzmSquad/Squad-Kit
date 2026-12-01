@@ -20,15 +20,33 @@ import { squadHome } from '../src/core/home.js';
  */
 
 let tmp: string;
+/** The home folder of each case: inside tmp, so a repo can sit at it or above it without touching the real one. */
+let home: string;
 const IDEA = 'A visitor log for a small office';
 const brd = (name = 'visitors.md', text = '# Visitor log\n\nPeople sign in at the door.\n') => ({ name, data: Buffer.from(text).toString('base64') });
-const noFolders = () => fs.readdirSync(tmp);
+const noFolders = () => fs.readdirSync(tmp).filter((f) => f !== 'home');
+const realHome = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+const commits = (dir: string) => execSync('git rev-list --count HEAD', { cwd: dir, encoding: 'utf8' }).trim();
+const repoTop = (dir: string) => fs.realpathSync(execSync('git rev-parse --show-toplevel', { cwd: dir, encoding: 'utf8' }).trim());
+/** A repo with one commit, as someone's git init and first save would leave it. */
+const repoAt = (dir: string) => {
+  fs.mkdirSync(dir, { recursive: true });
+  execSync('git init -q && git commit -q --allow-empty -m first', { cwd: dir });
+};
 
 beforeEach(() => {
   tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'squad-new-flow-')));
+  home = path.join(tmp, 'home');
+  fs.mkdirSync(home);
+  process.env.HOME = home;
+  process.env.USERPROFILE = home;
 });
 
 afterEach(() => {
+  for (const [k, v] of Object.entries(realHome)) {
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -67,32 +85,72 @@ describe('the name and the place', () => {
     const made = makeNewProject({ name: 'Outer', where: tmp, idea: IDEA });
     const inner = path.join(made.bp.root, 'src');
     fs.mkdirSync(inner);
-    expect(whyNotHere(made.bp.root)).toContain('inside the project Outer');
-    expect(() => makeNewProject({ name: 'Inner', where: inner, idea: IDEA })).toThrow('inside the project Outer');
+    expect(whyNotHere(made.bp.root)).toBe('This folder is inside the project Outer. Pick a place outside it.');
+    expect(() => makeNewProject({ name: 'Inner', where: inner, idea: IDEA })).toThrow('This folder is inside the project Outer. Pick a place outside it.');
     expect(fs.readdirSync(inner)).toEqual([]);
   });
 
-  it("never goes inside someone's code, which would land it in that repo's history", () => {
-    const repo = path.join(tmp, 'code');
-    fs.mkdirSync(path.join(repo, 'sub'), { recursive: true });
-    execSync('git init -q', { cwd: repo });
-    expect(whyNotHere(path.join(repo, 'sub'))).toContain("inside another project's code");
-    expect(() => makeNewProject({ name: 'Inner', where: path.join(repo, 'sub'), idea: IDEA })).toThrow("inside another project's code");
-    expect(fs.readdirSync(path.join(repo, 'sub'))).toEqual([]);
+  it('still never goes inside a project under a home folder that is a repo, and says so as before', () => {
+    repoAt(home);
+    const documents = path.join(home, 'Documents');
+    fs.mkdirSync(documents);
+    const made = makeNewProject({ name: 'Outer', where: documents, idea: IDEA });
+    const inner = path.join(made.bp.root, 'src');
+    fs.mkdirSync(inner);
+    expect(whyNotHere(inner)).toBe('This folder is inside the project Outer. Pick a place outside it.');
+    expect(() => makeNewProject({ name: 'Inner', where: inner, idea: IDEA })).toThrow('This folder is inside the project Outer. Pick a place outside it.');
+    expect(fs.readdirSync(inner)).toEqual([]);
+  });
+
+  it("never goes inside someone's code, which would land it in that repo's history, and names that repo's folder", () => {
+    const shop = path.join(home, 'Documents', 'shop');
+    repoAt(shop);
+    const src = path.join(shop, 'src');
+    fs.mkdirSync(src);
+    const said = `This folder is inside the git repository at ${shop}. Pick a place outside it.`;
+    expect(whyNotHere(src)).toBe(said);
+    expect(whyNotHere(shop)).toBe(said);
+    expect(() => makeNewProject({ name: 'Inner', where: src, idea: IDEA })).toThrow(said);
+    expect(fs.readdirSync(src)).toEqual([]);
+    expect(commits(shop)).toBe('1');
+  });
+
+  it.each([
+    ['at the home folder', () => home],
+    ['above the home folder', () => tmp],
+  ])('a repo %s does not count: the new project gets its own repo, and that repo gets nothing', (_where, repoDir) => {
+    const outer = repoDir();
+    repoAt(outer);
+    const place = path.join(home, 'Documents', 'test');
+    fs.mkdirSync(place, { recursive: true });
+    expect(whyNotHere(place)).toBeNull();
+    expect(whyNotHere(home)).toBeNull();
+
+    const made = makeNewProject({ name: 'Visitor log', where: place, idea: IDEA });
+    expect(made.bp.root).toBe(path.join(place, 'Visitor log'));
+    expect(repoTop(made.bp.root)).toBe(made.bp.root);
+    expect(execSync('git branch --show-current', { cwd: made.bp.root, encoding: 'utf8' }).trim()).toBe('main');
+    expect(commits(made.bp.root)).toBe('1');
+    expect(commits(outer)).toBe('1');
+  });
+
+  it('a repo at the home folder counts the same when the home folder is named through a link', () => {
+    repoAt(home);
+    const link = path.join(tmp, 'home-link');
+    fs.symlinkSync(home, link);
+    process.env.HOME = link;
+    const place = path.join(home, 'Documents');
+    fs.mkdirSync(place);
+    expect(whyNotHere(place)).toBeNull();
+    expect(whyNotHere(path.join(link, 'Documents'))).toBeNull();
   });
 
   it('goes in Documents unless the person picks another place, and in the home folder with no Documents', () => {
-    const home = process.env.HOME;
-    try {
-      process.env.HOME = tmp;
-      expect(defaultPlace()).toBe(tmp);
-      fs.mkdirSync(path.join(tmp, 'Documents'));
-      expect(defaultPlace()).toBe(path.join(tmp, 'Documents'));
-      const made = makeNewProject({ name: 'Here', idea: IDEA });
-      expect(made.bp.root).toBe(path.join(tmp, 'Documents', 'Here'));
-    } finally {
-      process.env.HOME = home;
-    }
+    expect(defaultPlace()).toBe(home);
+    fs.mkdirSync(path.join(home, 'Documents'));
+    expect(defaultPlace()).toBe(path.join(home, 'Documents'));
+    const made = makeNewProject({ name: 'Here', idea: IDEA });
+    expect(made.bp.root).toBe(path.join(home, 'Documents', 'Here'));
   });
 });
 
