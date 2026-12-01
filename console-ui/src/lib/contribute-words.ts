@@ -128,6 +128,14 @@ export function itemWords(i: ChecklistItem, c: Checklist, lang: Lang): ItemWords
         return { title, line: ar ? `نسختك فيها ${n} تغيير مو موجود في ${main}. squad-kit يخليها زي ما هي، وتقدر تكتب فكرتك. عشان تطابق ${main}، أرسلها كطلب دمج أو اسأل مهندس.` : i.line };
       if (i.state === 'blocked') return { title, line: signedIn ? (ar ? 'سوّ نسختك أول.' : 'Make your own copy first.') : ar ? `سجّل الدخول في ${host} أول.` : `Sign in to ${host} first.` };
       if (i.state === 'done') return { title, line: ar ? `نسختك فيها كل شيء من ${short(main)}.` : `Your copy has everything in ${short(main)}.` };
+      if (i.note === 'only-on-copy') {
+        const b = i.branch ?? '';
+        return { title, line: ar ? `الفرع ${b} موجود بس في نسختك، فما في شيء على ${main} نقارنه معه.` : `${b} is only on your copy, so there is nothing on ${main} to compare it with.` };
+      }
+      if (i.note === 'not-checked') {
+        const why = (i.reason ?? '').replace(/\.$/, '');
+        return { title, line: ar ? `ما قدرنا نفحص هذا الآن: ${why}. جرّب بعد شوي.` : `This could not be checked just now: ${why}. Look again in a moment.` };
+      }
       return { title, line: i.line };
     }
     case 'rules':

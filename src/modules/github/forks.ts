@@ -1,4 +1,4 @@
-import type { ForkHost, HostRepoInfo } from '../code-host/types.js';
+import type { ForkCompare, ForkHost, HostRepoInfo } from '../code-host/types.js';
 import { ModuleError } from '../errors.js';
 import { githubApi } from './auth.js';
 import { repoName } from './pull-page.js';
@@ -50,18 +50,36 @@ async function makeFork(repo: string): Promise<HostRepoInfo> {
   }
 }
 
-async function compareFork(copy: string, parent: string, branch: string): Promise<{ behind: number; ahead: number }> {
+/** The repo has a branch of this name. Only GitHub's own 404 says no: any other trouble is passed on. */
+async function hasBranch(repo: string, b: string): Promise<boolean> {
+  try {
+    await githubApi(`/repos/${repo}/branches/${b}`);
+    return true;
+  } catch (err) {
+    if (err instanceof ModuleError && err.status === 404) return false;
+    throw err;
+  }
+}
+
+async function compareFork(copy: string, parent: string, branch: string): Promise<ForkCompare> {
   const owner = copy.split('/')[0]!;
   const b = encodeURIComponent(branch);
-  const c = await githubApi<{ ahead_by: number; behind_by: number }>(`/repos/${parent}/compare/${b}...${owner}:${b}`);
-  return { behind: c.behind_by, ahead: c.ahead_by };
+  try {
+    const c = await githubApi<{ ahead_by: number; behind_by: number }>(`/repos/${parent}/compare/${b}...${owner}:${b}`);
+    return { behind: c.behind_by, ahead: c.ahead_by };
+  } catch (err) {
+    // GitHub says 404 when the main repo has no such branch (a base of the person's own, such as studio): asked once.
+    if (err instanceof ModuleError && err.status === 404 && !(await hasBranch(parent, b))) return { behind: 0, ahead: 0, onlyOnCopy: true };
+    throw err;
+  }
 }
 
 async function syncFork(copy: string, branch: string): Promise<void> {
   const parent = (await rawRepo(copy)).parent?.full_name;
   if (!parent) throw new ModuleError(`${copy} is not a copy of another repo on GitHub.`, 'other', 422);
   // GitHub's sync would make a merge commit when the copy has its own changes: squad-kit only moves it forward.
-  const { ahead } = await compareFork(copy, parent, branch);
+  const { ahead, onlyOnCopy } = await compareFork(copy, parent, branch);
+  if (onlyOnCopy) throw new ModuleError(`${branch} is only on your copy: ${parent} has no ${branch}, so there is nothing to bring in.`, 'clash', 409);
   if (ahead > 0) throw new ModuleError(`${branch} of your copy has ${ahead === 1 ? 'a change' : `${ahead} changes`} that ${parent} does not have, so squad-kit does not bring it up to date by itself.`, 'clash', 409);
   try {
     await githubApi(`/repos/${copy}/merge-upstream`, { method: 'POST', body: { branch } });

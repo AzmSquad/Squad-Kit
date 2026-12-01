@@ -29,6 +29,10 @@ export interface ChecklistItem {
   file?: string;
   account?: string;
   count?: number;
+  /** Up to date with no count: the base is only on the copy (`branch`), or the code host failed while asking (`reason`). */
+  note?: 'only-on-copy' | 'not-checked';
+  branch?: string;
+  reason?: string;
   action?: ChecklistAction;
 }
 
