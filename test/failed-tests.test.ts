@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { failedTests, fileAlone, inChanged, testAlone, testKey, testTitle, wholeNamePattern, type FailedTest } from '../src/engine/failed-tests.js';
+import { failedTests, fileAlone, inChanged, slashed, testAlone, testKey, testTitle, wholeNamePattern, type FailedTest } from '../src/engine/failed-tests.js';
 import { testCount } from '../src/engine/checks.js';
 
 /**
@@ -153,6 +153,19 @@ describe('the failed tests an output names', () => {
     // Vitest 5's own words, run as "tests/unit/services-action.test.ts:135".
     const pinned = '\x1b[41m\x1b[1m FAIL \x1b[22m\x1b[49m tests/unit/services-action.test.ts\x1b[2m:135\x1b[22m\x1b[2m > \x1b[22madding a service\x1b[2m > \x1b[22mrefuses a service over 8 hours\n\x1b[2m Test Files \x1b[22m \x1b[1m\x1b[31m1 failed\x1b[39m\x1b[22m\x1b[90m (1)\x1b[39m\n\x1b[2m      Tests \x1b[22m \x1b[1m\x1b[31m1 failed\x1b[39m\x1b[22m\x1b[2m | \x1b[22m\x1b[33m29 skipped\x1b[39m\x1b[90m (30)\x1b[39m\n';
     expect(failedTests(pinned)).toEqual([{ tool: 'vitest', file: 'tests/unit/services-action.test.ts', name: 'adding a service > refuses a service over 8 hours' }]);
+  });
+
+  it('Vitest run by a file and line: the file without the line and column Vitest 4 prints after it (#42)', () => {
+    const counts = '\n Test Files  1 failed (1)\n      Tests  1 failed (1)\n';
+    const read = (at: string) => failedTests(` FAIL  ${at} > Group > one test${counts}`);
+    expect(read('test/a.test.ts:418:3')).toEqual([{ tool: 'vitest', file: 'test/a.test.ts', name: 'Group > one test' }]);
+    // The line only, and no numbers at all: read as before.
+    expect(read('test/a.test.ts:418')).toEqual([{ tool: 'vitest', file: 'test/a.test.ts', name: 'Group > one test' }]);
+    expect(read('test/a.test.ts')).toEqual([{ tool: 'vitest', file: 'test/a.test.ts', name: 'Group > one test' }]);
+    // With a project and its colors too.
+    expect(failedTests(` \x1b[41m\x1b[1m FAIL \x1b[22m\x1b[49m |unit| test/a.test.ts\x1b[2m:418:3\x1b[22m\x1b[2m > \x1b[22mGroup\x1b[2m > \x1b[22mone test${counts}`)).toEqual([
+      { tool: 'vitest', file: 'test/a.test.ts', name: 'Group > one test', project: 'unit' },
+    ]);
   });
 
   it('Jest: each "●" under its FAIL file, and a file that failed to run', () => {
@@ -400,6 +413,12 @@ describe('one test file the Builder asks for', () => {
     expect(fileAlone(dir, 'npx vitest run', '/etc/hosts')).toBeNull();
     expect(fileAlone(dir, 'npx vitest run', 'src/missing.test.ts')).toBeNull();
     expect(fileAlone(dir, 'npx vitest run', 'tests/a.spec.ts')).toEqual({ tool: 'vitest', command: "npx vitest run 'tests/a.spec.ts'" });
+  });
+
+  it('a path as git and the test tools write it, with "/" on every computer', () => {
+    expect(slashed(path.join('tests', 'e2e', 'a.spec.ts'))).toBe('tests/e2e/a.spec.ts');
+    expect(slashed('./tests//a.test.ts')).toBe('tests/a.test.ts');
+    expect(slashed('tests/../src/a.test.ts')).toBe('src/a.test.ts');
   });
 });
 

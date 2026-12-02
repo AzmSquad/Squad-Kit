@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A "done when" proved by a Vitest test is shown as met again when Vitest prints the failing test with its line and
+  column ("test/a.test.ts:418:3 > …"): the proof no longer says the test "did not run to its own check" on main.
+  Fixes #42.
+
 ## [1.3.42] — 2026-11-25
 
 ### Added
