@@ -166,7 +166,8 @@ export function ensureLiveBoard(bp: BoardPaths, projectName: string): BoardSetup
   // A workspace of separate code repos needs no repo of its own, and one it has stays as it is; a plain folder becomes one.
   const nested = workspaceRepos(root);
   const hadRepo = isRepo(root);
-  const hadFiles = fs.readdirSync(root).some((f) => f !== SQUAD_DIR);
+  // A repo's own .git is not the project's files: a new project's folder holds only that (new-project.ts), and is empty.
+  const hadFiles = fs.readdirSync(root).some((f) => f !== SQUAD_DIR && f !== '.git');
   // squad-kit 0.x kept stories and plans in .squad/; they stay where they are.
   const older = ['stories', 'plans'].some((d) => fs.existsSync(path.join(bp.squadDir, d)));
   const kind: FolderKind = older ? 'older' : nested.length ? 'repos' : hadRepo ? (hadFiles ? 'repo' : 'empty') : hadFiles ? 'files' : 'empty';

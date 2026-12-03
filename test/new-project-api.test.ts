@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -119,5 +119,104 @@ describe('New project in the app', () => {
     expect(free.notHere).toBeUndefined();
     const inside = (await (await fetch(`${base}/api/v1/app/folders?path=${encodeURIComponent(alpha.root)}`, { headers: auth })).json()) as { notHere?: string };
     expect(inside.notHere).toContain('inside the project');
+  });
+});
+
+/**
+ * GitHub issue #43: a git repo at the home folder (a git init run there by mistake) or above it blocked New project
+ * everywhere under it. Each case has a made-up home folder of its own, so a repo can sit at it or above it.
+ */
+describe('New project with a git repository at the home folder or above it', () => {
+  const realHome = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+  const commits = (dir: string) => execSync('git rev-list --count HEAD', { cwd: dir, encoding: 'utf8' }).trim();
+  const repoTop = (dir: string) => fs.realpathSync(execSync('git rev-parse --show-toplevel', { cwd: dir, encoding: 'utf8' }).trim());
+  /** A repo with one commit, as someone's git init and first save would leave it. */
+  const repoAt = (dir: string) => {
+    fs.mkdirSync(dir, { recursive: true });
+    execSync('git init -q && git commit -q --allow-empty -m first', { cwd: dir });
+  };
+  /** What the dialog shows for a place: the folder browser's answer, whose notHere turns Create my project off. */
+  const browse = async (dir: string) => (await (await fetch(`${base}/api/v1/app/folders?path=${encodeURIComponent(dir)}`, { headers: auth })).json()) as { notHere?: string };
+  let n = 0;
+  /** A fresh made-up home folder, under `above` when given. */
+  const homeAt = (above?: string) => {
+    n += 1;
+    const home = path.join(above ?? path.join(tmp, `case-${n}`), 'home');
+    fs.mkdirSync(home, { recursive: true });
+    process.env.HOME = home;
+    process.env.USERPROFILE = home;
+    return home;
+  };
+
+  afterEach(() => {
+    for (const [k, v] of Object.entries(realHome)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  });
+
+  /** The person picks Documents/test and presses Create my project. */
+  async function createInDocumentsTest(home: string, outerRepo: string) {
+    const place = path.join(home, 'Documents', 'test');
+    fs.mkdirSync(place, { recursive: true });
+    expect((await browse(place)).notHere).toBeUndefined();
+
+    const res = await post({ name: 'Visitor log', where: place, idea: 'A visitor log' });
+    expect(res.status).toBe(200);
+    const row = (await res.json()) as { root: string; opens: string };
+    expect(row).toMatchObject({ root: path.join(place, 'Visitor log'), opens: '/setup' });
+    expect(squads.started.at(-1)).toBe(row.root);
+    // Its own repo, on main, with its one first commit, as for any new project.
+    expect(repoTop(row.root)).toBe(row.root);
+    expect(execSync('git branch --show-current', { cwd: row.root, encoding: 'utf8' }).trim()).toBe('main');
+    expect(commits(row.root)).toBe('1');
+    // The repo around it gets nothing.
+    expect(commits(outerRepo)).toBe('1');
+    expect(execSync('git diff --cached --name-only', { cwd: outerRepo, encoding: 'utf8' }).trim()).toBe('');
+  }
+
+  it('done when 1: with a git repository at the home folder, Documents/test is allowed and the project gets its own repository', async () => {
+    const home = homeAt();
+    repoAt(home);
+    await createInDocumentsTest(home, home);
+  });
+
+  it('done when 2: with a git repository above the home folder, Documents/test is allowed and the project gets its own repository', async () => {
+    const above = path.join(tmp, 'above');
+    const home = homeAt(above);
+    repoAt(above);
+    await createInDocumentsTest(home, above);
+  });
+
+  it('done when 3: a place inside a real project repository below the home folder stays refused, naming that repository', async () => {
+    const home = homeAt();
+    repoAt(home);
+    const shop = path.join(home, 'Documents', 'shop');
+    repoAt(shop);
+    const src = path.join(shop, 'src');
+    fs.mkdirSync(src);
+    const said = `This folder is inside the git repository at ${shop}. Pick a place outside it.`;
+    expect((await browse(src)).notHere).toBe(said);
+    const started = squads.started.length;
+    const res = await post({ name: 'Inner', where: src, idea: 'Inside' });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe(said);
+    expect(fs.readdirSync(src)).toEqual([]);
+    expect(squads.started.length).toBe(started);
+  });
+
+  it('done when 4: a place inside a squad-kit project stays refused with the same message as before, home repo or not', async () => {
+    const home = homeAt();
+    repoAt(home);
+    const documents = path.join(home, 'Documents');
+    fs.mkdirSync(documents);
+    const made = (await (await post({ name: 'Outer', where: documents, idea: 'Outer' })).json()) as { root: string };
+    const inner = path.join(made.root, 'src');
+    fs.mkdirSync(inner);
+    const said = 'This folder is inside the project Outer. Pick a place outside it.';
+    expect((await browse(inner)).notHere).toBe(said);
+    const res = await post({ name: 'Inner', where: inner, idea: 'Inside' });
+    expect(((await res.json()) as { error: string }).error).toBe(said);
+    expect(fs.readdirSync(inner)).toEqual([]);
   });
 });
