@@ -42,7 +42,7 @@ import { withFirstStory } from './first-story.js';
 import { linkTickets } from './requirements-sync.js';
 import { monthKey } from './usage.js';
 import { stepCaps } from '../engine/levels.js';
-import { storyAsk } from './story-ask.js';
+import { runTicketName, storyAsk } from './story-ask.js';
 import { buildOnApproved, notFromTracker } from './epic-approve.js';
 import { ticketBefore } from './epic-held.js';
 
@@ -754,10 +754,10 @@ export function startStory(bp: BoardPaths, id: string, key: string, opts: { by?:
   if (waits.length) throw new BoardActionError(`${story.key} starts after ${andWords(waits)} ${waits.length === 1 ? 'merges' : 'merge'}.`);
   const place = { story, epic: f.epic, ...(f.feature ? { feature: f.feature } : {}) };
   const decided = b.decided.filter((d) => d.item === story.key && !d.ticket).map((d, i) => ({ ...d, id: `d${i + 1}` }));
-  const ask = storyAsk(bp, b, place);
   const ticket = createTicket(bp, {
+    ...runTicketName(bp, b, story),
     title: story.title,
-    ask,
+    ask: storyAsk(bp, b, place),
     fromBreakdown: { id: b.id, item: story.key, story: story.story || story.title, criteria: story.criteria, approvedBy: b.approved.by, ...(decided.length ? { decided } : {}), ...(story.setsUp ? { setsUp: true } : {}) },
   });
   const deps = ticketsOfNeeds();

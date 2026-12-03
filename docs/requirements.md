@@ -190,7 +190,8 @@ and clashes, all at once. Then it fills in what the stories lack: a "done when" 
 need your tracker does not have, each under **Decided for you** with its reason. A need from your tracker says so.
 
 You approve once, and **Build continuously** turns on by itself: each story builds and merges on its own, and stops only
-for what stops any story that builds by itself. Releasing stays yours.
+for what stops any story that builds by itself. Releasing stays yours. Each story's ticket is named by your tracker, as
+**Start** on the Backlog names it (GH-4, AB-2014, PAY-40).
 
 While it builds:
 
