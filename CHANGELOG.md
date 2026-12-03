@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A "done when" proved by a Vitest test is shown as met again when Vitest prints the failing test with its line and
+  column ("test/a.test.ts:418:3 > …"): the proof no longer says the test "did not run to its own check" on main.
+  Fixes #42.
+
+- **New project works when the home folder is a git repository.** A git repository at the home folder or above it (a
+  git init run there by mistake) no longer blocks every place under it: the new project gets its own repository, as
+  usual. A place inside another project's repository is still refused, and the message now names that repository's
+  folder. Fixes #43.
+
 - **The Contribute page loads when your board works from a branch that is only on your copy.** With a base such as
   studio that AzmSquad/Squad-Kit does not have, "Up to date" now says the branch is only on your copy, with nothing to
   compare it with, and Bring it up to date says there is nothing to bring in and changes nothing. If GitHub fails while
