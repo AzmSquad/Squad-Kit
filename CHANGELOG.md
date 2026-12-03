@@ -7,7 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.43] — 2026-12-03
+
 ### Fixed
+
+- **The screenshot browser installs on Windows.** squad-kit ran npm and Node through cmd.exe without quotes, so a space
+  in a path (Node in C:\Program Files, or a home folder with a space) split the command, and setup failed with
+  "'C:\Program' is not recognized". npm now runs as its own script with the same Node, and neither step uses a shell.
+  Fixes #49.
+
+- **When the screenshot browser cannot be set up, the card says why.** Only a download that did not get through (no
+  connection, a proxy, the server's trouble, or too slow) asks you to check the internet connection and try again. When
+  a program it needs cannot even start, the card says trying again will not help; anything else points to the details.
+  Fixes #50.
+
+- **Add project gives a folder its own repository when the home folder is a git repository.** A folder under a git
+  repository at the home folder or above it was set up on that repository: its branch, and even its first commit. Now
+  it gets a repository of its own, as New project does, a workspace of separate repositories stays a workspace, and the
+  folder preview no longer calls it part of a bigger project.
 
 - A "done when" proved by a Vitest test is shown as met again when Vitest prints the failing test with its line and
   column ("test/a.test.ts:418:3 > …"): the proof no longer says the test "did not run to its own check" on main.
