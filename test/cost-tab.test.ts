@@ -34,6 +34,7 @@ const { addToMonth, monthKey, readMonths, recordUsage } = await import('../src/b
 const { setPaymentChoice } = await import('../src/core/settings.js');
 const { boardPaths, listTickets, readMeta, readTicket, updateTicket, writeMeta } = await import('../src/board/store.js');
 const { seedDemoBoard } = await import('../src/board/demo.js');
+const { countSampleHistory } = await import('../src/board/demo-cost.js');
 const actions = await import('../src/board/actions.js');
 const { LiveSquad } = await import('../src/engine/live.js');
 const { mountBoardApi } = await import('../src/console/api/board.js');
@@ -247,6 +248,18 @@ describe('what each run adds up to', () => {
     expect(readTicket(bp, 'SK-151')!.quality).toBe('thrifty');
     addToMonth(bp, { costUsd: 1 }, Date.parse('2026-01-15T12:00:00'));
     expect(readMonths(bp)['2026-01']).toEqual({ runs: 1, costUsd: 1, tokensUnknown: 1 });
+  });
+
+  it("the sample board's seeded steps count in this month, even when seeded on the 1st", () => {
+    // Seeded at 9 in the morning of 1 January: its steps of the evening before still count in January.
+    const now = new Date(2031, 0, 1, 9).getTime();
+    const t = { ...readTicket(bp, 'SK-139')!, usage: undefined, history: [{ who: 'builder' as const, step: 'build' as const, from: new Date(2030, 11, 31, 20).toISOString(), to: new Date(2030, 11, 31, 21).toISOString() }] };
+    countSampleHistory(bp, t, 1, now);
+    expect(readMonths(bp)['2031-01']).toMatchObject({ runs: 1 });
+    expect(readMonths(bp)['2031-01']!.costUsd).toBeGreaterThan(0);
+    expect(readMonths(bp)['2030-12']).toBeUndefined();
+    // The step itself keeps its own time.
+    expect(t.history[0]!.to).toBe(new Date(2030, 11, 31, 21).toISOString());
   });
 });
 

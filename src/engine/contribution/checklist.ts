@@ -3,7 +3,7 @@ import path from 'node:path';
 import { readMeta, type BoardPaths } from '../../board/store.js';
 import { BoardActionError } from '../../board/actions/errors.js';
 import { forkHostFor } from '../../modules/registry.js';
-import type { ForkHost, HostSignIn } from '../../modules/code-host/types.js';
+import type { ForkCompare, ForkHost, HostSignIn } from '../../modules/code-host/types.js';
 import { git } from '../git.js';
 import { reposOf } from '../repos.js';
 import { selfRepo, selfUpstream } from '../self-project.js';
@@ -37,6 +37,13 @@ export interface ChecklistItem {
   /** Who is signed in, for sign-in; how many changes behind (or ahead), for up-to-date. */
   account?: string;
   count?: number;
+  /**
+   * Up to date, when there is no count to show. only-on-copy: the base is a branch of the person's own, missing on the
+   * main repo (`branch`). not-checked: the code host failed while asking, and `reason` says what it said.
+   */
+  note?: 'only-on-copy' | 'not-checked';
+  branch?: string;
+  reason?: string;
   action?: ChecklistAction;
 }
 
@@ -137,6 +144,26 @@ function mainOf(forks: ForkHost, p: SelfPlace, origin: string, parent?: string):
   return forks.repoName(p.upstream ?? '') ?? parent ?? origin;
 }
 
+/**
+ * How far the copy's base is from the main repo's. A base only on the copy has nothing to compare with, and the host's
+ * trouble while asking touches this item alone: the rest of the checklist still shows (BUG-1.1).
+ */
+async function upToDateItem(forks: ForkHost, copy: string, main: string, base: string): Promise<ChecklistItem> {
+  const title = `Up to date with ${main}`;
+  let cmp: ForkCompare;
+  try {
+    cmp = await forks.compareFork(copy, main, base);
+  } catch (err) {
+    const reason = (err as Error).message;
+    return { id: 'up-to-date', title, state: 'info', note: 'not-checked', reason, line: `This could not be checked just now: ${reason.replace(/\.$/, '')}. Look again in a moment.` };
+  }
+  const { behind, ahead } = cmp;
+  if (cmp.onlyOnCopy) return { id: 'up-to-date', title, state: 'info', note: 'only-on-copy', branch: base, line: `${base} is only on your copy, so there is nothing on ${main} to compare it with.` };
+  if (ahead > 0) return { id: 'up-to-date', title, state: 'blocked', count: ahead, line: aheadLine(base, ahead, main) };
+  if (behind > 0) return { id: 'up-to-date', title, state: 'todo', count: behind, line: `Your copy is ${behind === 1 ? 'one change' : `${behind} changes`} behind ${main}. Bring it up to date before your next story, so it starts from the newest code.`, action: SYNC };
+  return { id: 'up-to-date', title, state: 'done', line: `Your copy has everything in ${base} of ${main}.`, action: SYNC };
+}
+
 export async function contributeChecklist(bp: BoardPaths): Promise<Checklist> {
   const p = selfPlace(bp);
   if (!p) return listed({ self: false, line: "This project is not squad-kit's own code, so it has no contribution checklist.", items: [] });
@@ -156,10 +183,7 @@ export async function contributeChecklist(bp: BoardPaths): Promise<Checklist> {
   const same = origin.toLowerCase() === main.toLowerCase();
   if (info.parent) {
     items.push({ id: 'copy', title: 'Your own copy', state: 'done', line: `${origin}, a copy of ${main}. Your stories go to ${main} as pull requests from it.` });
-    const { behind, ahead } = await fh.forks.compareFork(origin, main, p.base);
-    if (ahead > 0) items.push({ id: 'up-to-date', title: `Up to date with ${main}`, state: 'blocked', count: ahead, line: aheadLine(p.base, ahead, main) });
-    else if (behind > 0) items.push({ id: 'up-to-date', title: `Up to date with ${main}`, state: 'todo', count: behind, line: `Your copy is ${behind === 1 ? 'one change' : `${behind} changes`} behind ${main}. Bring it up to date before your next story, so it starts from the newest code.`, action: SYNC });
-    else items.push({ id: 'up-to-date', title: `Up to date with ${main}`, state: 'done', line: `Your copy has everything in ${p.base} of ${main}.`, action: SYNC });
+    items.push(await upToDateItem(fh.forks, origin, main, p.base));
   } else if (same && !info.canPush) {
     items.push({ id: 'copy', title: 'Your own copy', state: 'todo', line: `You can't send changes to ${main} itself. squad-kit makes your own copy of it (a fork) on ${fh.label}, then sends your stories from there as pull requests.`, action: FORK });
     items.push({ id: 'up-to-date', title: `Up to date with ${main}`, state: 'blocked', line: 'Make your own copy first.' });

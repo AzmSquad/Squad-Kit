@@ -51,13 +51,18 @@ export function countSampleStep(bp: BoardPaths, t: Ticket, who: AgentName | 'squ
   addToMonth(bp, run.usage, at);
 }
 
-/** A seeded sample ticket's past steps, counted as if the sample squad had run them. */
-export function countSampleHistory(bp: BoardPaths, t: Ticket, size = 1): void {
+/**
+ * A seeded sample ticket's past steps, counted as if the sample squad had run them. They count in this month, never in
+ * the one before: on the 1st, steps seeded a day back would leave the sample's month with almost nothing to show.
+ */
+export function countSampleHistory(bp: BoardPaths, t: Ticket, size = 1, now = Date.now()): void {
   const runs = t.history ?? [];
   const quality = t.quality;
+  const d = new Date(now);
+  const monthStart = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
   t.history = [];
   for (const h of runs) {
-    countSampleStep(bp, t, h.who, h.step, quality, Date.parse(h.to), size);
+    countSampleStep(bp, t, h.who, h.step, quality, Math.max(Date.parse(h.to), monthStart), size);
     t.history.push(h);
   }
 }

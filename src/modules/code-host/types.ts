@@ -187,6 +187,14 @@ export interface HostRepoInfo {
   parent?: string;
 }
 
+/** How far a copy's branch is from the same branch of the repo it came from. */
+export interface ForkCompare {
+  behind: number;
+  ahead: number;
+  /** The repo it came from has no branch of that name: it is only on the copy. */
+  onlyOnCopy?: true;
+}
+
 /**
  * Working on someone else's repo through a copy of one's own (a fork), as far as the host can do it for the person. The
  * contribution checklist of squad-kit's own code uses it (engine/contribution/checklist.ts).
@@ -200,8 +208,11 @@ export interface ForkHost {
   repoInfo(repo: string): Promise<HostRepoInfo>;
   /** The person's own copy of `repo`, made when missing. Resolves once the host has it ready. */
   makeFork(repo: string): Promise<HostRepoInfo>;
-  /** How far `branch` of the copy is from the same branch of the repo it came from. */
-  compareFork(copy: string, parent: string, branch: string): Promise<{ behind: number; ahead: number }>;
+  /**
+   * How far `branch` of the copy is from the same branch of the repo it came from. `onlyOnCopy`: that repo has no such
+   * branch at all (a branch of the person's own, such as studio), so there is nothing to compare: behind and ahead are 0.
+   */
+  compareFork(copy: string, parent: string, branch: string): Promise<ForkCompare>;
   /** Brings the copy's branch up to date with the repo it came from, on the host. Only a fast-forward. */
   syncFork(copy: string, branch: string): Promise<void>;
   /**

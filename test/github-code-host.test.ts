@@ -432,6 +432,32 @@ describe("your own copy (fork) of someone else's repo", () => {
     expect(gh.sent('POST', '/repos/me/squad-kit/merge-upstream')).toHaveLength(1);
   });
 
+  it('a branch only on the copy (studio): compare says so after one look at the main repo; any other trouble is passed on', async () => {
+    undo.push(fakeGh('ready'));
+    let mainHasStudio = false;
+    let down = false;
+    gh = fakeGitHub((c) => {
+      if (route(c, 'GET', '/repos/me/squad-kit')) return { body: repoJson('me/squad-kit', { fork: 'AzmSquad/squad-kit' }) };
+      if (down && route(c, 'GET', '/repos/AzmSquad/squad-kit/compare/studio...me:studio')) return { status: 503, body: { message: 'Service Unavailable' } };
+      if (mainHasStudio && route(c, 'GET', '/repos/AzmSquad/squad-kit/branches/studio')) return { body: { name: 'studio' } };
+      // Everything else, the compare of studio included, is GitHub's own 404.
+      return undefined;
+    });
+    expect(await githubForks.compareFork('me/squad-kit', 'AzmSquad/squad-kit', 'studio')).toEqual({ behind: 0, ahead: 0, onlyOnCopy: true });
+    expect(gh.sent('GET', '/repos/AzmSquad/squad-kit/branches/studio')).toHaveLength(1);
+    // Never synced: there is nothing on the main repo to bring in.
+    await expect(githubForks.syncFork('me/squad-kit', 'studio')).rejects.toMatchObject({ kind: 'clash', message: 'studio is only on your copy: AzmSquad/squad-kit has no studio, so there is nothing to bring in.' });
+    expect(gh.sent('POST', '/repos/me/squad-kit/merge-upstream')).toHaveLength(0);
+    // The main repo has studio after all: the 404 is GitHub's, passed on as it was.
+    mainHasStudio = true;
+    await expect(githubForks.compareFork('me/squad-kit', 'AzmSquad/squad-kit', 'studio')).rejects.toThrow('GitHub said 404: Not Found');
+    // GitHub down: passed on, and the main repo's branches are not asked.
+    down = true;
+    const asked = gh.sent('GET', '/repos/AzmSquad/squad-kit/branches/studio').length;
+    await expect(githubForks.compareFork('me/squad-kit', 'AzmSquad/squad-kit', 'studio')).rejects.toThrow('GitHub said 503: Service Unavailable');
+    expect(gh.sent('GET', '/repos/AzmSquad/squad-kit/branches/studio')).toHaveLength(asked);
+  });
+
   it('the new issue page is filled in, and a long idea is cut at a word to a safe length, saying so', () => {
     expect(githubForks.newIssuePage('AzmSquad/squad-kit', 'A design studio', 'Draw screens & export')).toEqual({ link: 'https://github.com/AzmSquad/squad-kit/issues/new?title=A+design+studio&body=Draw+screens+%26+export', cut: false });
     const long = githubForks.newIssuePage('AzmSquad/squad-kit', 'Big', 'word '.repeat(4000));

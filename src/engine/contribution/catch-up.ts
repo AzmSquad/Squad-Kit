@@ -54,7 +54,9 @@ export async function catchUp(bp: BoardPaths, p: RepoPlace): Promise<CaughtUp> {
   if (!main) throw new BoardActionError(`${copy} is not a copy of another repo, so there is nothing to bring in.`);
   // The host's own sync takes from the copy's parent only: a copy of a copy is brought up to date by hand.
   if (info.parent?.toLowerCase() !== main.toLowerCase()) throw new BoardActionError(`Your copy ${copy} was made from ${info.parent ?? 'no other repo'}, not from ${main}, so ${host.label}'s own sync cannot bring ${main}'s newest in. Bring it in yourself: git pull upstream ${p.base}.`);
-  const { behind, ahead } = await host.forks.compareFork(copy, main, p.base);
+  const { behind, ahead, onlyOnCopy } = await host.forks.compareFork(copy, main, p.base);
+  // A base of the person's own (such as studio): the main repo has no such branch, so nothing is synced or moved.
+  if (onlyOnCopy) return { took: 0, moved: false, line: `${p.base} is only on your copy ${copy}, so there is nothing on ${main} to bring in. Nothing was changed.` };
   if (ahead > 0) throw new BoardActionError(`${p.base} of your copy ${copy} has ${ahead === 1 ? 'a change' : `${ahead} changes`} that ${main} does not have. squad-kit never forces it: bring them into ${main} by a pull request, or ask an engineer.`);
   if (behind > 0) await host.forks.syncFork(copy, p.base);
   const moved = await baseForward(bp, p);

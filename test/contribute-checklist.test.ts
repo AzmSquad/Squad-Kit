@@ -26,7 +26,7 @@ const route = (c: Call, method: string, p: string) => c.method === method && c.p
 const SELF = { name: 'squad-kit', bin: { squad: './dist/cli.js' }, repository: { type: 'git', url: 'https://github.com/AzmSquad/squad-kit' } };
 
 /** squad-kit's own code, cloned from `origin` (which git reaches in a folder), with the rules' files. */
-function clone(origin: string, pkg: object = SELF) {
+function clone(origin: string, pkg: object = SELF, base = 'main') {
   tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'squad-contribute-')));
   remote = path.join(tmp, 'remote.git');
   sh(`git init -q --bare -b main ${remote}`, tmp);
@@ -53,7 +53,7 @@ function clone(origin: string, pkg: object = SELF) {
     map: [],
     lessons: [],
     commands: {},
-    git: { base: 'main', remote: 'origin' },
+    git: { base, remote: 'origin' },
     scan: { status: 'done', empty: false },
   });
   return bp;
@@ -182,6 +182,69 @@ describe('the contribution checklist', () => {
     expect((await contributeChecklist(bp)).items.find((i) => i.id === 'up-to-date')).toMatchObject({ state: 'blocked' });
     await expect(bringCopyUpToDate(bp)).rejects.toThrow('main of your copy sara/squad-kit has 2 changes that AzmSquad/squad-kit does not have. squad-kit never forces it');
     expect(gh.sent('POST', '/repos/sara/squad-kit/merge-upstream')).toHaveLength(0);
+  });
+
+  it('a base only on the copy (studio): every item shows, Up to date says so plainly with no button, and Bring it up to date changes nothing', async () => {
+    undo.push(fakeGh('ready'));
+    const bp = clone('https://github.com/sara/squad-kit.git', SELF, 'studio');
+    sh('git branch studio && git push -q origin studio', project);
+    gh = fakeGitHub((c) => {
+      if (route(c, 'GET', '/user')) return { body: { login: 'sara' } };
+      if (route(c, 'GET', '/repos/sara/squad-kit')) return { body: repoJson('sara/squad-kit', { fork: 'AzmSquad/squad-kit' }) };
+      // AzmSquad/squad-kit has no studio: its compare and its branch are GitHub's own 404.
+      return undefined;
+    });
+    const c = await contributeChecklist(bp);
+    expect(c.items.map((i) => [i.id, i.state, i.action?.id ?? null])).toEqual([
+      ['sign-in', 'done', null],
+      ['copy', 'done', null],
+      ['up-to-date', 'info', null],
+      ['rules', 'info', null],
+      ['idea', 'info', 'idea'],
+    ]);
+    expect(c.items[2]).toMatchObject({ note: 'only-on-copy', branch: 'studio', line: 'studio is only on your copy, so there is nothing on AzmSquad/squad-kit to compare it with.' });
+    expect(c).toMatchObject({ ready: true, left: 0, line: 'Ready: your stories go as pull requests.' });
+    // The board's page loads: no "This did not load".
+    const app = new Hono();
+    mountContributionApi(app, { paths: buildPaths(project) });
+    const page = await app.request('/api/v1/contribute');
+    expect(page.status).toBe(200);
+    expect(((await page.json()) as { items: unknown[] }).items).toHaveLength(5);
+    // Bring it up to date, from the board (squad contribute --sync calls the same): a plain line, and nothing changed.
+    const head = sh('git rev-parse studio', project);
+    const res = await app.request('/api/v1/contribute/sync', { method: 'POST' });
+    const r = (await res.json()) as { line: string };
+    expect(res.status).toBe(200);
+    expect(r.line).toBe('studio is only on your copy sara/squad-kit, so there is nothing on AzmSquad/squad-kit to bring in. Nothing was changed.');
+    expect(r.line).not.toContain('GitHub said');
+    expect((await bringCopyUpToDate(bp)).line).toBe(r.line);
+    expect(gh.sent('POST', '/repos/sara/squad-kit/merge-upstream')).toHaveLength(0);
+    expect(sh('git rev-parse studio', project)).toBe(head);
+  });
+
+  it('GitHub fails while checking Up to date: only that item says so, with the reason; the rest of the page shows', async () => {
+    undo.push(fakeGh('ready'));
+    const bp = clone('https://github.com/sara/squad-kit.git');
+    gh = fakeGitHub((c) => {
+      if (route(c, 'GET', '/user')) return { body: { login: 'sara' } };
+      if (route(c, 'GET', '/repos/sara/squad-kit')) return { body: repoJson('sara/squad-kit', { fork: 'AzmSquad/squad-kit' }) };
+      if (route(c, 'GET', '/repos/AzmSquad/squad-kit/compare/main...sara:main')) return { status: 503, body: { message: 'Service Unavailable' } };
+      return undefined;
+    });
+    const c = await contributeChecklist(bp);
+    expect(c.items.map((i) => [i.id, i.state])).toEqual([
+      ['sign-in', 'done'],
+      ['copy', 'done'],
+      ['up-to-date', 'info'],
+      ['rules', 'info'],
+      ['idea', 'info'],
+    ]);
+    expect(c.items[2]).toMatchObject({ note: 'not-checked', reason: 'GitHub said 503: Service Unavailable', line: 'This could not be checked just now: GitHub said 503: Service Unavailable. Look again in a moment.' });
+    expect(c.items[2]!.action).toBeUndefined();
+    expect(c.items.filter((i) => i.note)).toHaveLength(1);
+    const app = new Hono();
+    mountContributionApi(app, { paths: buildPaths(project) });
+    expect((await app.request('/api/v1/contribute')).status).toBe(200);
   });
 
   it('a big idea: the new issue page on the main repo, filled in; squad-kit posts nothing', async () => {

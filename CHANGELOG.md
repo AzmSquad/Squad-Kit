@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   usual. A place inside another project's repository is still refused, and the message now names that repository's
   folder. Fixes #43.
 
+- **The Contribute page loads when your board works from a branch that is only on your copy.** With a base such as
+  studio that AzmSquad/Squad-Kit does not have, "Up to date" now says the branch is only on your copy, with nothing to
+  compare it with, and Bring it up to date says there is nothing to bring in and changes nothing. If GitHub fails while
+  checking "Up to date", only that item says so, with GitHub's reason: the rest of the page still shows. Fixes #44.
+
 ## [1.3.42] — 2026-11-25
 
 ### Added
