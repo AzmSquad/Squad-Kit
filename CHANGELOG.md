@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.44] — 2026-12-03
+
+### Changed
+
+- **Stories from Build all carry the tracker's name.** A story a run starts is named by the tracker, such as GH-4,
+  AB-2014 or PAY-40, as Start on the Backlog names it, instead of the project's own next number (SET-1). When an old
+  ticket on the board already has that name, the new one takes the board's own number.
+
 ## [1.3.43] — 2026-12-03
 
 ### Fixed
