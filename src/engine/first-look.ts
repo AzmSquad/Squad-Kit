@@ -3,7 +3,8 @@ import path from 'node:path';
 import yaml from 'js-yaml';
 import { SQUAD_DIR, findSquadRoot, isOwnFolder } from '../core/paths.js';
 import type { FolderKind } from '../board/setup-state.js';
-import { git, gitLater, gitRecords, isRepo } from './git.js';
+import { git, gitLater, gitRecords } from './git.js';
+import { holdsHome, inProjectRepo } from './home-repo.js';
 import { LANG, workspaceRepos } from './repos.js';
 import { SELF_NOTE, isSquadKitCode } from './self-project.js';
 
@@ -72,7 +73,7 @@ async function filesOf(dir: string): Promise<{ count: number; files: string[] }>
     count += 1;
     if (files.length < MAX_FILES) files.push(f);
   };
-  if (isRepo(dir) && !workspaceRepos(dir).length) {
+  if (inProjectRepo(dir) && !workspaceRepos(dir).length) {
     await gitRecords(dir, ['ls-files', '--cached', '--others', '--exclude-standard'], '\n', (f) => void (f.startsWith(`${SQUAD_DIR}/`) || add(f))).catch(() => undefined);
     if (count) return { count, files };
   }
@@ -175,7 +176,8 @@ export function addAsk(dir: string): AddAsk | null {
     };
   }
   const top = repoTop(abs);
-  if (!top || top === real(abs) || !isOwnFolder(top)) return null;
+  // A repo at the home folder or above it is not a bigger project: the folder gets a repo of its own (setup.ts).
+  if (!top || top === real(abs) || !isOwnFolder(top) || holdsHome(top)) return null;
   return {
     kind: 'inside-repo',
     root: top,
@@ -206,7 +208,7 @@ const TAKES = 'Takes about 3 to 5 minutes. You can keep working meanwhile.';
 
 /** The branch the person's folder is on, and how many changes there are not saved in git. Nothing outside git, or for a workspace. */
 export async function gitState(dir: string): Promise<{ branch?: string; unsaved: number }> {
-  if (!isRepo(dir) || workspaceRepos(dir).length) return { unsaved: 0 };
+  if (!inProjectRepo(dir) || workspaceRepos(dir).length) return { unsaved: 0 };
   const branch = git(dir, ['rev-parse', '--abbrev-ref', 'HEAD'], { allowFail: true });
   // A look only: no lock on the person's index that their own git, or a merge, could run into.
   const unsaved = (await gitLater(dir, ['status', '--porcelain'], { allowFail: true, env: { GIT_OPTIONAL_LOCKS: '0' } })).split('\n').filter((l) => l.trim() && !l.slice(3).startsWith(`${SQUAD_DIR}/`)).length;
@@ -220,7 +222,7 @@ export async function countFiles(dir: string): Promise<number> {
 
 /** True when a folder holds at most one file of its own: a folder squad-kit made itself, with no code in it yet. */
 export function nextToNothing(dir: string): boolean {
-  if (isRepo(dir) && !workspaceRepos(dir).length) {
+  if (inProjectRepo(dir) && !workspaceRepos(dir).length) {
     const list = git(dir, ['ls-files', '--cached', '--others', '--exclude-standard'], { allowFail: true }).split('\n').filter((f) => f && !f.startsWith(`${SQUAD_DIR}/`));
     if (list.length) return list.length <= 1;
   }
@@ -251,7 +253,7 @@ export async function firstLook(dir: string): Promise<FirstLook> {
   const [{ count, files }, { branch, unsaved }] = await Promise.all([filesOf(abs), gitState(abs)]);
   const code = kindOfCode(abs, files);
   const tests = files.some((f) => TEST_FILE.test(f));
-  const repo = isRepo(abs);
+  const repo = inProjectRepo(abs);
   const nested = workspaceRepos(abs).map((r) => r.path);
   const base = { files: count, ...code, tests, ...(branch ? { branch } : {}), unsaved, repos: nested };
   const ask = addAsk(abs);

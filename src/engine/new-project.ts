@@ -6,8 +6,8 @@ import { skipFirstRead, startWithIdea } from '../board/first-run.js';
 import { addBreakdown } from '../board/requirements-actions.js';
 import type { UploadedFile } from '../board/actions.js';
 import type { BoardPaths } from '../board/store.js';
-import { git, realOf } from './git.js';
-import { prepareProject, requireGit, type ReadyProject } from './setup.js';
+import { projectRepoTop } from './home-repo.js';
+import { prepareProject, type ReadyProject } from './setup.js';
 
 /**
  * New project: a person with only a BRD or an idea gets a folder, git and a board in one step, with no terminal and no
@@ -55,15 +55,6 @@ export function defaultPlace(): string {
 }
 
 /**
- * True when a repo's top folder is the home folder or a folder above it: a git init run there by mistake, not a
- * project. Links are resolved first, so /var and /private/var on a Mac are one folder.
- */
-function holdsHome(top: string): boolean {
-  const rel = path.relative(realOf(top), realOf(os.homedir()));
-  return !rel.startsWith('..') && !path.isAbsolute(rel);
-}
-
-/**
  * Why a new project cannot go in this folder, or null when it can. Inside a project, Add project would open that
  * project and not the new one. Inside a repo, its files would land in that repo's history. A repo at the home folder
  * or above it holds every folder under it, so it does not count: the new project gets its own repo (makeNewProject).
@@ -71,8 +62,8 @@ function holdsHome(top: string): boolean {
 export function whyNotHere(dir: string): string | null {
   const project = findSquadRoot(dir);
   if (project) return `This folder is inside the project ${path.basename(project)}. Pick a place outside it.`;
-  const repo = git(dir, ['rev-parse', '--show-toplevel'], { allowFail: true });
-  if (repo && !holdsHome(repo)) return `This folder is inside the git repository at ${path.resolve(repo)}. Pick a place outside it.`;
+  const repo = projectRepoTop(dir);
+  if (repo) return `This folder is inside the git repository at ${path.resolve(repo)}. Pick a place outside it.`;
   return null;
 }
 
@@ -115,10 +106,7 @@ export function makeNewProject(input: NewProjectInput): NewProject {
   fs.mkdirSync(dir);
   let bp: BoardPaths | undefined;
   try {
-    // Its own repo before anything else: a repo at the home folder holds this folder too, and the first commit
-    // would otherwise land in it.
-    requireGit();
-    git(dir, ['init', '-b', 'main']);
+    // Its own repo comes with the board, even under a repo at the home folder (setup.ts, ensureLiveBoard).
     const ready = prepareProject(dir);
     bp = ready.bp;
     return { ...ready, opens: startFrom(ready.bp, input) };

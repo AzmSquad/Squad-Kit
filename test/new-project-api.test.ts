@@ -35,7 +35,7 @@ vi.mock('../src/planner/runtimes/auth-probe.js', async (orig) => ({
 }));
 
 const { buildPaths } = await import('../src/core/paths.js');
-const { boardPaths } = await import('../src/board/store.js');
+const { boardPaths, readMeta } = await import('../src/board/store.js');
 const { seedDemoBoard } = await import('../src/board/demo.js');
 const { startConsoleServer } = await import('../src/console/server.js');
 const { readProjects } = await import('../src/core/projects.js');
@@ -203,6 +203,65 @@ describe('New project with a git repository at the home folder or above it', () 
     expect(((await res.json()) as { error: string }).error).toBe(said);
     expect(fs.readdirSync(src)).toEqual([]);
     expect(squads.started.length).toBe(started);
+  });
+
+  /** Add project on a folder that is there already, with a file of its own. */
+  async function addExisting(home: string, outerRepo: string) {
+    const shop = path.join(home, 'Documents', 'shop');
+    fs.mkdirSync(shop, { recursive: true });
+    fs.writeFileSync(path.join(shop, 'index.js'), 'console.log(1);\n');
+    const look = (await (await fetch(`${base}/api/v1/app/folders/look?path=${encodeURIComponent(shop)}`, { headers: auth })).json()) as { kind: string; ask?: unknown; branch?: string };
+    // Not "part of a bigger project", and not on the outer repo's branch.
+    expect(look.ask).toBeUndefined();
+    expect(look).toMatchObject({ kind: 'files' });
+    expect(look.branch).toBeUndefined();
+
+    const res = await fetch(`${base}/api/v1/app/projects`, { method: 'POST', headers: auth, body: JSON.stringify({ folder: shop }) });
+    expect(res.status).toBe(200);
+    const row = (await res.json()) as { root: string; added: boolean; did: string[] };
+    expect(row).toMatchObject({ root: shop, added: true });
+    expect(row.did).toContain('Git: made a repo, with the files already here in its first commit');
+    // Its own repo, on main, whose first commit holds its file.
+    expect(repoTop(shop)).toBe(shop);
+    expect(execSync('git branch --show-current', { cwd: shop, encoding: 'utf8' }).trim()).toBe('main');
+    expect(commits(shop)).toBe('1');
+    expect(execSync('git show --name-only --format= HEAD', { cwd: shop, encoding: 'utf8' }).trim().split('\n')).toContain('index.js');
+    // The repo around it gets nothing.
+    expect(commits(outerRepo)).toBe('1');
+    expect(execSync('git diff --cached --name-only', { cwd: outerRepo, encoding: 'utf8' }).trim()).toBe('');
+  }
+
+  it('Add project on a folder under a git repository at the home folder gives it its own repository', async () => {
+    const home = homeAt();
+    repoAt(home);
+    await addExisting(home, home);
+  });
+
+  it('Add project on a folder under a git repository above the home folder gives it its own repository', async () => {
+    const above = path.join(tmp, 'above-add');
+    const home = homeAt(above);
+    repoAt(above);
+    await addExisting(home, above);
+  });
+
+  it('Add project on a workspace of separate repos under a git repository at the home folder keeps it a workspace', async () => {
+    const home = homeAt();
+    repoAt(home);
+    const acme = path.join(home, 'work', 'acme');
+    fs.mkdirSync(acme, { recursive: true });
+    fs.writeFileSync(path.join(acme, 'dev.js'), 'console.log(1);\n');
+    for (const r of ['api', 'web']) repoAt(path.join(acme, r));
+    const res = await fetch(`${base}/api/v1/app/projects`, { method: 'POST', headers: auth, body: JSON.stringify({ folder: acme }) });
+    expect(res.status).toBe(200);
+    const row = (await res.json()) as { root: string; did: string[] };
+    expect(row.did).toContain('Git: found 2 code repos inside');
+    // No repo of its own, as for the same workspace with no repo at the home folder, and nothing in the one there.
+    expect(fs.existsSync(path.join(acme, '.git'))).toBe(false);
+    expect(commits(home)).toBe('1');
+    expect(execSync('git diff --cached --name-only', { cwd: home, encoding: 'utf8' }).trim()).toBe('');
+    const meta = readMeta(boardPaths(path.join(acme, '.squad')));
+    expect(meta.repos?.map((r) => r.path).sort()).toEqual(['api', 'web']);
+    expect(meta.git).toEqual({ base: 'main', remote: '' });
   });
 
   it('done when 4: a place inside a squad-kit project stays refused with the same message as before, home repo or not', async () => {
