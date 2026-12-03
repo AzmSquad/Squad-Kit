@@ -27,6 +27,14 @@ export interface FailedTest {
   pkg?: string;
 }
 
+/**
+ * A path in the copy as git and the test tools write it, with "/" between its folders: on Windows path.normalize gives
+ * "\", which matches no file git lists and no file a test tool prints.
+ */
+export function slashed(p: string): string {
+  return path.normalize(p).split(path.sep).join('/');
+}
+
 /** One failed test, the same in every run: its file and its name. The line moves when the file changes. */
 export function testKey(t: FailedTest): string {
   return `${t.pkg ?? t.file}::${t.name ?? ''}`;
@@ -70,8 +78,9 @@ function vitestFailed(lines: string[]): FailedTest[] | null {
   for (const line of lines) {
     const m = line.match(/^\s*FAIL\s+(?:\|([^|]+)\|\s+)?(\S+)\s+(?:>\s+(.+?)|\[ .+ \])\s*$/);
     if (!m) continue;
-    // Run by its file and line, Vitest prints the line after the file: "tests/a.test.ts:135 > …".
-    const t: FailedTest = { tool: 'vitest', file: m[2]!.replace(/:\d+$/, ''), ...(m[3] ? { name: m[3] } : {}), ...(m[1] ? { project: m[1] } : {}) };
+    // Run by its file and line, Vitest prints the line after the file, and Vitest 4 the column too:
+    // "tests/a.test.ts:135 > …", "tests/a.test.ts:135:3 > …".
+    const t: FailedTest = { tool: 'vitest', file: m[2]!.replace(/:\d+(?::\d+)?$/, ''), ...(m[3] ? { name: m[3] } : {}), ...(m[1] ? { project: m[1] } : {}) };
     (m[3] ? tests : suites).set(`${m[1] ?? ''}|${testKey(t)}`, t);
   }
   const count = (re: RegExp) => lines.map((l) => l.match(re)).find(Boolean)?.[1];
@@ -526,7 +535,7 @@ function playwrightFolder(dir: string, run: ToolRun): string | null {
     try {
       const text = fs.readFileSync(path.join(dir, f), 'utf8');
       const folder = text.match(/testDir\s*:\s*['"`]([^'"`$]+)['"`]/)?.[1];
-      return folder ? path.normalize(path.join(path.dirname(f), folder)) : null;
+      return folder ? slashed(path.join(path.dirname(f), folder)) : null;
     } catch {
       // Not this name.
     }
@@ -543,14 +552,14 @@ function playwrightFolder(dir: string, run: ToolRun): string | null {
 export function fileAlone(dir: string, testCommand: string, asked: string, name?: string): { command: string; tool: TestTool } | null {
   const m = asked.trim().match(/^(.+?)(?::(\d+))?$/);
   if (!m) return null;
-  const file = path.normalize(m[1]!).replace(/^\.\//, '');
+  const file = slashed(m[1]!).replace(/^\.\//, '');
   if (!file || file.startsWith('-') || file.startsWith('..') || path.isAbsolute(file) || !fs.existsSync(path.join(dir, file))) return null;
   const runs = (toolRuns(dir, testCommand) ?? []).filter((r): r is ToolRun => r !== 'other' && r.tool !== 'go');
   const kinds = [...new Set(runs.map((r) => r.tool))];
   let tool: TestTool | undefined = kinds.length === 1 ? kinds[0] : undefined;
   if (kinds.length === 2 && kinds.includes('playwright')) {
     const folder = playwrightFolder(dir, runs.find((r) => r.tool === 'playwright')!);
-    if (folder && folder !== '.') tool = file === folder || file.startsWith(`${folder}${path.sep}`) ? 'playwright' : kinds.find((k) => k !== 'playwright');
+    if (folder && folder !== '.') tool = file === folder || file.startsWith(`${folder}/`) ? 'playwright' : kinds.find((k) => k !== 'playwright');
   }
   const run = runs.find((r) => r.tool === tool);
   if (!run) return null;
