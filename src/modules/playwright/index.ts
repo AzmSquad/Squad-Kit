@@ -6,6 +6,7 @@ import os from 'node:os';
 import { squadHome } from '../../core/home.js';
 import { blockedFrom } from '../browser/addresses.js';
 import { BrowserSetupError, StepFailure, type Browser, type BrowserModule, type BrowserPage, type BrowserStep, type BrowserTarget } from '../browser/types.js';
+import { npmCommand } from './npm-command.js';
 
 /**
  * Playwright as squad-kit's own screenshot browser. It is not part of the npm package (the package has a size cap):
@@ -24,8 +25,11 @@ export function playwrightDir(): string {
   return path.join(squadHome(), 'tools', 'playwright');
 }
 
-/** Runs one program and says whether it worked, with the end of what it printed. */
-export type Runner = (file: string, args: string[], o: { cwd: string; timeoutMs: number }) => Promise<{ ok: boolean; output: string }>;
+/**
+ * Runs one program and says whether it worked, with the end of what it printed. With no shell, unless `shell` says so:
+ * then `file` is one line squad-kit quoted itself (npm-command.ts).
+ */
+export type Runner = (file: string, args: string[], o: { cwd: string; timeoutMs: number; shell?: true }) => Promise<{ ok: boolean; output: string }>;
 
 const run: Runner = (file, args, o) =>
   new Promise((resolve) => {
@@ -35,8 +39,9 @@ const run: Runner = (file, args, o) =>
       file,
       args,
       // Getting the browser never removes the browsers other Playwright installs on this computer use.
-      { cwd: o.cwd, timeout: o.timeoutMs, maxBuffer: 8 * 1024 * 1024, shell: process.platform === 'win32', env: { ...env, npm_config_update_notifier: 'false', ELECTRON_RUN_AS_NODE: '1', PLAYWRIGHT_SKIP_BROWSER_GC: '1' } },
-      (err, stdout, stderr) => resolve({ ok: !err, output: `${stdout}\n${stderr}\n${err ? err.message : ''}`.trim().slice(-4000) }),
+      { cwd: o.cwd, timeout: o.timeoutMs, maxBuffer: 8 * 1024 * 1024, shell: o.shell ?? false, windowsHide: true, env: { ...env, npm_config_update_notifier: 'false', ELECTRON_RUN_AS_NODE: '1', PLAYWRIGHT_SKIP_BROWSER_GC: '1' } },
+      // A step cut off at its limit says so: a download that slow is the connection's trouble (browser-setup-words.ts).
+      (err, stdout, stderr) => resolve({ ok: !err, output: `${stdout}\n${stderr}\n${err ? err.message : ''}${err?.killed ? `\nIt timed out after ${Math.round(o.timeoutMs / 60_000)} minutes.` : ''}`.trim().slice(-4000) }),
     );
   });
 
@@ -75,7 +80,8 @@ export async function readyPlaywright(o: { dir?: string; run?: Runner; onLine?: 
     fs.mkdirSync(part, { recursive: true });
     fs.writeFileSync(path.join(part, 'package.json'), `${JSON.stringify({ name: 'squad-kit-screenshots', private: true }, null, 2)}\n`);
     const args = ['install', `playwright-core@${PLAYWRIGHT_VERSION}`, '--save-exact', '--no-audit', '--no-fund', '--ignore-scripts', '--prefer-offline', '--loglevel=error'];
-    const r = await (o.run ?? run)(npmCommand(), args, { cwd: part, timeoutMs: 5 * 60_000 });
+    const npm = npmCommand(args);
+    const r = await (o.run ?? run)(npm.file, npm.args, { cwd: part, timeoutMs: 5 * 60_000, ...(npm.shell ? { shell: npm.shell } : {}) });
     if (!r.ok || installedVersion(part) !== PLAYWRIGHT_VERSION) {
       fs.rmSync(part, { recursive: true, force: true });
       throw new BrowserSetupError(`Installing Playwright ${PLAYWRIGHT_VERSION} did not work`, `npm ${args.join(' ')} in ${part}: ${r.output}`);
@@ -85,12 +91,6 @@ export async function readyPlaywright(o: { dir?: string; run?: Runner; onLine?: 
     fs.renameSync(part, dir);
   });
   return entry;
-}
-
-function npmCommand(): string {
-  const beside = path.join(path.dirname(process.execPath), process.platform === 'win32' ? 'npm.cmd' : 'npm');
-  if (fs.existsSync(beside)) return beside;
-  return process.platform === 'win32' ? 'npm.cmd' : 'npm';
 }
 
 /** Gets Chromium's headless shell for the pinned version, without removing browsers other installs use. */

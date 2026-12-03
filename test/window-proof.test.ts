@@ -188,8 +188,24 @@ describe('the proof through the window', () => {
     await (new LiveSquad(bp) as unknown as Squad).proof(id);
     const t = ticket();
     expect(calls).toHaveLength(0);
-    expect(t.stuck?.question).toBe('squad-kit could not set up its screenshot browser. Check the internet connection, then press Try again.');
+    expect(t.stuck?.question).toBe('squad-kit could not download its screenshot browser. Check the internet connection, then press Try again.');
     expect(t.stuck?.detail).toContain('ENOTFOUND');
+  });
+
+  it('a setup that could not even start npm never blames the internet (#50)', async () => {
+    const { BrowserSetupError } = await import('../src/modules/browser/types.js');
+    h.browser = {
+      ...h.browser!,
+      async prepare() {
+        throw new BrowserSetupError('Installing Playwright 1.64.1 did not work', "npm install playwright-core@1.64.1: 'C:\\Program' is not recognized as an internal or external command,\noperable program or batch file.");
+      },
+    };
+    await (new LiveSquad(bp) as unknown as Squad).proof(id);
+    const t = ticket();
+    expect(calls).toHaveLength(0);
+    expect(t.stuck?.question).toBe('squad-kit could not start a program its screenshot browser needs on this computer, so trying again will not help. An engineer can see why in the details.');
+    expect(t.stuck?.question).not.toContain('internet');
+    expect(t.stuck?.detail).toContain("'C:\\Program' is not recognized");
   });
 
   it("the friend's case in what the Tester skipped: refused, logged, never shown", async () => {

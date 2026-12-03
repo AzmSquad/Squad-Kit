@@ -3,6 +3,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { shotBrowser } from '../modules/registry.js';
 import { BrowserSetupError, StepFailure, type Browser, type BrowserPage, type BrowserStep, type BrowserTarget } from '../modules/browser/types.js';
+import { setupFailure } from './browser-setup-words.js';
 
 /**
  * squad-kit's own headless browser, run outside every agent's sandbox: it opens the app on this computer, does a few
@@ -70,8 +71,6 @@ export const MAX_NAME = 200;
 
 const STOPPED = 'You stopped the squad.';
 
-/** The person's words when squad-kit's browser could not be set up. */
-export const NO_BROWSER = 'squad-kit could not set up its screenshot browser. Check the internet connection, then press Try again.';
 const NOT_HERE = 'squad-kit only opens an app on this computer, and the app address in Settings points somewhere else.';
 
 /** squad-kit's browser cannot work right now. `message` is for the person; `detail` for engineers. */
@@ -417,8 +416,8 @@ async function openBrowser(signal?: AbortSignal, onLine?: (text: string) => void
       void launching.then((b) => b.close()).catch(() => undefined);
       throw new Error(STOPPED);
     }
-    if (err instanceof BrowserSetupError) throw new ShotsUnavailable(NO_BROWSER, `${err.message}: ${err.detail}`);
-    throw new ShotsUnavailable(NO_BROWSER, (err as Error).message ?? String(err));
+    const failed = setupFailure(err);
+    throw new ShotsUnavailable(failed.words, failed.detail);
   } finally {
     if (stopped) signal?.removeEventListener('abort', stopped);
   }
@@ -619,8 +618,8 @@ export async function prepareShots(o: { signal?: AbortSignal; onLine?: (text: st
     await Promise.race([mod.prepare(o.onLine ? { onLine: o.onLine } : {}), limit]);
   } catch (err) {
     if (o.signal?.aborted) throw new Error(STOPPED);
-    if (err instanceof BrowserSetupError) throw new ShotsUnavailable(NO_BROWSER, `${err.message}: ${err.detail}`);
-    throw new ShotsUnavailable(NO_BROWSER, (err as Error).message ?? String(err));
+    const failed = setupFailure(err);
+    throw new ShotsUnavailable(failed.words, failed.detail);
   } finally {
     clearTimeout(timer);
     if (onStop) o.signal?.removeEventListener('abort', onStop);
