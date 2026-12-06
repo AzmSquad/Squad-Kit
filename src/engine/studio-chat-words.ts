@@ -32,6 +32,7 @@ export const CHAT_WORDS: Record<
     noScreen: (screen: string) => string;
     approvalGone: string;
     notSaved: (screens: string[]) => string;
+    deletedWhileDrawn: (screen: string) => string;
   }
 > = {
   English: {
@@ -53,6 +54,7 @@ export const CHAT_WORDS: Record<
     duplicated: (copy, n, from) => `Done. I made "${copy}" with ${n === 1 ? '1 screen' : `${n} screens`}, each at the drawing in use, and no conversation. "${from}" is unchanged.`,
     deleteHere: "To delete a sketch, use Delete in its ⋯ menu on the Sketches page: it asks first and says how many screens go with it.",
     notSaved: (s) => `Not saved: ${s.length === 1 ? `${s[0]} was` : `${s.slice(0, -1).join(', ')} and ${s[s.length - 1]} were`} changed elsewhere while I drew. The drawings are kept here on this computer. "Save them anyway" saves them as a new version on top; the other version stays in the history.`,
+    deletedWhileDrawn: (s) => `"${s}" was deleted while I drew it, so its drawing was not saved.`,
     changed: (list) => `Done. New versions: ${list}.`,
     stopped: (list) => `Stopped. The finished screens are kept as a new version: ${list}.`,
     stoppedNothing: 'Stopped before anything was finished. Nothing changed.',
@@ -78,6 +80,7 @@ export const CHAT_WORDS: Record<
     duplicated: (copy, n, from) => `تم. أنشأت "${copy}" وفيه ${n} من الشاشات، كل منها بالرسم المستخدم، وبلا محادثة. لم يتغير "${from}".`,
     deleteHere: 'لحذف مخطط، استخدم «حذف» من قائمة ⋯ في بطاقته في صفحة المخططات: يسألك أولًا ويذكر عدد الشاشات التي ستُحذف معه.',
     notSaved: (s) => `لم تُحفظ: تغيّرت ${s.map((x) => `"${x}"`).join(' و')} في مكان آخر أثناء الرسم. الرسوم محفوظة هنا على هذا الجهاز. زر «Save them anyway» يحفظها نسخة جديدة فوقها، وتبقى النسخة الأخرى في السجل.`,
+    deletedWhileDrawn: (s) => `حُذفت الشاشة "${s}" أثناء رسمها، فلم يُحفظ رسمها.`,
     changed: (list) => `تم. النسخ الجديدة: ${list}.`,
     stopped: (list) => `توقفت. الشاشات التي انتهت محفوظة في نسخة جديدة: ${list}.`,
     stoppedNothing: 'توقفت قبل أن ينتهي أي شيء. لم يتغير شيء.',

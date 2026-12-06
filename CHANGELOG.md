@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Renaming a sketch no longer stops the AI Designer's drawing.** While it draws, renaming the sketch, adding an
+  empty screen, deleting another screen, or renaming the screen it draws no longer holds the drawing back: it saves by
+  itself. Only a new drawing or another pick of that same screen still shows "Not saved" with "Save them anyway". A
+  screen deleted while it is drawn is dropped, and the reply says so. With several screens in one message, each one is
+  judged on its own, so the others save.
 - **The Studio search box always matches the address.** Clicking Studio in the sidebar while a search is on now empties
   the box and shows every card, and opening a link with a search fills the box with it, not only on a fresh page.
   New sketch clears the search too, so the address never keeps a search the page does not show.

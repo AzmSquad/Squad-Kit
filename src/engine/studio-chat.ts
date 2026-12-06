@@ -65,7 +65,7 @@ import { openDesigner, refusedWords, type DesignerOptions } from './studio-desig
 import { chosenFiles, flowOf, relative, startOf, workOf, type Work } from './studio-chat-work.js';
 import { CHAT_WORDS as WORDS } from './studio-chat-words.js';
 import { ChatProgress, draftKey, planScreens, planVariants } from './studio-chat-progress.js';
-import { saveOrKeep } from './studio-chat-save.js';
+import { leftOver, saveOrKeep } from './studio-chat-save.js';
 import { screenStampsOf } from '../board/studio-unsaved.js';
 
 export { flowOf } from './studio-chat-work.js';
@@ -279,15 +279,18 @@ async function changeSketch(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort
   // Marked as the AI Designer's work for the person who asked (AB-131.1).
   const asker = readMeta(bp).user?.name?.trim();
   const by = { madeBy: AI_DESIGNER, ...(asker ? { madeFor: asker } : {}), ...(notes.length ? { note: notes.join(' ') } : {}) };
-  // A refused save goes through anyway when only other things changed; else the drawings are kept "Not saved" (US-57).
-  const out = saveOrKeep(bp, turn, { sketch: sketch.id, kind: 'screens', screens: done, by }, (stamp) => saveDrawnScreens(bp, sketch.id, done, stamp, by));
-  if ('kept' in out) return { kind: 'not-saved', text: W.notSaved(out.changed), unsaved: out.kept };
+  // A refused save still saves each screen not changed elsewhere; changed ones are kept "Not saved", deleted ones are
+  // dropped with their reason (US-57, US-63).
+  const out = saveOrKeep(bp, turn, { sketch: sketch.id, kind: 'screens', screens: done, by }, (stamp, screens) => saveDrawnScreens(bp, sketch.id, screens, stamp, by));
+  const left = leftOver(W, out);
+  const keptOf = left.unsaved ? { unsaved: left.unsaved } : {};
   const saved = out.saved;
+  if (!saved) return { kind: left.kind!, text: [...left.lines, ...(why ? [W.partly(why)] : [])].join('\n\n'), ...keptOf };
   const rows = saved.saved.map((s) => ({ screen: s.screen, name: saved.sketch.screens.find((x) => x.id === s.screen)?.name ?? s.screen, version: s.version }));
   const list = rows.map((s) => `${s.name} v${s.version}`).join(', ');
-  if (stopped) return { kind: 'stopped', text: W.stopped(list), saved: rows };
-  const text = [sort.reply.trim(), ...notes, W.changed(list), ...(why ? [W.partly(why)] : [])].filter(Boolean).join('\n\n');
-  return { kind: 'changed', text, saved: rows };
+  if (stopped) return { kind: left.kind ?? 'stopped', text: [W.stopped(list), ...left.lines].join('\n\n'), saved: rows, ...keptOf };
+  const text = [sort.reply.trim(), ...notes, W.changed(list), ...left.lines, ...(why ? [W.partly(why)] : [])].filter(Boolean).join('\n\n');
+  return { kind: left.kind ?? 'changed', text, saved: rows, ...keptOf };
 }
 
 /**
@@ -346,9 +349,11 @@ async function drawVariants(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort
   const asker = readMeta(bp).user?.name?.trim();
   const by = { madeBy: AI_DESIGNER, ...(asker ? { madeFor: asker } : {}), ...(notes.length ? { note: notes.join(' ') } : {}) };
   const ask = { id: newAskId(), words: turn.text };
-  const out = saveOrKeep(bp, turn, { sketch: sketch.id, kind: 'variants', ask, screens: finished, by }, (stamp) => saveAskVariants(bp, sketch.id, ask, finished, stamp, by));
-  if ('kept' in out) return { kind: 'not-saved', text: W.notSaved(out.changed), unsaved: out.kept };
+  const out = saveOrKeep(bp, turn, { sketch: sketch.id, kind: 'variants', ask, screens: finished, by }, (stamp, screens) => saveAskVariants(bp, sketch.id, ask, screens, stamp, by));
+  const left = leftOver(W, out);
+  const keptOf = left.unsaved ? { unsaved: left.unsaved } : {};
   const saved = out.saved;
+  if (!saved) return { kind: left.kind!, text: [...left.lines, ...(why ? [W.partly(why)] : [])].join('\n\n'), ...keptOf };
   const nameOf = (screen: string) => saved.sketch.screens.find((x) => x.id === screen)?.name ?? screen;
   const oneScreen = new Set(saved.saved.map((s) => s.screen)).size === 1;
   const label = (s: { screen: string; letter: string; name: string }) => `${oneScreen ? '' : `${nameOf(s.screen)} `}${s.letter} · ${s.name}`;
@@ -362,10 +367,10 @@ async function drawVariants(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort
     if (v?.warnings?.length && v.checkedWith) checks.push(W.offTokens(label(s), v.checkedWith.name, v.warnings.map((x) => x.value).join(', ')));
   }
   const rows = saved.saved.map((s) => ({ screen: s.screen, name: nameOf(s.screen), version: s.version }));
-  const found = [...checks, ...(plain ? [W.plainStyles] : [])];
-  if (stopped) return { kind: 'stopped', text: [W.stoppedVariants(list), ...found].join('\n\n'), saved: rows };
+  const found = [...checks, ...(plain ? [W.plainStyles] : []), ...left.lines];
+  if (stopped) return { kind: left.kind ?? 'stopped', text: [W.stoppedVariants(list), ...found].join('\n\n'), saved: rows, ...keptOf };
   const text = [sort.reply.trim(), W.drewVariants(rows.length, oneScreen ? nameOf(saved.saved[0]!.screen) : null, list), ...found, ...(why ? [W.partly(why)] : [])];
-  return { kind: 'changed', text: text.filter(Boolean).join('\n\n'), saved: rows };
+  return { kind: left.kind ?? 'changed', text: text.filter(Boolean).join('\n\n'), saved: rows, ...keptOf };
 }
 
 /** The first screen of a sketch started from the start page (US-08): drawn as the variants the start page asked for. */
