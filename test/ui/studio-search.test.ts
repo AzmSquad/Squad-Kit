@@ -72,10 +72,13 @@ async function open(at = '/studio') {
   await close();
   root = createRoot(page.getElementById('root'));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const top = Router.createRootRoute();
+  // A sidebar with the same plain Studio link as the board's (Shell: `to: '/studio'`, no search), and a Board page.
+  const sidebar = () => h('nav', { 'aria-label': 'Sidebar' }, h(Router.Link, { to: '/board' }, 'Board'), h(Router.Link, { to: '/studio' }, 'Studio'));
+  const top = Router.createRootRoute({ component: () => h('div', null, sidebar(), h(Router.Outlet)) });
+  const boardPage = Router.createRoute({ getParentRoute: () => top, path: '/board', component: () => h('h1', null, 'Board') });
   const studio = Router.createRoute({ getParentRoute: () => top, path: '/studio', validateSearch: Q.studioSearchFrom, component: () => h(StudioPage, { project: 'mawid' }) });
   const sketch = Router.createRoute({ getParentRoute: () => top, path: '/studio/sketches/$id', validateSearch: Q.sketchSearchFrom, component: SketchWorkspacePage });
-  router = Router.createRouter({ routeTree: top.addChildren([studio, sketch]), history: Router.createMemoryHistory({ initialEntries: [at] }) });
+  router = Router.createRouter({ routeTree: top.addChildren([boardPage, studio, sketch]), history: Router.createMemoryHistory({ initialEntries: [at] }) });
   await act(async () => root!.render(h(QueryClientProvider, { client }, h(Router.RouterProvider, { router }))));
   await settle();
 }
@@ -246,6 +249,142 @@ describe('done when 4: No match', () => {
     expect(box().value).toBe('');
     expect(address().search).toEqual({});
     expect(cardNames()).toEqual(['Booking', 'Checkout', 'Login']);
+  });
+});
+
+/*
+ * US-62 The Studio search box follows the address (AB-187): the box reads the address every time its words change from
+ * outside (the sidebar's Studio, a link, Back and Forward), not only when the page opens. Typing still writes the
+ * address in place, with no Back step.
+ */
+const sidebarLink = (name: string) => all('nav[aria-label="Sidebar"] a').find((a) => a.textContent === name);
+const EVERY_CARD = ['Booking', 'Checkout', 'Login'];
+
+describe('US-62 done when 1: the sidebar Studio clears the search', () => {
+  it('with "book" in the box, clicking Studio in the sidebar empties the box and the address and shows every card', async () => {
+    await open();
+    await type('book');
+    expect(cardNames()).toEqual(['Booking']);
+    expect(address().search).toEqual({ q: 'book' });
+
+    await press(sidebarLink('Studio'));
+    expect(address().pathname).toBe('/studio');
+    expect(address().search).toEqual({});
+    expect(box().value).toBe('');
+    expect(cardNames()).toEqual(EVERY_CARD);
+    expect(changes).toEqual([]);
+  });
+});
+
+describe('US-62 done when 2: a link with a search fills the box', () => {
+  it('opening a Studio link with "login" in the same tab shows "login" in the box and only the Login card', async () => {
+    await open();
+    expect(box().value).toBe('');
+    await act(async () => void router.navigate({ to: '/studio', search: { q: 'login' } }));
+    await settle();
+    expect(box().value).toBe('login');
+    expect(cardNames()).toEqual(['Login']);
+  });
+
+  it('the link opens the Sketches tab even when the page was on Design systems, and saves no tab', async () => {
+    STUDIO_FUTURE.designSystems = false;
+    await open();
+    await press(page.getElementById('studio-tab-systems'));
+    expect(page.getElementById('studio-tab-systems').getAttribute('aria-selected')).toBe('true');
+    await act(async () => void router.navigate({ to: '/studio', search: { q: 'login' } }));
+    await settle();
+    expect(page.getElementById('studio-tab-sketches').getAttribute('aria-selected')).toBe('true');
+    expect(box().value).toBe('login');
+    expect(cardNames()).toEqual(['Login']);
+    expect(S.readStudioTab('mawid')).toBe('systems');
+  });
+});
+
+describe('US-62 done when 3: Back and Forward show the right words', () => {
+  it('after opening Booking from a "book" search, Back shows "book" and only Booking; Forward opens Booking again', async () => {
+    await open();
+    await type('book');
+    await press(cardOf('Booking').querySelector('.sk-card-link'));
+    expect(address().pathname).toBe('/studio/sketches/booking');
+
+    await act(async () => router.history.back());
+    await settle();
+    expect(address().pathname).toBe('/studio');
+    expect(box().value).toBe('book');
+    expect(cardNames()).toEqual(['Booking']);
+
+    await act(async () => router.history.forward());
+    await settle();
+    expect(address().pathname).toBe('/studio/sketches/booking');
+  });
+
+  it('Back from the sidebar Studio brings the earlier words back into the box', async () => {
+    await open();
+    await type('book');
+    await press(sidebarLink('Studio'));
+    expect(box().value).toBe('');
+    await act(async () => router.history.back());
+    await settle();
+    expect(address().search).toEqual({ q: 'book' });
+    expect(box().value).toBe('book');
+    expect(cardNames()).toEqual(['Booking']);
+  });
+});
+
+describe('US-62 done when 4: typing writes the address at once, with no Back step per letter', () => {
+  it('coming from the Board, typing "book" shows it in the address as typed, and one Back lands on the Board', async () => {
+    await open('/board');
+    await press(sidebarLink('Studio'));
+    expect(address().pathname).toBe('/studio');
+    for (const words of ['b', 'bo', 'boo', 'book']) {
+      await type(words);
+      expect(address().search).toEqual({ q: words });
+      expect(box().value).toBe(words);
+    }
+    expect(cardNames()).toEqual(['Booking']);
+
+    await act(async () => router.history.back());
+    await settle();
+    expect(address().pathname).toBe('/board');
+  });
+
+  it('letters typed faster than the address follows are never undone by the address catching up', async () => {
+    await open();
+    const set = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!;
+    await act(async () => {
+      for (const words of ['b', 'bo', 'boo', 'book']) {
+        set.call(box(), words);
+        box().dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+      }
+    });
+    await settle();
+    expect(box().value).toBe('book');
+    expect(address().search).toEqual({ q: 'book' });
+    expect(cardNames()).toEqual(['Booking']);
+  });
+});
+
+describe('US-62: New sketch clears the search', () => {
+  it('with "cart" in the box, New sketch takes the search out of the address and the box; All sketches shows every card', async () => {
+    await open('/studio?q=cart');
+    expect(cardNames()).toEqual(['Checkout']);
+    await press(button('New sketch'));
+    expect(address().search).toEqual({});
+    expect(box()).toBeNull();
+    expect(page.querySelector('.sk-start-back')).not.toBeNull();
+    expect(router.history.length).toBe(1);
+
+    await press(page.querySelector('.sk-start-back'));
+    expect(box().value).toBe('');
+    expect(cardNames()).toEqual(EVERY_CARD);
+    expect(changes).toEqual([]);
+  });
+
+  it('when design systems come back, New sketch also takes the design system filter out of the address', async () => {
+    STUDIO_FUTURE.designSystems = false;
+    await open('/studio?q=sign&ds=brand');
+    await press(button('New sketch'));
+    expect(address().search).toEqual({});
   });
 });
 

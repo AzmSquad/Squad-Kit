@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Search } from 'lucide-react';
@@ -48,13 +48,40 @@ export function StudioPage({ project = PROJECT ?? '' }: { project?: string }) {
   const [tab, setTab] = useState<StudioTab>(() => (hasStudioSearch(address) ? 'sketches' : readStudioTab(project)));
   // The box's words, shown at once as typed; each change is written to the address too, without a Back step.
   const [words, setWords] = useState(address.q ?? '');
+  // The words the box itself wrote to the address and the address has not shown yet (US-62). The address can lag a
+  // few letters behind fast typing, so these are kept in order until the address catches up with each one.
+  const wrote = useRef<string[]>([]);
   const search: StudioSearch = withSearch(address, { q: words });
   const changeSearch = (change: Partial<StudioSearch>) => {
-    if ('q' in change) setWords(change.q ?? '');
-    void navigate({ to: '/studio', search: withSearch(search, change), replace: true });
+    const next = withSearch(search, change);
+    if ('q' in change) {
+      setWords(change.q ?? '');
+      wrote.current.push(next.q ?? '');
+    }
+    void navigate({ to: '/studio', search: next, replace: true });
   };
+  // A change to the address's words that the box did not write (the sidebar's Studio, a link, Back or Forward) sets
+  // the box to those words, or empties it when the address has none (US-62). Words from outside open the Sketches
+  // tab, as a link does when the page opens; like it, that saves no tab.
+  const outside = address.q ?? '';
+  useEffect(() => {
+    const at = wrote.current.indexOf(outside);
+    if (at >= 0) {
+      wrote.current.splice(0, at + 1);
+      return;
+    }
+    wrote.current = [];
+    setWords(outside);
+    if (hasStudioSearch({ q: outside })) setTab('sketches');
+  }, [outside]);
   // New sketch's start page over the cards (US-08): this page's own choice, saved nowhere.
   const [starting, setStarting] = useState(false);
+  // The start page hides the search box, so New sketch also takes the search and the filter out of the box and the
+  // address (US-62): the address never keeps a search that nothing on the page shows.
+  const startSketch = () => {
+    if (words || address.q || address.ds) changeSearch({ q: '', ds: '' });
+    setStarting(true);
+  };
   const list = useSketches(project);
   const pick = (t: StudioTab) => {
     // A tab that is Future (US-60, AB-185.1) does not open.
@@ -94,7 +121,7 @@ export function StudioPage({ project = PROJECT ?? '' }: { project?: string }) {
         )}
         {newSketch && (
           <div className="studio-top-end">
-            <NewSketchButton onClick={() => setStarting(true)} />
+            <NewSketchButton onClick={startSketch} />
           </div>
         )}
       </div>

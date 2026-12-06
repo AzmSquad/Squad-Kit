@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **The Studio search box always matches the address.** Clicking Studio in the sidebar while a search is on now empties
+  the box and shows every card, and opening a link with a search fills the box with it, not only on a fresh page.
+  New sketch clears the search too, so the address never keeps a search the page does not show.
 - **Search the Studio's sketches and screens.** "Search sketches and screens" beside the Studio's tabs finds a sketch
   by its name or by a screen's name, whatever the capital letters. A card found by a screen shows it under "Matches:",
   and a click opens the sketch at that screen. The search is kept in the page address, so a reload or a shared link
