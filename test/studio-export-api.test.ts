@@ -26,7 +26,8 @@ const { boardPaths } = await import('../src/board/store.js');
 const { seedDemoStudio } = await import('../src/board/demo-studio.js');
 const { mountStudioApi } = await import('../src/console/api/studio.js');
 const { buildPaths } = await import('../src/core/paths.js');
-const { ShotsUnavailable, NO_BROWSER } = await import('../src/engine/shots.js');
+const { ShotsUnavailable } = await import('../src/engine/shots.js');
+const { NO_BROWSER } = await import('../src/engine/browser-setup-words.js');
 const { ALREADY_MAKING, attachmentOf, safeFileName } = await import('../src/console/api/studio-export.js');
 
 let tmp: string;

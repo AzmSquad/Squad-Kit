@@ -1,6 +1,7 @@
 import type { ExportPage, ExportPlan } from '../board/studio.js';
 import type { Browser } from '../modules/browser/types.js';
-import { BrowserSession, NO_BROWSER, ShotsUnavailable, prepareShots } from './shots.js';
+import { NO_BROWSER } from './browser-setup-words.js';
+import { BrowserSession, ShotsUnavailable, prepareShots } from './shots.js';
 
 /**
  * Export sketch to PDF (US-46, AB-171.1): the print part. From the export plan (board/studio-export.ts) it builds one
