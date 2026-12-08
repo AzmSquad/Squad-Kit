@@ -9,7 +9,9 @@ import { draftsFor, type DraftsView } from '../../lib/studio-work';
 import { ChatPanel } from './ChatPanel';
 import { ChatResizer, ShowChatButton, useChatLayout, usePhone } from './ChatLayout';
 import { designSystemsFuture } from '../../lib/studio-future';
-import { DraftFrames, PageFrame } from './DraftFrames';
+import { DraftFrames } from './DraftFrames';
+import { FullScreen, FullScreenButton } from './FullScreen';
+import { ZoomBar, ZoomView, useZoom, useZoomKeys } from './ZoomView';
 import { PrototypeView } from './PrototypeView';
 import { ScreenTabs } from './ScreenTabs';
 import { SketchNameHeader } from './SketchActions';
@@ -35,7 +37,8 @@ import { useMarkStudioSeen } from '../../lib/studio-seen';
    "Screens | Prototype" in the header, right after the sketch's name (US-54): the sketch opens on Screens; on Prototype the chat is hidden
    (it stays as it was, for coming back) and the prototype's map takes the full width, with its own one top row (PrototypeView.tsx).
    While the AI Designer draws (US-57), the screen shows the work's frames, A, B, C, each drawing as soon as it is done,
-   or its current drawing marked "Redrawing"; drawings that could not save stay "Not saved" (DraftFrames.tsx). */
+   or its current drawing marked "Redrawing"; drawings that could not save stay "Not saved" (DraftFrames.tsx).
+   The screen alone zooms (US-65, ZoomView.tsx), and Full screen shows it alone on the whole monitor (FullScreen.tsx). */
 
 /** What the workspace shows: the screens with the chat, or the sketch's prototype. */
 type WorkspaceMode = 'screens' | 'prototype';
@@ -137,6 +140,11 @@ export function SketchWorkspace({ project, id, linkedScreen }: { project: string
     void qc.invalidateQueries({ queryKey: chats, exact: true });
     answered();
   };
+  // US-65 (AB-190.1): the screen alone zooms, back to Fit for another screen or frame; never while cards or drafts show.
+  const zoomable = !proto && !cards && !shown.length && html !== undefined;
+  const zoom = useZoom(`${screen?.id}:${frame}`);
+  const [full, setFull] = useState(false);
+  useZoomKeys(zoomable && !full, zoom.act);
 
   const current =
     !s ? (
@@ -156,7 +164,7 @@ export function SketchWorkspace({ project, id, linkedScreen }: { project: string
         onPicked={picked}
       />
     ) : html !== undefined ? (
-      <PageFrame key={`${screen!.id}:${frame}`} html={html} frame={frame!} title={`${screen!.name}, ${frame}`} />
+      <ZoomView key={`${screen!.id}:${frame}`} html={html} frame={frame!} title={`${screen!.name}, ${frame}`} zoom={zoom} />
     ) : doing ? (
       <p className="ws-empty" role="status">
         The AI Designer draws here. {doing}…
@@ -246,7 +254,20 @@ export function SketchWorkspace({ project, id, linkedScreen }: { project: string
                     ))}
                   </div>
                 )}
+                {zoomable && <ZoomBar zoom={zoom} />}
+                {screen && variant && frame && <FullScreenButton onOpen={() => setFull(true)} />}
               </div>
+            )}
+            {full && screen && frame && (
+              <FullScreen
+                screen={screen}
+                frames={frames}
+                frame={frame}
+                onClose={(f) => {
+                  setFull(false);
+                  if (f !== frame) choose({ frame: f });
+                }}
+              />
             )}
             {s && proto ? (
               <PrototypeView project={project} sketch={s.id} frame={frame} frames={frames} onFrame={(f) => choose({ frame: f })} onChanged={answered} />

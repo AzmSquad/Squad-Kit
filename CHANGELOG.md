@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **See a sketch's screen full screen, and zoom in on it.** Next to Desktop / Mobile, the zoom bar has −, the level,
+  +, Fit and 100%: Fit shows the whole screen and is where it starts, 100% is the real size, and a zoomed screen
+  scrolls to every part. ⌘+, ⌘− and ⌘0 zoom the screen instead of the board, but not while you type in the chat.
+  Another screen or frame starts at Fit again. Full screen shows the screen alone on the whole monitor, with Desktop /
+  Mobile, its options A / B / C to look at, and the same zoom; Esc or × goes back to the sketch page on the same screen.
+  While options show as cards side by side, the zoom bar is hidden.
 - **Resize or hide the AI Designer's chat on a sketch.** The chat starts a little narrower (340 px), and the line
   between it and the screen drags, or moves with the arrow keys, from 280 to 560 px, never more than half the page; a
   double click puts it back. Hide chat in its header gives the screen the whole width, and a small Show chat button
