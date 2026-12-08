@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { sketchSearchFrom } from '../../lib/studio-search';
@@ -7,6 +7,7 @@ import { PROJECT, api } from '../../api/client';
 import { askCards, chatsKey, emptyScreenText, frameName, lookingAtText, readWorkspaceView, saveStudioTab, saveWorkspaceView, sketchKey, sketchesKey, type ConversationData, type SketchFull, type WorkspaceView } from '../../lib/studio';
 import { draftsFor, type DraftsView } from '../../lib/studio-work';
 import { ChatPanel } from './ChatPanel';
+import { ChatResizer, ShowChatButton, useChatLayout, usePhone } from './ChatLayout';
 import { designSystemsFuture } from '../../lib/studio-future';
 import { DraftFrames, PageFrame } from './DraftFrames';
 import { PrototypeView } from './PrototypeView';
@@ -18,7 +19,11 @@ import { VariantCards } from './VariantCards';
 import { useMarkStudioSeen } from '../../lib/studio-seen';
 
 /* ── A sketch's workspace (US-05, US-52) ──
-   The chat with the AI Designer is always open on the left: it is how the screens are made and changed. On the right,
+   The chat with the AI Designer is on the left: it is how the screens are made and changed. The line between it and
+   the screen resizes it, and Hide chat in its header gives the screen the whole width; a small Show chat button, first
+   in the row of screen tabs, brings it back, with a dot when the AI Designer finished or needs you meanwhile (US-64,
+   ChatLayout.tsx). Its width and whether it is hidden stay in this browser for every sketch (AB-189.1). On a phone the
+   chat and the screen stay one under the other, with no line and no hide or show. On the right,
    the chosen variant of the picked screen in the picked frame; when it came from an ask for variants, that ask's
    variants side by side, each with "Use this one" (US-17); a pick adds its line to the open conversation (US-18).
    Which screen and frame are picked stays in this browser tab (AB-127.1); opening the workspace writes nothing. A click on the name in the header renames the sketch (US-13).
@@ -84,6 +89,25 @@ export function SketchWorkspace({ project, id, linkedScreen }: { project: string
 
   // The frames of the AI Designer's work going on, or its drawings kept "Not saved" (US-57).
   const [drafts, setDrafts] = useState<DraftsView | null>(null);
+
+  // The chat's width and whether it is hidden (US-64, AB-189.1): the same in every sketch of this browser. Hidden, it
+  // keeps running out of sight, as on Prototype. On a phone the chat and the screen stay one under the other.
+  const phone = usePhone();
+  const chatSize = useChatLayout();
+  const hidden = chatSize.layout.hidden && !phone;
+  const area = useRef<HTMLDivElement>(null);
+  // The AI Designer's work ended while the chat was hidden (it finished, asked something or left drawings Not saved):
+  // the show button has a dot until the chat opens.
+  const [news, setNews] = useState(false);
+  const wasDoing = useRef(false);
+  useEffect(() => {
+    if (wasDoing.current && doing === null && hidden) setNews(true);
+    wasDoing.current = doing !== null;
+  }, [doing, hidden]);
+  const showChat = () => {
+    chatSize.hide(false);
+    setNews(false);
+  };
 
   // The conversation open in the chat: "Use this one" adds its line there (US-18, AB-143.1).
   const [chat, setChat] = useState<string | null>(null);
@@ -186,7 +210,7 @@ export function SketchWorkspace({ project, id, linkedScreen }: { project: string
           <p className="note bad">{sketch.error.message}</p>
         </div>
       ) : (
-        <div className={`ws${proto ? ' proto' : ''}`}>
+        <div ref={area} className={`ws${proto ? ' proto' : ''}${hidden ? ' chat-off' : ''}`} style={{ '--chat-w': `${chatSize.layout.width}px` } as CSSProperties}>
           {s ? (
             <ChatPanel
               project={project}
@@ -200,14 +224,18 @@ export function SketchWorkspace({ project, id, linkedScreen }: { project: string
               designSystem={s.designSystem ? (s.designSystem.name ?? s.designSystem.id) : null}
               onConversation={setChat}
               onDrafts={setDrafts}
+              onHide={phone ? undefined : () => chatSize.hide(true)}
             />
           ) : (
             <aside className="dc" aria-label="Chat with the AI Designer" />
           )}
+          {s && !proto && !hidden && !phone && <ChatResizer width={chatSize.layout.width} area={area} onPreview={chatSize.preview} onResize={chatSize.resize} />}
           <section className="ws-main" aria-label={proto ? 'Prototype' : 'Screens'}>
             {/* On Prototype, its own one row holds the frame switch (US-58): no second row. */}
             {s && !proto && (
               <div className="ws-bar">
+                {/* First in the row while the chat is hidden (US-64); never on Prototype or a phone. */}
+                {hidden && <ShowChatButton dot={news} onShow={showChat} />}
                 <ScreenTabs sketch={s} screens={screens} selected={screen?.id} onSelect={(x) => choose({ screen: x })} onChanged={answered} working={doing !== null} />
                 {frames.length > 0 && (
                   <div className="seg ws-frames" role="tablist" aria-label="Frames">

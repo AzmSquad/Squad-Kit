@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **Resize or hide the AI Designer's chat on a sketch.** The chat starts a little narrower (340 px), and the line
+  between it and the screen drags, or moves with the arrow keys, from 280 to 560 px, never more than half the page; a
+  double click puts it back. Hide chat in its header gives the screen the whole width, and a small Show chat button
+  before the screen tabs brings it back at the same width, with a dot when the AI Designer finished or needs you
+  meanwhile. The width and the hidden chat are remembered in this browser, in every sketch. The header's "Your turn" /
+  "Working" label is gone: the working line at the bottom says it. On a phone the chat and the screen stay one under
+  the other.
 - **Renaming a sketch no longer stops the AI Designer's drawing.** While it draws, renaming the sketch, adding an
   empty screen, deleting another screen, or renaming the screen it draws no longer holds the drawing back: it saves by
   itself. Only a new drawing or another pick of that same screen still shows "Not saved" with "Save them anyway". A

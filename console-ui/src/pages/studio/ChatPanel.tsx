@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUp, Check, ImagePlus, MessageSquarePlus, Sparkles, X } from 'lucide-react';
+import { ArrowUp, Check, ImagePlus, MessageSquarePlus, PanelLeftClose, Sparkles, X } from 'lucide-react';
 import { api, assetUrl, send } from '../../api/client';
 import { designSystemsFuture } from '../../lib/studio-future';
 import {
@@ -30,8 +30,8 @@ import { ReplyWork, WorkingSteps } from './ChatSteps';
 import { readPicture } from './StartSketch';
 
 /* ── The chat with the AI Designer (US-52, AB-177) ──
-   Always open on the left of a sketch's workspace and of a design system's page: the Designer's name, what it looks
-   at and whose turn it is; the conversation, Arabic messages right to left; pictures on a message; while it works,
+   On the left of a sketch's workspace and of a design system's page: the Designer's name and what it looks at, and on
+   a sketch a Hide chat button (US-64); the conversation, Arabic messages right to left; pictures on a message; while it works,
    what it is doing, its steps with the time so far, and a Stop button (US-57). Conversations stay on this computer; the one picked stays in this browser tab
    (AB-127.1). New conversation starts an empty chat and keeps the old ones, and every version. */
 
@@ -55,11 +55,13 @@ export interface ChatPanelProps {
   onConversation?: (chat: string | null) => void;
   /** The frames of the work going on, or the drawings kept "Not saved" (US-57), told to the page each time they change. */
   onDrafts?: (drafts: DraftsView | null) => void;
+  /** Hides the chat (US-64): a sketch's page gives it, and its Hide chat button shows in the header. */
+  onHide?: () => void;
 }
 
 const LABELS: Record<string, string> = { changed: 'New version', stopped: 'Stopped', unavailable: 'Not available yet', failed: 'Did not work', 'needs-design-system': 'No design system', 'not-saved': 'Not saved' };
 
-export function ChatPanel({ project, kind, id, lookingAt, look, stamp, onAnswered, onWorking, designSystem, onConversation, onDrafts }: ChatPanelProps) {
+export function ChatPanel({ project, kind, id, lookingAt, look, stamp, onAnswered, onWorking, designSystem, onConversation, onDrafts, onHide }: ChatPanelProps) {
   const base = chatsPath(kind, id);
   const qc = useQueryClient();
   const list = useQuery({ queryKey: chatsKey(project, kind, id), queryFn: () => api<ConversationList>(base) });
@@ -85,8 +87,12 @@ export function ChatPanel({ project, kind, id, lookingAt, look, stamp, onAnswere
   // The answer came: the list's counts and the page's versions are read again. Its drawings, watched being made here,
   // reveal the first time they show (US-57), even the last one, saved before this tab read it as done.
   const justDrawn = convo.data?.justDrawn;
+  // What screen readers hear when the work starts and ends: the header has no label to say it (US-64).
+  const [said, setSaid] = useState('');
   useEffect(() => {
+    if (working && !wasWorking.current) setSaid('The AI Designer is working');
     if (wasWorking.current && !working) {
+      setSaid('The AI Designer is done');
       for (const d of justDrawn ?? []) watchDrawing(d.pages);
       void qc.invalidateQueries({ queryKey: chatsKey(project, kind, id), exact: true });
       onAnswered?.();
@@ -232,8 +238,15 @@ export function ChatPanel({ project, kind, id, lookingAt, look, stamp, onAnswere
             {lookingAt}
           </span>
         </div>
-        <span className={`dc-turn ${working ? 'working' : ''}`} aria-live="polite">
-          {working ? 'Working' : 'Your turn'}
+        {/* No "Your turn" / "Working" label (US-64): the working line at the bottom says it, and the line below tells
+            screen readers when the work starts and ends. On a sketch, Hide chat takes its place. */}
+        {onHide && (
+          <button type="button" className="iconbtn dc-hide" aria-label="Hide chat" title="Hide chat" onClick={onHide}>
+            <PanelLeftClose size={16} aria-hidden />
+          </button>
+        )}
+        <span className="sr-only" aria-live="polite">
+          {said}
         </span>
       </header>
 

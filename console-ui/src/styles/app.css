@@ -1453,15 +1453,32 @@ button.sk-opt:hover:not(:disabled) { border-color: var(--line-strong); }
 .sk-msg .sk-pics li { width: 120px; height: 90px; }
 
 /* ── The chat with the AI Designer, beside a sketch or a design system (US-52) ── */
-.ws { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
+/* The chat's column follows its saved width (US-64, --chat-w), within 280 and 560 px and never more than half the page. */
+.ws { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(280px, min(var(--chat-w, 340px), 50%), 560px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.ws > .dc { grid-area: 1 / 1; }
+.ws > .ws-main { grid-area: 1 / 2; }
+/* The chat hidden, or Prototype: the screen takes the whole width. The chat keeps running out of sight. */
+.ws.chat-off, .ws.proto { grid-template-columns: minmax(0, 1fr); }
+.ws.chat-off > .dc, .ws.proto > .dc { display: none; }
+.ws.chat-off > .ws-main, .ws.proto > .ws-main { grid-area: 1 / 1; }
+/* A phone: the chat and the screen one under the other, as before; no line, no hide or show. */
+@media (max-width: 760px) {
+  .ws { display: flex; flex-direction: column; overflow-y: auto; }
+  .ws > .dc { flex: none; height: min(70vh, 600px); border-right: 0; border-bottom: 1px solid var(--line); }
+  .ws.chat-off:not(.proto) > .dc { display: flex; }
+  .ws > .ws-main { flex: none; min-height: 80vh; }
+  .ws.proto > .ws-main { flex: 1; }
+  .ws .ws-sep, .ws .ws-show, .ws .dc-hide { display: none; }
+}
 .dc { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--surface); }
 .dc-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .dc-avatar { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: #b4237a; background: rgba(180, 35, 122, 0.09); flex: none; }
 .dc-who { display: flex; flex-direction: column; min-width: 0; }
 .dc-who strong { font-size: 14px; font-weight: 650; }
 .dc-at { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
-.dc-turn { margin-left: auto; font-size: 12px; font-weight: 650; padding: 4px 10px; border-radius: 99px; background: rgba(217, 119, 6, 0.12); color: #b45309; white-space: nowrap; }
-.dc-turn.working { background: var(--accent-soft); color: var(--accent); }
+/* Hide chat, where the "Your turn" label was (US-64). */
+.dc-hide { margin-left: auto; flex: none; width: 30px; height: 30px; border-color: transparent; }
+.dc-hide:hover { background: var(--surface-2); }
 .dc-convos { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
 .dc-convos select { flex: 1; min-width: 0; font: inherit; font-size: 12.5px; color: var(--text); background: var(--surface-2); border: 0; border-radius: 7px; padding: 5px 8px; }
 .dc-new { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
@@ -1499,6 +1516,18 @@ button.sk-opt:hover:not(:disabled) { border-color: var(--line-strong); }
 .dc-box:focus-within { border-color: var(--accent); }
 .dc-box textarea { width: 100%; resize: none; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: 14px; line-height: 1.5; }
 .ws-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+/* The line between the chat and the screen (US-64): it sits on the chat's border, a little wider than it looks, so it
+   is easy to catch; the accent shows while it is pointed at, focused or dragged. */
+.ws-sep { grid-area: 1 / 1; justify-self: end; position: relative; z-index: 3; width: 9px; margin-right: -5px; cursor: col-resize; touch-action: none; outline: none; }
+.ws-sep::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 3px; border-radius: 2px; background: transparent; transition: background 0.12s; }
+.ws-sep:hover::after, .ws-sep.on::after, .ws-sep:focus-visible::after { background: var(--accent); }
+/* Show chat, first in the row of screen tabs while the chat is hidden (US-64); its dot says the AI Designer finished
+   or needs you, until the chat opens. */
+.ws-show { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; color: var(--muted); border: 1px solid var(--line); background: var(--surface); }
+.ws-show:hover { color: var(--text); }
+.ws-show-dot { position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
+body.ws-resizing { cursor: col-resize; user-select: none; }
+body.ws-resizing iframe { pointer-events: none; }
 .ws-bar { display: flex; align-items: center; gap: 10px; padding: 10px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 /* The screen tabs (US-11, US-53): one row that never wraps and scrolls sideways; then a thin divider, "All screens" and
    "+ Add screen", which stay visible at the row's end. Each tab is one pill with its name and its ×: the selected one is
@@ -1574,8 +1603,6 @@ button.sk-opt:hover:not(:disabled) { border-color: var(--line-strong); }
 .ws-empty { margin: 40px auto; max-width: 420px; text-align: center; font-size: 14px; color: var(--muted); line-height: 1.5; }
 
 /* ── A sketch's prototype (US-54): the screens as cards, their links as arrows above them, and Play ── */
-.ws.proto { grid-template-columns: minmax(0, 1fr); }
-.ws.proto > .dc { display: none; }
 .ws-modes { flex: none; }
 /* Beside the view switch in the header: one line, cut with … when the header is full. */
 .ws-follows { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

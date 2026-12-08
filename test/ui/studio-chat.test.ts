@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * US-52 Talk with the AI Designer (AB-177), on the board: the chat is always open on the left of a sketch's workspace
- * and of a design system's page, with the Designer's name, what it looks at and whose turn it is; Arabic messages read
+ * and of a design system's page, with the Designer's name and what it looks at (no turn label since US-64); Arabic messages read
  * right to left; while it works, what it is doing and Stop; New conversation; and the screen and frame picked stay in
  * the browser tab. Real React in a jsdom page, with the board server answered by the test.
  */
@@ -127,13 +127,16 @@ beforeEach(() => {
 afterEach(close);
 
 describe('the chat on the left of the sketch workspace', () => {
-  it("done when 1: shows the AI Designer's name, what it looks at and whose turn it is, beside the chosen screen", async () => {
+  it("done when 1: shows the AI Designer's name and what it looks at, beside the chosen screen", async () => {
     await open('/studio/sketches/booking');
     const ws = page.querySelector('.ws');
     expect(ws.firstElementChild.getAttribute('aria-label')).toBe('Chat with the AI Designer');
     expect(text('.dc-who strong')).toBe('AI Designer');
     expect(text('.dc-at')).toBe('Booking / Form, desktop');
-    expect(text('.dc-turn')).toBe('Your turn');
+    // US-64: no "Your turn" label; Hide chat takes its place.
+    expect(page.querySelector('.dc-turn')).toBeNull();
+    expect(page.querySelector('.dc-head')!.textContent).not.toContain('Your turn');
+    expect(page.querySelector('.dc-head button').getAttribute('aria-label')).toBe('Hide chat');
     expect(page.querySelector('.ws-frame').getAttribute('srcdoc')).toBe(html('Book visit'));
     expect(page.querySelector('.ws-frame').getAttribute('sandbox')).toBe('');
     expect(page.querySelector('.dc-box textarea').getAttribute('placeholder')).toBe('Ask, or ask for a change…');
@@ -158,8 +161,11 @@ describe('the chat on the left of the sketch workspace', () => {
     await type('Why this color?');
     await press(button('Send'));
     expect(changes).toEqual([{ method: 'POST', url: `${BASE}/sketches/booking/chats/main/messages`, body: { text: 'Why this color?', pictures: [], lookingAt: { screen: 'form', frame: 'desktop' }, stamp: 'stamp-1' } }]);
-    await until(() => text('.dc-turn') === 'Working');
-    expect(text('.dc-turn')).toBe('Working');
+    // The working line at the bottom says it now (US-64), and screen readers hear it.
+    await until(() => !!page.querySelector('.dc-working'));
+    expect(text('.dc-doing')).toBe('Reading your message');
+    expect(text('.dc-head .sr-only')).toBe('The AI Designer is working');
+    expect(page.querySelector('.dc-head')!.textContent).not.toContain('Working');
     expect(text('.dc-msg.person .dc-text')).toBe('Why this color?');
   });
 
@@ -168,7 +174,7 @@ describe('the chat on the left of the sketch workspace', () => {
     conversations = [{ id: 'main', startedAt: null, messages: 1, first: 'Make the buttons bigger', lastAt: null }];
     await open('/studio/sketches/booking');
     expect(text('.dc-doing')).toBe('Changing screen 2 of 2: Confirmation');
-    expect(text('.dc-turn')).toBe('Working');
+    expect(page.querySelector('.dc-working').getAttribute('role')).toBe('status');
     expect(button('Send').disabled).toBe(true);
     await press(button('Stop'));
     expect(changes).toEqual([{ method: 'POST', url: `${BASE}/sketches/booking/chats/main/stop`, body: {} }]);
@@ -212,7 +218,9 @@ describe('the chat on the left of the design system page', () => {
     expect(page.querySelector('.ws').firstElementChild.getAttribute('aria-label')).toBe('Chat with the AI Designer');
     expect(text('.dc-who strong')).toBe('AI Designer');
     expect(text('.dc-at')).toBe('Patient app / version 2');
-    expect(text('.dc-turn')).toBe('Your turn');
+    // No label, and no Hide chat on a design system's page (US-64).
+    expect(page.querySelector('.dc-turn')).toBeNull();
+    expect(button('Hide chat')).toBeUndefined();
     expect(page.querySelector('.ds-comps iframe').getAttribute('title')).toBe('button');
     await type('Why this blue?');
     await press(button('Send'));
