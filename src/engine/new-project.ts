@@ -6,7 +6,7 @@ import { skipFirstRead, startWithIdea } from '../board/first-run.js';
 import { addBreakdown } from '../board/requirements-actions.js';
 import type { UploadedFile } from '../board/actions.js';
 import type { BoardPaths } from '../board/store.js';
-import { isRepo } from './git.js';
+import { projectRepoTop } from './home-repo.js';
 import { prepareProject, type ReadyProject } from './setup.js';
 
 /**
@@ -56,12 +56,14 @@ export function defaultPlace(): string {
 
 /**
  * Why a new project cannot go in this folder, or null when it can. Inside a project, Add project would open that
- * project and not the new one. Inside a repo, its files would land in that repo's history.
+ * project and not the new one. Inside a repo, its files would land in that repo's history. A repo at the home folder
+ * or above it holds every folder under it, so it does not count: the new project gets its own repo (makeNewProject).
  */
 export function whyNotHere(dir: string): string | null {
   const project = findSquadRoot(dir);
   if (project) return `This folder is inside the project ${path.basename(project)}. Pick a place outside it.`;
-  if (isRepo(dir)) return "This folder is inside another project's code. Pick a place outside it.";
+  const repo = projectRepoTop(dir);
+  if (repo) return `This folder is inside the git repository at ${path.resolve(repo)}. Pick a place outside it.`;
   return null;
 }
 
@@ -104,6 +106,7 @@ export function makeNewProject(input: NewProjectInput): NewProject {
   fs.mkdirSync(dir);
   let bp: BoardPaths | undefined;
   try {
+    // Its own repo comes with the board, even under a repo at the home folder (setup.ts, ensureLiveBoard).
     const ready = prepareProject(dir);
     bp = ready.bp;
     return { ...ready, opens: startFrom(ready.bp, input) };

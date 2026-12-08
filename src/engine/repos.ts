@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Blueprint, BoardMeta, RepoInfo, Ticket } from '../board/types.js';
-import { currentBranch, git, isRepo, remotes } from './git.js';
+import { currentBranch, git, remotes } from './git.js';
+import { inProjectRepo } from './home-repo.js';
 
 /**
  * A project is either one git repo, or a workspace folder holding several code repos (like a
@@ -106,7 +107,8 @@ function isOwnCode(file: string): boolean {
  */
 export function workspaceRepos(root: string): RepoInfo[] {
   const nested = findNestedRepos(root);
-  if (!nested.length || !isRepo(root)) return nested;
+  // A repo at the home folder or above it is not the folder's own: a plain folder there is a workspace all the same.
+  if (!nested.length || !inProjectRepo(root)) return nested;
   const files = (...args: string[]) => git(root, ['ls-files', '-z', ...args], { allowFail: true }).split('\0').filter(Boolean);
   const inside = (file: string, r: RepoInfo) => file === r.path || file.startsWith(`${r.path}/`);
   const tracked = files('--cached');

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { readTicket, updateTicket } from '../src/board/store.js';
+import { createTicket } from '../src/board/actions/new-ticket.js';
 import type { Breakdown } from '../src/board/requirements-types.js';
 import { allStories, findItem, readBreakdown, readBreakdownState, updateBreakdown, updateBreakdownState } from '../src/board/requirements.js';
 import { addItem, approveBreakdown, removeItem } from '../src/board/requirements-actions.js';
@@ -67,10 +68,22 @@ describe('approving a run from the tracker', () => {
     // S-2 needs S-1: it waits until S-1 merges.
     expect(turn!.started).toHaveLength(3);
     expect(ticketOf(b, 'S-2')).toBeUndefined();
+    // Named by the tracker, as Start on the Backlog names it (ADR-001): AB-123, not the board's next number.
+    expect(ticketOf(b, 'S-1')).toBe('AB-123');
     const t = readTicket(e.bp, ticketOf(b, 'S-1')!)!;
     expect(t).toMatchObject({ track: 'auto', source: { type: 'azure', id: '123', ref: 'AB#123' } });
     expect(t.ask).toContain('As a guest, I want to search free rooms');
     expect(t.ask).toContain(`From AB#120 Booking › Search › AB#123, on Azure DevOps, built with ${b.id}.`);
+  });
+
+  it('takes the board\'s next number when the tracker\'s name is taken by a ticket that is gone', async () => {
+    const b = await ready();
+    approveBreakdown(e.bp, b.id);
+    createTicket(e.bp, { id: 'AB-123', title: 'An old story', ask: 'x' });
+    updateTicket(e.bp, 'AB-123', (t) => (t.deleting = { at: new Date().toISOString(), by: 'Momen' }));
+    await fillBuildQueue(e.bp, room());
+    expect(ticketOf(b, 'S-1')).toMatch(/^[A-Z]+-\d+$/);
+    expect(ticketOf(b, 'S-1')).not.toBe('AB-123');
   });
 
   it('has nothing to send: its items are in the tracker already', async () => {

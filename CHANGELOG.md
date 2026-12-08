@@ -167,6 +167,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whom ("Edited 10 minutes ago by AI Designer for Sara"). Cards are sorted by last edit, newest first, and a click
   opens the sketch. A picture that is not ready yet shows a plain placeholder. The sample board has three sketches.
 
+## [1.3.44] — 2026-12-03
+
+### Changed
+
+- **Stories from Build all carry the tracker's name.** A story a run starts is named by the tracker, such as GH-4,
+  AB-2014 or PAY-40, as Start on the Backlog names it, instead of the project's own next number (SET-1). When an old
+  ticket on the board already has that name, the new one takes the board's own number.
+
+## [1.3.43] — 2026-12-03
+
+### Fixed
+
+- **The screenshot browser installs on Windows.** squad-kit ran npm and Node through cmd.exe without quotes, so a space
+  in a path (Node in C:\Program Files, or a home folder with a space) split the command, and setup failed with
+  "'C:\Program' is not recognized". npm now runs as its own script with the same Node, and neither step uses a shell.
+  Fixes #49.
+
+- **When the screenshot browser cannot be set up, the card says why.** Only a download that did not get through (no
+  connection, a proxy, the server's trouble, or too slow) asks you to check the internet connection and try again. When
+  a program it needs cannot even start, the card says trying again will not help; anything else points to the details.
+  Fixes #50.
+
+- **Add project gives a folder its own repository when the home folder is a git repository.** A folder under a git
+  repository at the home folder or above it was set up on that repository: its branch, and even its first commit. Now
+  it gets a repository of its own, as New project does, a workspace of separate repositories stays a workspace, and the
+  folder preview no longer calls it part of a bigger project.
+
+- A "done when" proved by a Vitest test is shown as met again when Vitest prints the failing test with its line and
+  column ("test/a.test.ts:418:3 > …"): the proof no longer says the test "did not run to its own check" on main.
+  Fixes #42.
+
+- **New project works when the home folder is a git repository.** A git repository at the home folder or above it (a
+  git init run there by mistake) no longer blocks every place under it: the new project gets its own repository, as
+  usual. A place inside another project's repository is still refused, and the message now names that repository's
+  folder. Fixes #43.
+
+- **The Contribute page loads when your board works from a branch that is only on your copy.** With a base such as
+  studio that AzmSquad/Squad-Kit does not have, "Up to date" now says the branch is only on your copy, with nothing to
+  compare it with, and Bring it up to date says there is nothing to bring in and changes nothing. If GitHub fails while
+  checking "Up to date", only that item says so, with GitHub's reason: the rest of the page still shows. Fixes #44.
+
 ## [1.3.42] — 2026-11-25
 
 ### Added

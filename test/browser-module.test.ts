@@ -17,6 +17,7 @@ const { BrowserSetupError, StepFailure } = await import('../src/modules/browser/
 const { findPortVariables, appPortVariables } = await import('../src/engine/port-vars.js');
 const { startApp } = await import('../src/engine/checks.js');
 const S = await import('../src/engine/shots.js');
+const W = await import('../src/engine/browser-setup-words.js');
 const P = await import('../src/engine/prompts.js');
 
 let tmp: string;
@@ -30,7 +31,7 @@ describe("squad-kit's own Playwright", () => {
     const dir = path.join(tmp, 'tools', 'playwright');
     const installs: string[] = [];
     const run = async (_file: string, args: string[], o: { cwd: string }) => {
-      installs.push(args[1]!);
+      installs.push(args.find((a) => a.startsWith('playwright-core@'))!);
       await new Promise((r) => setTimeout(r, 50));
       const pkg = path.join(o.cwd, 'node_modules', 'playwright-core');
       fs.mkdirSync(pkg, { recursive: true });
@@ -155,8 +156,10 @@ describe("the browser's first setup", () => {
     const was = process.env.PLAYWRIGHT_BROWSERS_PATH;
     process.env.PLAYWRIGHT_BROWSERS_PATH = cache;
     const ran: string[] = [];
-    const run = async (_file: string, args: string[], o: { cwd: string }) => {
-      if (args[0] === 'install' && args[1]?.startsWith('playwright-core@')) {
+    const shells: unknown[] = [];
+    const run = async (_file: string, args: string[], o: { cwd: string; shell?: true }) => {
+      shells.push(o.shell);
+      if (args.some((a) => a.startsWith('playwright-core@'))) {
         ran.push('npm');
         fakeInstall(o.cwd);
       } else {
@@ -171,6 +174,8 @@ describe("the browser's first setup", () => {
       const said: string[] = [];
       await preparePlaywright({ dir, run, onLine: (t) => said.push(t) });
       expect(ran).toEqual(['npm', 'chromium']);
+      // Neither step goes through a shell, so a space in a path never splits it (#49).
+      expect(shells).toEqual([undefined, undefined]);
       expect(said).toEqual([SETTING_UP]);
       expect(SETTING_UP).toBe("Setting up squad-kit's screenshot browser. This happens only once.");
       // Another squad-kit folder on this computer with Playwright in it finds Chromium there: nothing runs, nothing is said.
@@ -190,7 +195,9 @@ describe("the browser's first setup", () => {
 describe('the words a project manager reads', () => {
   it('are plain, and what reached people on two real tickets is not', () => {
     const words = [
-      S.NO_BROWSER,
+      W.BROWSER_OFFLINE,
+      W.BROWSER_CANT_START,
+      W.NO_BROWSER,
       S.failureWords({ action: 'click', target: { css: '#save' } }, new StepFailure('missing', 'x')).plain,
       S.failureWords(null, new Error('page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8001/')).plain,
       ...(['missing', 'hidden', 'disabled', 'option', 'blocked', 'timeout', 'closed', 'other'] as const).map((k) => S.failureWords({ action: 'click', target: { role: 'button', name: 'Save' } }, new StepFailure(k, 'x')).plain),

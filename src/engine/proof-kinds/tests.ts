@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { TestProof } from '../../board/proof-rows.js';
 import { scrubSecrets } from '../../core/scrub.js';
 import { tail, testCount, type CommandResult } from '../checks.js';
-import { failedTests, fileAlone, wholeNamePattern } from '../failed-tests.js';
+import { failedTests, fileAlone, slashed, wholeNamePattern } from '../failed-tests.js';
 
 /**
  * The Test proof: the one test that proves a "done when", run by squad-kit on main's code (with the story's test file
@@ -44,7 +44,7 @@ export function cleanNamed(raw: unknown, dir: string, lines: number[], changed?:
   for (const x of Array.isArray(list) ? list : []) {
     const o = (x ?? {}) as Record<string, unknown>;
     const n = Number(o.criterion);
-    const said = typeof o.file === 'string' ? path.normalize(o.file.trim()).replace(/^\.\//, '') : '';
+    const said = typeof o.file === 'string' ? slashed(o.file.trim()).replace(/^\.\//, '') : '';
     // A path from the copy's root when the project is a folder in it ("project/tests/a.test.ts"): that story file.
     const file = changed && !changed.includes(said) ? ([...changed].sort((a, b) => b.length - a.length).find((f) => said.endsWith(`/${f}`)) ?? said) : said;
     if (!lines.includes(n) || out.some((t) => t.criterion === n) || !file || file.startsWith('..') || path.isAbsolute(file) || !fs.existsSync(path.join(dir, file))) continue;

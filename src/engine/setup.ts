@@ -8,7 +8,8 @@ import { SQUAD_DIR, buildPaths, type SquadPaths, isOwnFolder } from '../core/pat
 import { openBoard } from '../board/move.js';
 import type { BoardMeta } from '../board/types.js';
 import { AI_TOOLS } from '../modules/registry.js';
-import { currentBranch, ensureRepo, gitEnv, isRepo, remotes } from './git.js';
+import { currentBranch, ensureRepo, git, gitEnv, isRepo, remotes } from './git.js';
+import { inProjectRepo, projectRepoTop } from './home-repo.js';
 import { workspaceRepos } from './repos.js';
 import { gitFirstName } from './git-name.js';
 import { projectRoot } from './live.js';
@@ -147,8 +148,14 @@ export function ensureLiveBoard(bp: BoardPaths, projectName: string): BoardSetup
     const here = `This computer: new for this project. The board comes from .squad/: ${n} ${n === 1 ? 'ticket' : 'tickets'} and ${d} ${d === 1 ? 'decision' : 'decisions'}. Agent chats, live progress and screenshots stay on the computer they ran on`;
     return { bp, did: [...(fresh ? [here] : []), ...pickedUpLines(picked)] };
   }
+  // A repo at the home folder or above it holds this folder too, but it is not the project's: a one-repo project gets a
+  // repo of its own first, so nothing lands in that one.
+  const homeRepo = isRepo(root) && !projectRepoTop(root);
+  if (homeRepo && !workspaceRepos(root).length) git(root, ['init', '-b', 'main']);
+  // From here on only the project's own repo counts: a workspace under a repo at the home folder has none.
+  const ownRepo = inProjectRepo(root);
   // A fresh clone of a project that has not released yet: its settings came with a pushed ticket branch.
-  const from = isRepo(root) ? projectFromPushed(bp.squadDir) : null;
+  const from = ownRepo ? projectFromPushed(bp.squadDir) : null;
   if (from && boardExists(boardPaths(bp.squadDir))) {
     const next = ensureLiveBoard(boardPaths(bp.squadDir), projectName);
     return { bp: next.bp, did: [`Project files: the settings, rules and knowledge came from the pushed branch ${from}`, ...next.did] };
@@ -157,8 +164,9 @@ export function ensureLiveBoard(bp: BoardPaths, projectName: string): BoardSetup
   const started = Date.now();
   // A workspace of separate code repos needs no repo of its own, and one it has stays as it is; a plain folder becomes one.
   const nested = workspaceRepos(root);
-  const hadRepo = isRepo(root);
-  const hadFiles = fs.readdirSync(root).some((f) => f !== SQUAD_DIR);
+  const hadRepo = ownRepo && !homeRepo;
+  // A repo's own .git is not the project's files: a new project's folder holds only that (new-project.ts), and is empty.
+  const hadFiles = fs.readdirSync(root).some((f) => f !== SQUAD_DIR && f !== '.git');
   // squad-kit 0.x kept stories and plans in .squad/; they stay where they are.
   const older = ['stories', 'plans'].some((d) => fs.existsSync(path.join(bp.squadDir, d)));
   const kind: FolderKind = older ? 'older' : nested.length ? 'repos' : hadRepo ? (hadFiles ? 'repo' : 'empty') : hadFiles ? 'files' : 'empty';
@@ -206,7 +214,7 @@ export function ensureLiveBoard(bp: BoardPaths, projectName: string): BoardSetup
     map: [],
     lessons: [],
     commands: {},
-    git: { base: currentBranch(root), remote: remotes(root)[0] ?? '' },
+    git: ownRepo ? { base: currentBranch(root), remote: remotes(root)[0] ?? '' } : { base: 'main', remote: '' },
     ...(nested.length ? { repos: nested } : {}),
     scan: { status: 'pending' },
     parallel: 2,

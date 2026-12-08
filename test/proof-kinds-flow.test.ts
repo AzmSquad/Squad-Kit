@@ -121,6 +121,11 @@ describe('a Test line: it must fail on main and pass now', () => {
     expect(judgeTest(each, run(true), run(false, FAILED('refuses a price of 5'))).proof?.before).toBe('unknown');
     // Run by its file and line, Vitest names the file with the line: still that very test.
     expect(judgeTest(t, run(true), run(false, FAILED().replace('booking.test.ts >', 'booking.test.ts:1 >'))).proof?.before).toBe('failed');
+    // Vitest 4 prints the column after the line: still that very test, and met (#42).
+    expect(judgeTest(t, run(true), run(false, FAILED().replace('booking.test.ts >', 'booking.test.ts:418:3 >')))).toMatchObject({ shows: 'met', proof: { before: 'failed', after: 'passed' } });
+    const grouped = { ...t, file: 'test/a.test.ts', name: 'Group > one test' };
+    const mainSaid = ' FAIL  test/a.test.ts:418:3 > Group > one test\nAssertionError: expected true to be false\n Test Files  1 failed (1)\n      Tests  1 failed (1)';
+    expect(judgeTest(grouped, run(true), run(false, mainSaid))).toMatchObject({ shows: 'met', why: '', proof: { before: 'failed', after: 'passed' } });
     // The name is matched whole: a longer test name with the same end is not this test.
     expect(judgeTest(t, run(true), run(false, FAILED('also frees an unpaid slot'))).proof?.before).toBe('unknown');
     // On the story's code, a run that ran no test passes nothing, and says so.
