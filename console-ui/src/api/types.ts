@@ -124,12 +124,33 @@ export interface SpecChange {
 }
 
 export interface PlanPart {
-  part: 'story' | 'criterion' | 'decision' | 'step';
+  part: 'story' | 'criterion' | 'decision' | 'step' | 'mockup';
   index?: number;
+}
+
+/** The element under a pin, as the mockup page saw it (server: api/mockup.ts). */
+export interface PinElement {
+  tag: string;
+  text?: string;
+  role?: string;
+  area?: string;
+  id?: string;
+  path?: string;
+}
+
+/** A numbered pin on the mockup. Places are percents, 0 to 100. */
+export interface MockupPin {
+  n: number;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  el: PinElement;
 }
 
 export interface PlanComment extends PlanPart {
   text: string;
+  pin?: MockupPin;
 }
 
 export interface PlanSnapshot {

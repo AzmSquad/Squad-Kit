@@ -14,6 +14,7 @@ import { DependsLine } from '../../components/Depends';
 import { useDraft } from '../../lib/drafts';
 import { detect, langProps, typedDir } from '../../lib/lang';
 import { KindPick } from '../../components/proof/KindPick';
+import { isPin, usePins } from '../../components/MockupPins';
 
 /* ── Plan ──────────────────────────────────────────────── */
 
@@ -96,7 +97,7 @@ export function PlanBody({ t, review }: { t: Ticket; review?: Review }) {
       {t.mockup && t.work && (
         <>
           <div className="lbl">How it will look</div>
-          <Mockup ticket={t.id} file={t.mockup} title={`${t.title}: mockup`} />
+          <PlanMockup t={t} file={t.mockup} title={`${t.title}: mockup`} review={review} />
         </>
       )}
       {t.work && (
@@ -128,12 +129,19 @@ export function PlanBody({ t, review }: { t: Ticket; review?: Review }) {
   );
 }
 
+/** The design's mockup under "How it will look": Comment pins numbered notes on it while the design waits (BUG-4.1). */
+function PlanMockup({ t, file, title, review }: { t: Ticket; file: string; title: string; review?: Review }) {
+  const pins = usePins(t, review);
+  return <Mockup ticket={t.id} file={file} title={title} pins={pins.canComment || pins.sent.length ? pins : undefined} />;
+}
+
 /**
  * Full track: the spec (the what) and then the design (the how), each approved on its own. Express: one plan.
  * Reviewed like a document: comment on any part or edit it, send every comment back at once, or start over.
  */
 export function PlanPanel({ t }: { t: Ticket }) {
   const act = useAct();
+  const { toast } = usePrefs();
   // Comments and the note stay until sent. A spec and the design after it each have their own.
   const place = `plan-${t.waiting?.kind ?? 'plan'}`;
   const [mode, setMode, clearMode] = useDraft<'change' | 'over' | null>(t.id, `${place}-mode`, null);
@@ -153,6 +161,7 @@ export function PlanPanel({ t }: { t: Ticket }) {
     comments,
     add: (c) => setComments((cs) => [...cs, c]),
     remove: (i) => setComments((cs) => cs.filter((_, k) => k !== i)),
+    update: (fn) => setComments(fn),
     canEdit: (p) => (spec ? p.part === 'story' || p.part === 'criterion' : p.part === 'step' || (!design && (p.part === 'story' || p.part === 'criterion'))),
   };
   const send = () =>
@@ -160,6 +169,16 @@ export function PlanPanel({ t }: { t: Ticket }) {
       ? act.mutate({ path: `/api/v1/tickets/${t.id}/plan/start-over`, body: { direction: note }, done: `Starting over. ${who[0]!.toUpperCase()}${who.slice(1)} writes it again.` }, { onSuccess: sent })
       : act.mutate({ path: `/api/v1/tickets/${t.id}/change`, body: { text: note }, done: `Sent to ${who}.` }, { onSuccess: sent });
   const n = comments.length;
+  const pinned = comments.filter(isPin);
+  const sendBack = () => {
+    // A pin needs its note: the Architect gets the place, and the words say what to change there.
+    const bare = pinned.find((c) => !c.text.trim());
+    if (bare) return toast(`Write a note for pin ${bare.pin.n} or remove it.`, 'err');
+    act.mutate(
+      { path: `/api/v1/tickets/${t.id}/plan/send-back`, body: { comments: comments.map((c) => (isPin(c) ? { ...c, text: c.text.trim() } : c)) }, done: `Sent back to ${who} with ${n} ${n === 1 ? 'comment' : 'comments'}.` },
+      { onSuccess: sent },
+    );
+  };
   return (
     <>
       <div className="db">
@@ -200,16 +219,7 @@ export function PlanPanel({ t }: { t: Ticket }) {
       ) : (
         <div className="df">
           {n > 0 ? (
-            <button
-              className="btn pri"
-              disabled={act.isPending}
-              onClick={() =>
-                act.mutate(
-                  { path: `/api/v1/tickets/${t.id}/plan/send-back`, body: { comments }, done: `Sent back to ${who} with ${n} ${n === 1 ? 'comment' : 'comments'}.` },
-                  { onSuccess: sent },
-                )
-              }
-            >
+            <button className="btn pri" disabled={act.isPending} onClick={sendBack}>
               <Send size={15} /> Send back ({n})
             </button>
           ) : (
@@ -234,7 +244,8 @@ export function PlanPanel({ t }: { t: Ticket }) {
           <button className="btn quiet" onClick={() => setMode('over')}>Start over</button>
           <button className="btn quiet" onClick={() => setAskDev(true)}>Ask a developer</button>
           <span className="grow" />
-          <Cmd text={n > 0 ? `squad send-back ${t.id} ${comments.map((c) => shellQuote(`${partName(c)}: ${c.text}`)).join(' ')}` : `squad approve ${t.id}`} />
+          {/* Pins are made by clicking the mockup: the terminal has no way to send them. */}
+          {pinned.length === 0 && <Cmd text={n > 0 ? `squad send-back ${t.id} ${comments.map((c) => shellQuote(`${partName(c)}: ${c.text}`)).join(' ')}` : `squad approve ${t.id}`} />}
         </div>
       )}
       {askDev && <AskDeveloper t={t} onClose={() => setAskDev(false)} />}
