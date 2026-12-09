@@ -13,6 +13,8 @@ export interface Review {
   comments: PlanComment[];
   add(c: PlanComment): void;
   remove(i: number): void;
+  /** Change the whole list at once: the pins on the mockup number themselves again when one goes. */
+  update(fn: (cs: PlanComment[]) => PlanComment[]): void;
   canEdit(p: PlanPart): boolean;
 }
 
@@ -143,7 +145,7 @@ export function WhatChanged({ t }: { t: Ticket }) {
             <div className="sentlist">
               Your comments:{' '}
               {t.planReview!.sent!.map((c, i) => (
-                <Written key={i} text={`“${c.text}”`} />
+                <Written key={i} text={c.part === 'mockup' && c.pin ? `Pin ${c.pin.n} on the mockup: “${c.text}”` : `“${c.text}”`} />
               ))}
             </div>
           )}

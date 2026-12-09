@@ -84,6 +84,8 @@ const EXCUSED: Record<string, string> = {
   'shots.ts:MAX_STEPS': 'Clicks before one picture. More is a call in the wrong shape, and MISTAKES_TO_STOP is on the page.',
   'shots.ts:MAX_PAUSE_MS': 'One pause on a page, inside one picture.',
   'shots.ts:MAX_NAME': 'The length of one field in a call.',
+  'mockup-pins.ts:MAX_PINS': 'How many pins one Send back on a mockup may carry. More is data in the wrong shape, refused with plain words.',
+  'mockup-pins.ts:MAX_NOTE': "The length of one pin's note. A longer one is refused with plain words, and nothing else stops.",
   'shots.ts:MAX_PAGE': 'The length of one field in a call.',
   'shots.ts:MAX_VALUE': 'The length of one field in a call.',
   'window.ts:MAX_ONLY': 'The length of one field in a call.',

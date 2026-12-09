@@ -1,5 +1,5 @@
 {
-  "console-ui/src/api/types.ts": 1408,
+  "console-ui/src/api/types.ts": 1401,
   "console-ui/src/components/BreakdownDialogs.tsx": 823,
   "console-ui/src/components/BreakdownTree.tsx": 854,
   "console-ui/src/components/Usage.tsx": 616,
@@ -16,7 +16,7 @@
   "src/board/requirements-text.ts": 695,
   "src/board/requirements.ts": 793,
   "src/board/store.ts": 946,
-  "src/board/types.ts": 1301,
+  "src/board/types.ts": 1291,
   "src/cli.ts": 889,
   "src/commands/board.ts": 1249,
   "src/commands/doctor-engine.ts": 991,

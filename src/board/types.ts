@@ -5,6 +5,8 @@ import type { OffScreen, ProofShot } from './proof-rows.js';
 import type { TicketReview } from './review-types.js';
 import type { TicketContribution } from './contribution-types.js';
 import type { PrCheck } from './pr-check-types.js';
+import type { PlanComment, PlanPart } from './plan-comment-types.js';
+export type { MockupPin, PinElement, PlanComment, PlanPart } from './plan-comment-types.js';
 
 /** The 7 stages a ticket moves through. `done` means released and off the board. */
 export type Stage = 'tickets' | 'specs' | 'implement' | 'test' | 'review' | 'release' | 'bugs' | 'done';
@@ -63,16 +65,6 @@ export interface Criterion {
   then: string;
   /** How this line is proved (board/proof-kind.ts). Old specs have none. */
   proof?: CriterionProof;
-}
-
-/** A part of a spec or design the person can point at. `index` counts from 0 for criteria and steps. */
-export interface PlanPart {
-  part: 'story' | 'criterion' | 'decision' | 'step';
-  index?: number;
-}
-
-export interface PlanComment extends PlanPart {
-  text: string;
 }
 
 /** The person's own wording for a part. It wins over a rewrite. */
