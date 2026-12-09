@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { startCommand } from '../../core/start-command.js';
 import { StepFailure, type BrowserStep, type BrowserTarget } from '../browser/types.js';
 import { PhoneError } from '../phone/types.js';
 import { isPhoneMove, type PhoneDriver, type PhoneDriverModule, type PhoneDriverStart, type PhoneMove } from '../phone-driver/types.js';
@@ -220,8 +221,10 @@ export function failureOf(text: string): StepFailure {
  */
 export type MaestroSpawn = (binary: string, args: string[], env: NodeJS.ProcessEnv) => { child: ChildProcess; stop(): void | Promise<void> };
 
+// Maestro is maestro.bat on Windows, which Node starts only through cmd.exe (#52).
 const realSpawn: MaestroSpawn = (binary, args, env) => {
-  const child = spawn(binary, args, { env, stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
+  const start = startCommand(binary, args, { env });
+  const child = spawn(start.file, start.args, { env, shell: start.shell, stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
   return { child, stop: () => stopChild(child) };
 };
 
@@ -334,6 +337,14 @@ class Mcp {
 type ToolAnswer = { content?: { type?: string; text?: string }[]; isError?: boolean };
 const textOf = (a: ToolAnswer) => (a.content ?? []).map((c) => c.text ?? '').join('\n');
 
+/**
+ * Maestro's home as a Java option. Its start script puts MAESTRO_OPTS on Java's line unquoted, so a home with a space
+ * (C:\Users\Ana Lima) goes in double quotes, which maestro.bat and the shell script both take off (#52).
+ */
+export function homeOption(home: string): string {
+  return /\s/.test(home) ? `"-Duser.home=${home}"` : `-Duser.home=${home}`;
+}
+
 /** Starts Maestro in MCP mode for one device. */
 export async function openMaestro(o: PhoneDriverStart, spawnIt: MaestroSpawn = realSpawn): Promise<PhoneDriver> {
   if (!fs.existsSync(o.binary)) throw new PhoneError("squad-kit could not find Maestro, which taps through the app.", `${o.binary} is not there`);
@@ -347,7 +358,7 @@ export async function openMaestro(o: PhoneDriverStart, spawnIt: MaestroSpawn = r
     // Its box about its own analysis service stays out of what it prints.
     MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true',
     // Its home folder is squad-kit's: what it keeps (its helpers on the phone, logs) never goes to ~/.maestro.
-    MAESTRO_OPTS: `${process.env.MAESTRO_OPTS ? `${process.env.MAESTRO_OPTS} ` : ''}-Duser.home=${home}`,
+    MAESTRO_OPTS: `${process.env.MAESTRO_OPTS ? `${process.env.MAESTRO_OPTS} ` : ''}${homeOption(home)}`,
     ...(o.javaHome ? { JAVA_HOME: o.javaHome } : {}),
     // What the phone needs to be reached: an Android phone's SDK and adb keys, in squad-kit's folder.
     ...o.env,
