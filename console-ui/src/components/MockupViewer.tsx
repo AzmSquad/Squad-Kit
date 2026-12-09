@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { Written } from './ui';
+import { CommentButton, PinNotes, pinHint, useFramePins, type PinsCtl } from './MockupPins';
 import '../styles/design-preview.css';
 
 /** The signed link a mockup runs at: no board token in it, and a sealed policy on the page it serves. */
@@ -20,12 +21,14 @@ export function useMockupLink(ticket: string, file: string) {
  * over the page, its popups and their heads. It opens at the page's top level, so a popup or a card that moves or
  * clips what is inside it (a transform, an overflow) can never hold it. Close or Esc shuts it, also after a click into
  * the mockup, Tab stays inside it, and `opener`, the button that opened it, has the focus back: Safari never focuses a
- * button it clicks. It shows only: the card keeps Approve, for the person to press.
+ * button it clicks. It shows only: the card keeps Approve, for the person to press. `pins`: the design in review offers
+ * Comment here too, and the note boxes of its pins sit under the mockup.
  */
-export function MockupViewer({ ticket, file, title, opener, onClose }: { ticket: string; file: string; title: string; opener: HTMLElement | null; onClose(): void }) {
+export function MockupViewer({ ticket, file, title, opener, onClose, pins }: { ticket: string; file: string; title: string; opener: HTMLElement | null; onClose(): void; pins?: PinsCtl }) {
   const link = useMockupLink(ticket, file);
   const close = useRef<HTMLButtonElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
+  useFramePins(frame, pins);
   useEffect(() => {
     const back = opener ?? (document.activeElement as HTMLElement | null);
     close.current?.focus();
@@ -58,7 +61,8 @@ export function MockupViewer({ ticket, file, title, opener, onClose }: { ticket:
       <div className="mockview" role="dialog" aria-modal="true" aria-label={title}>
         <header>
           <Written as="h3" text={title} />
-          <span className="mockview-hint">Click around, it is only a picture of the idea</span>
+          <span className="mockview-hint">{pinHint(pins) ?? 'Click around, it is only a picture of the idea'}</span>
+          {pins && <CommentButton pins={pins} />}
           <button ref={close} className="iconbtn" onClick={onClose} aria-label="Close" title="Close (Esc)">
             <X size={16} />
           </button>
@@ -68,6 +72,7 @@ export function MockupViewer({ ticket, file, title, opener, onClose }: { ticket:
         ) : (
           <iframe ref={frame} className="mockview-frame" title={title} sandbox="allow-scripts" src={link.data?.url ?? 'about:blank'} />
         )}
+        {pins && <PinNotes pins={pins} />}
       </div>
       <span className="mockview-guard" tabIndex={0} onFocus={() => close.current?.focus()} />
     </div>,

@@ -6,10 +6,11 @@ import { BoardActionError } from './errors.js';
 import { SPEC_CHANGED } from './change.js';
 import { keepProof } from '../proof-lock.js';
 import { hasAppToStart } from '../apps.js';
+import { cleanPinComments, pinText } from '../mockup-pins.js';
 
 /* ── Review a plan like a document ─────────────────────── */
 
-const PART_NAME = { story: 'the story', criterion: 'done when', decision: 'the decision', step: 'step' } as const;
+const PART_NAME = { story: 'the story', criterion: 'done when', decision: 'the decision', step: 'step', mockup: 'the mockup' } as const;
 
 function partLabel(p: PlanPart): string {
   return p.part === 'criterion' || p.part === 'step' ? `${PART_NAME[p.part]} ${(p.index ?? 0) + 1}` : PART_NAME[p.part];
@@ -20,6 +21,7 @@ function partText(t: Ticket, p: PlanPart): string {
   if (p.part === 'story') return t.story ?? '';
   if (p.part === 'decision') return t.decision ? `${t.decision.title}. ${t.decision.why}` : '';
   if (p.part === 'criterion') return t.criteria?.[p.index ?? 0] ? criterionText(t.criteria[p.index ?? 0]!) : '';
+  if (p.part === 'mockup') return '';
   return t.steps?.[p.index ?? 0]?.title ?? '';
 }
 
@@ -76,13 +78,16 @@ export function editPlan(bp: BoardPaths, id: string, edit: PlanEdit): Ticket {
 /** The comments and edits, written for the agent that rewrites. */
 export function reviewText(t: Ticket, comments: PlanComment[]): string {
   const lines = comments.map((c) => {
+    if (c.part === 'mockup' && c.pin) return `- ${pinText(c.pin)}: ${c.text.trim()}`;
     const quote = partText(t, c);
     return `- On ${partLabel(c)}${quote ? ` ("${quote.slice(0, 200)}")` : ''}: ${c.text.trim()}`;
   });
   const edits = (t.planReview?.edits ?? []).map((e) => `- ${partLabel(e)}: "${e.part === 'criterion' && e.criterion ? criterionText(e.criterion) : (e.text ?? '')}"`);
+  const pinned = comments.some((c) => c.part === 'mockup' && c.pin);
   return [
     'The person reviewed it and left these comments:',
     ...lines,
+    ...(pinned ? ['The pins are places the person clicked on your mockup. Keep the ids and words of elements you do not change, so their pins land on the same places on the new mockup.'] : []),
     ...(edits.length ? ['They also rewrote these parts themselves. Keep their wording exactly:', ...edits] : []),
   ].join('\n');
 }
@@ -102,20 +107,25 @@ export function changeSummary(change: string | undefined): string {
   if (change.startsWith('Start over')) return 'started over with your new direction';
   if (change.startsWith(SPEC_CHANGED)) return 'for the change to the spec';
   if (change.includes('\n')) {
-    const n = change.split('\n').filter((l) => l.startsWith('- On ')).length;
+    const n = change.split('\n').filter((l) => l.startsWith('- On ') || /^- Pin \d+ on the mockup/.test(l)).length;
     return `with your ${n} ${n === 1 ? 'comment' : 'comments'}`;
   }
   return change;
 }
 
-/** Send back: every comment at once. The next version shows what changed. */
+/**
+ * Send back: every comment at once, the pins on the mockup with them (BUG-4.1). The next version shows what changed,
+ * and the pins stay on its mockup, marked as sent, until the design is approved.
+ */
 export function sendBack(bp: BoardPaths, id: string, comments: PlanComment[]): Ticket {
   const meta = readMeta(bp);
-  const clean = (comments ?? []).filter((c) => c?.text?.trim() && ['story', 'criterion', 'decision', 'step'].includes(c.part));
-  if (!clean.length) throw new BoardActionError('Add at least one comment first.');
+  const all = Array.isArray(comments) ? comments : [];
+  const clean = all.filter((c) => typeof c?.text === 'string' && c.text.trim() && ['story', 'criterion', 'decision', 'step'].includes(c.part));
+  if (!clean.length && !all.some((c) => c?.part === 'mockup')) throw new BoardActionError('Add at least one comment first.');
   return updateTicket(bp, id, (t) => {
     if (t.waiting?.kind !== 'spec' && t.waiting?.kind !== 'plan') throw new BoardActionError(`${t.id} has no spec or design waiting for you.`);
-    const sent = clean.map((c) => ({ part: c.part, ...(c.index !== undefined ? { index: c.index } : {}), text: c.text.trim() }));
+    const pins = cleanPinComments(all, t.waiting.kind === 'plan' && Boolean(t.mockup));
+    const sent: PlanComment[] = [...clean.map((c) => ({ part: c.part, ...(c.index !== undefined ? { index: c.index } : {}), text: c.text.trim() })), ...pins];
     const note = reviewText(t, sent);
     t.planReview = { ...t.planReview, before: planSnapshot(t), sent };
     addActivity(t, 'you', `Sent back with ${sent.length} ${sent.length === 1 ? 'comment' : 'comments'}`);

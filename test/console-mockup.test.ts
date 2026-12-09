@@ -8,7 +8,7 @@ import { buildPaths } from '../src/core/paths.js';
 import { startConsoleServer, type ConsoleServer } from '../src/console/server.js';
 import { boardPaths, updateTicket } from '../src/board/store.js';
 import { seedDemoBoard } from '../src/board/demo.js';
-import { MOCKUP_ESCAPE } from '../src/console/api/mockup.js';
+import { MOCKUP_ESCAPE, MOCKUP_PINS } from '../src/console/api/mockup.js';
 
 // Never spawn a real Claude login probe from a test (see console-server.test.ts).
 vi.mock('../src/planner/runtimes/auth-probe.js', async (importOriginal) => ({
@@ -57,6 +57,9 @@ describe('agent mockups', () => {
     // Esc inside the mockup closes the board's viewer: the page says so to its own frame, with no words of its own.
     expect(html.trimEnd().endsWith(MOCKUP_ESCAPE)).toBe(true);
     expect(MOCKUP_ESCAPE).toContain("parent.postMessage({squadKit:'mockup-escape'},'*')");
+    // Pins on the mockup (BUG-4.1): the page carries the small pin script too, before the Esc one.
+    expect(html).toContain(`${MOCKUP_PINS}\n${MOCKUP_ESCAPE}`);
+    expect(MOCKUP_PINS).toContain("send({squadKit:'mockup-ready'})");
     const csp = page.headers.get('content-security-policy')!;
     // The same sealed policy as before: only its own scripts, no network, no board origin.
     expect(csp).toBe("sandbox allow-scripts; default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src data:; frame-ancestors 'self'");

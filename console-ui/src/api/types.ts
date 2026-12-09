@@ -4,6 +4,8 @@ import type { Decided } from './requirements-types';
 import type { CriterionProof, OffScreen, ProofShot } from './proof-kind';
 import type { HarnessLead } from './lead-types';
 import type { ToolBlock } from './tools-types';
+import type { PlanComment, PlanPart } from './plan-comment-types';
+export type { MockupPin, PinElement, PlanComment, PlanPart } from './plan-comment-types';
 
 // Mirrors src/board/types.ts on the server. Keep the two in step.
 
@@ -121,15 +123,6 @@ export interface SpecChange {
   design?: { summary: string; before: string[]; steps: { title: string; change: 'same' | 'changed' | 'new' }[] };
   decided?: { by: string; at: string; approved: boolean; reason?: string; withdrawn?: boolean };
   error?: string;
-}
-
-export interface PlanPart {
-  part: 'story' | 'criterion' | 'decision' | 'step';
-  index?: number;
-}
-
-export interface PlanComment extends PlanPart {
-  text: string;
 }
 
 export interface PlanSnapshot {
