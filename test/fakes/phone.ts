@@ -91,6 +91,9 @@ export function fakeAndroid(o: { devices?: PhoneDevice[]; app?: AppOnPhone } = {
     async release() {
       f.calls.push('release');
     },
+    async reachComputer(id, ports) {
+      f.calls.push(`reverse ${id} ${ports.join(',')}`);
+    },
   };
   return f;
 }

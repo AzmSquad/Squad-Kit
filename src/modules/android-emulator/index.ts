@@ -544,6 +544,10 @@ export function androidEmulatorWith(o: AndroidSetup = {}): PhoneModule {
       if (r) await stopExact(id, r.pid, `emulator-${r.port}`);
       await startDevice(id, false, b.timeoutMs ?? o.bootMs ?? 300_000);
     },
+    async reachComputer(id, ports) {
+      // The phone's localhost:<port> leads to the same port on this computer, until the phone stops.
+      for (const p of ports) await adbOk(id, ['reverse', `tcp:${p}`, `tcp:${p}`], "squad-kit could not let the Android phone reach the project's server.", 15_000);
+    },
     async install(id, apk) {
       const serial = serialOf(exact(id));
       if (!serial) throw new PhoneError('squad-kit could not put the app on the Android phone.', `${id} is not running`);

@@ -163,6 +163,28 @@ describe("the phone's tools", () => {
     await w.close();
   });
 
+  it("on Android: the project's server ports lead back to this computer before each picture, once squad-kit started it (#58)", async () => {
+    h.phone = fakeAndroid();
+    const s = new PhoneSession({ cwd: tmp, kind: 'flutter', system: 'android', tools: { maestro: '/sk/maestro' }, app: path.join(tmp, 'app-debug.apk'), say: (t) => lines.push(t) });
+    await s.shoot({ page: '/' }, { deadline: Date.now() + 30_000, stepMs: 5000 });
+    // No server started: the phone is given nothing.
+    expect(h.phone.calls.filter((c) => c.startsWith('reverse'))).toEqual([]);
+    s.reach([8080, 8081, 8081, 0, 70_000]);
+    await s.shoot({ page: '/' }, { deadline: Date.now() + 30_000, stepMs: 5000 });
+    await s.shoot({ page: '/' }, { deadline: Date.now() + 30_000, stepMs: 5000 });
+    expect(h.phone.calls.filter((c) => c.startsWith('reverse'))).toEqual(['reverse squad-kit-android-phone 8080,8081', 'reverse squad-kit-android-phone 8080,8081']);
+    // Before the app opens, so its first call to the server already reaches it.
+    const calls = h.phone.calls;
+    expect(calls.lastIndexOf('reverse squad-kit-android-phone 8080,8081')).toBeLessThan(calls.lastIndexOf('launch squad-kit-android-phone dev.test.app en'));
+  });
+
+  it("a phone that shares the computer's network (the iPhone simulator) is given no ports (#58)", async () => {
+    const s = session();
+    s.reach([8080]);
+    await s.shoot({ page: '/' }, { deadline: Date.now() + 30_000, stepMs: 5000 });
+    expect(h.phone!.calls.some((c) => c.startsWith('reverse'))).toBe(false);
+  });
+
   it('takes a picture on the tablet in Arabic, saved with its device; each picture lists its device', async () => {
     const s = session();
     const w = windowWith(s);
