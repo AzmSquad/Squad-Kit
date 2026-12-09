@@ -105,6 +105,8 @@ svg.lucide { flex: none; }
 .nav.on svg { color: var(--accent); }
 .nav .badge { margin-left: auto; font-size: 11.5px; font-weight: 650; padding: 1px 7px; border-radius: 99px; background: var(--surface-2); color: var(--muted); }
 .nav .badge.you { background: var(--you); color: #1d1203; }
+/* New on an entry the person has not opened yet: Requirements, and Studio in a project never opened here (US-53). */
+.nav .badge.new { background: var(--accent-soft); color: var(--accent); }
 .side .grow { flex: 1; min-height: 16px; }
 .engines { padding: 12px 10px 10px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; color: var(--muted); }
 .engines .row { display: flex; align-items: center; justify-content: space-between; }
@@ -1324,3 +1326,383 @@ ul.ticketnotes .grow, .addnote .grow { flex: 1; }
   .wl-card { transition: none; }
   .wl-card:hover { transform: none; }
 }
+
+/* Studio: the Design systems tab's cards (US-33) */
+.ds-lead { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+.ds-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.ds-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 16px 18px; box-shadow: var(--card-shadow); display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ds-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ds-head h4 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -0.005em; overflow-wrap: anywhere; min-width: 0; }
+.ds-v { margin-left: auto; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.ds-colors { display: flex; gap: 6px; flex-wrap: wrap; }
+.ds-color { width: 28px; height: 28px; border-radius: 7px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
+.ds-used { font-size: 12.5px; color: var(--muted); }
+
+/* Studio: the Sketches tab's start page (US-05), the list of sketches and a sketch's workspace */
+/* The Studio's header (US-53): the title, then Sketches and Design systems as one segmented control. */
+.studio-top h1 { margin-right: 6px; }
+.studio-seg { flex: none; width: fit-content; }
+.studio-seg button { padding: 6px 14px; font-size: 13.5px; }
+/* US-60: New sketch at the row's other end. The row grows and wraps on a narrow window, so nothing overlaps. */
+.studio-top { height: auto; min-height: 64px; flex-wrap: wrap; row-gap: 10px; padding-top: 10px; padding-bottom: 10px; }
+.studio-top-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+/* US-07: the search box beside the tabs. */
+.studio-search { display: inline-flex; align-items: center; gap: 8px; flex: 0 1 340px; min-width: 180px; height: 34px; padding: 0 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px; color: var(--dim); }
+.studio-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.studio-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 13.5px; padding: 0; box-shadow: none; }
+/* A phone-sized window: New sketch goes on its own line under the tabs, lined up with their left edge. */
+@media (max-width: 760px) {
+  .studio-top-end { margin-left: 0; flex-basis: 100%; justify-content: flex-start; }
+}
+/* There the search box takes its own whole line too. */
+@media (max-width: 760px) { .studio-search { flex-basis: 100%; } }
+/* A tab that is Future (US-60, AB-185.1): faded, with the one Future pill beside its name, and it does not open. */
+.studio-seg button.studio-tab-future { display: inline-flex; align-items: center; gap: 7px; color: var(--dim); cursor: default; }
+.studio-seg button.studio-tab-future:hover { color: var(--dim); }
+.studio-tab-future .sk-future { margin-left: 0; }
+/* An empty tab: centred like the start page, with only its short message (US-53). */
+.studio-empty { max-width: 760px; margin: 48px auto 24px; text-align: center; }
+/* The start page and an empty tab centre across the whole content area, as in the prototype. */
+#studio-panel:has(> .sk-start), #studio-panel:has(> .studio-empty) { max-width: none; }
+.sk-start { max-width: 760px; margin: 48px auto 24px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; }
+.sk-kicker { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 3px 8px; }
+.sk-start h2 { margin: 6px 0 0; font-size: 26px; font-weight: 700; letter-spacing: -0.015em; }
+.sk-lead { margin: 0 0 10px; max-width: 560px; font-size: 14.5px; color: var(--muted); line-height: 1.5; }
+.sk-box { width: 100%; text-align: start; background: var(--surface); border: 1.5px solid var(--accent); border-radius: 16px; padding: 14px 14px 10px; box-shadow: 0 0 0 4px var(--accent-soft), var(--card-shadow); display: flex; flex-direction: column; gap: 10px; }
+.sk-box textarea { width: 100%; min-height: 72px; resize: vertical; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: 15px; line-height: 1.5; }
+.sk-box textarea:focus-visible { outline: none; }
+.sk-bar { display: flex; align-items: center; gap: 6px; }
+.sk-send { margin-left: auto; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--btn-bg); color: var(--btn-ink); }
+.sk-send:disabled { opacity: 0.35; cursor: default; }
+.sk-pics { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.sk-pics li { position: relative; width: 64px; height: 64px; border-radius: 9px; overflow: hidden; border: 1px solid var(--line); }
+.sk-pics img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sk-pic-x { position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, 0.6); color: #fff; }
+.sk-status { margin: 2px 0 0; }
+/* The start page's chips (US-08): design system, frames and variants, and the line of what a run makes. */
+.sk-follows { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 2px; }
+.sk-chips { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; font-size: 13px; color: var(--dim); }
+.sk-opt { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text); border: 1px solid var(--line); background: var(--surface); border-radius: 9px; padding: 5px 11px; }
+button.sk-opt:hover:not(:disabled) { border-color: var(--line-strong); }
+.sk-opt:disabled { opacity: 0.6; cursor: default; }
+.sk-opt-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.sk-frame.off { color: var(--dim); font-weight: 500; border-style: dashed; }
+.sk-frame[aria-disabled='true'] { cursor: not-allowed; }
+.sk-variants { padding: 2px 4px; gap: 4px; }
+.sk-variants button { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; color: var(--muted); }
+.sk-variants button:hover:not(:disabled) { background: var(--accent-soft); color: var(--text); }
+.sk-variants button:disabled { opacity: 0.35; cursor: default; }
+.sk-variants-n { font-variant-numeric: tabular-nums; min-width: 66px; text-align: center; }
+.sk-ds-pick { position: relative; }
+.sk-ds-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; min-width: 260px; text-align: start; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--card-shadow), 0 8px 24px rgba(0, 0, 0, 0.12); padding: 6px; display: flex; flex-direction: column; }
+.sk-ds-menu button { display: block; width: 100%; text-align: start; padding: 8px 10px; border-radius: 8px; font-size: 14px; color: var(--text); }
+.sk-ds-menu button:hover, .sk-ds-menu button[aria-checked='true'] { background: var(--accent-soft); }
+.sk-ds-more { font-size: 12.5px; color: var(--dim); }
+.sk-new { display: inline-flex; align-items: center; gap: 6px; }
+.sk-start-back { align-self: flex-start; }
+.sk-run { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sk-prompts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+.sk-chip { font-size: 13px; color: var(--muted); border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 13px; }
+.sk-chip:hover { color: var(--text); border-color: var(--line-strong); }
+.sk-from { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 16px; margin-top: 6px; font-size: 13px; color: var(--dim); }
+.sk-link { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.sk-link:hover:not(:disabled) { color: var(--text); }
+.sk-link:disabled { opacity: 0.5; cursor: not-allowed; }
+.sk-why { margin: 0; font-size: 12px; color: var(--dim); }
+.sk-ds { margin: 10px 0 0; font-size: 12.5px; color: var(--dim); }
+.sk-ds button { color: var(--accent); font-weight: 600; font-size: 12.5px; }
+.sk-ds button:hover { text-decoration: underline; }
+/* The Sketches home (US-06): a card per sketch, like the Design systems cards. The whole card is one link. */
+.sk-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px; }
+.sk-card { min-width: 0; }
+.sk-card-link { display: flex; flex-direction: column; height: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: var(--card-shadow); color: var(--text); text-decoration: none; }
+.sk-card-link:hover { border-color: var(--line-strong); }
+.sk-card-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sk-thumbs { display: flex; align-items: flex-end; justify-content: center; gap: 10px; height: 178px; padding: 14px 14px 0; background: var(--surface-2); border-bottom: 1px solid var(--line); overflow: hidden; }
+.sk-thumb { position: relative; flex: none; height: 150px; border-radius: 6px 6px 0 0; overflow: hidden; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+.sk-thumb.desktop { width: 240px; }
+.sk-thumb.mobile { border-radius: 10px 10px 0 0; }
+/* Drawn at full size, then made small; it takes no clicks, so a click anywhere opens the sketch. */
+.sk-thumb-frame { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: #fff; }
+.sk-thumb-wait { position: absolute; inset: 0; display: block; background: repeating-linear-gradient(135deg, var(--surface) 0 10px, var(--surface-2) 10px 20px); }
+.sk-card-body { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px 14px; min-width: 0; }
+.sk-card-name { font-size: 15px; font-weight: 650; letter-spacing: -0.005em; overflow-wrap: anywhere; }
+.sk-card-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--muted); }
+.sk-card-ds { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.sk-card-edited { font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
+/* US-07: a card found by its screens ends with a "Matches:" line, outside the card's main link but inside its frame. */
+.sk-card.has-matches { display: flex; flex-direction: column; border-radius: 12px; box-shadow: var(--card-shadow); }
+.sk-card.has-matches .sk-card-link { flex: 1; height: auto; border-bottom: 0; border-radius: 12px 12px 0 0; box-shadow: none; }
+.sk-card-matches { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 0 16px 14px; background: var(--surface); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 12px 12px; font-size: 12.5px; color: var(--muted); }
+.sk-card-match { color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
+.sk-card-match:hover { text-decoration: underline; }
+/* "No match", and the design system filter above the cards. */
+.sk-no-match { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.sk-no-match-title { margin: 0; font-size: 17px; font-weight: 650; }
+.sk-no-match .btn { margin-top: 8px; }
+.sk-filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.sk-filter { width: fit-content; max-width: 100%; overflow-x: auto; }
+/* On a phone a card is narrower than both pictures side by side: they are drawn a little smaller, whole. */
+@media (max-width: 520px) { .sk-thumbs { zoom: 0.82; } }
+.sk-back { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); }
+.sk-back:hover { color: var(--text); }
+.sk-chat { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; max-width: 720px; }
+.sk-msg { align-self: flex-end; max-width: 85%; background: var(--accent-soft); border-radius: 14px; padding: 10px 14px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sk-msg.designer { align-self: flex-start; background: var(--surface); border: 1px solid var(--line); }
+.sk-msg .sk-pics { margin-top: 8px; }
+.sk-msg .sk-pics li { width: 120px; height: 90px; }
+
+/* ── The chat with the AI Designer, beside a sketch or a design system (US-52) ── */
+/* The chat's column follows its saved width (US-64, --chat-w), within 280 and 560 px and never more than half the page. */
+.ws { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(280px, min(var(--chat-w, 340px), 50%), 560px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.ws > .dc { grid-area: 1 / 1; }
+.ws > .ws-main { grid-area: 1 / 2; }
+/* The chat hidden, or Prototype: the screen takes the whole width. The chat keeps running out of sight. */
+.ws.chat-off, .ws.proto { grid-template-columns: minmax(0, 1fr); }
+.ws.chat-off > .dc, .ws.proto > .dc { display: none; }
+.ws.chat-off > .ws-main, .ws.proto > .ws-main { grid-area: 1 / 1; }
+/* A phone: the chat and the screen one under the other, as before; no line, no hide or show. */
+@media (max-width: 760px) {
+  .ws { display: flex; flex-direction: column; overflow-y: auto; }
+  .ws > .dc { flex: none; height: min(70vh, 600px); border-right: 0; border-bottom: 1px solid var(--line); }
+  .ws.chat-off:not(.proto) > .dc { display: flex; }
+  .ws > .ws-main { flex: none; min-height: 80vh; }
+  .ws.proto > .ws-main { flex: 1; }
+  .ws .ws-sep, .ws .ws-show, .ws .dc-hide { display: none; }
+}
+.dc { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--surface); }
+.dc-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.dc-avatar { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: #b4237a; background: rgba(180, 35, 122, 0.09); flex: none; }
+.dc-who { display: flex; flex-direction: column; min-width: 0; }
+.dc-who strong { font-size: 14px; font-weight: 650; }
+.dc-at { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+/* Hide chat, where the "Your turn" label was (US-64). */
+.dc-hide { margin-left: auto; flex: none; width: 30px; height: 30px; border-color: transparent; }
+.dc-hide:hover { background: var(--surface-2); }
+.dc-convos { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+.dc-convos select { flex: 1; min-width: 0; font: inherit; font-size: 12.5px; color: var(--text); background: var(--surface-2); border: 0; border-radius: 7px; padding: 5px 8px; }
+.dc-new { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.dc-new:hover:not(:disabled) { color: var(--text); }
+.dc-new:disabled { opacity: 0.45; cursor: default; }
+.dc-msgs { list-style: none; margin: 0; padding: 16px; flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.dc-empty { font-size: 13px; color: var(--dim); line-height: 1.5; }
+.dc-msg { display: flex; flex-direction: column; gap: 6px; max-width: 92%; }
+.dc-msg.person { align-self: flex-end; align-items: flex-end; }
+.dc-msg.person .dc-text { background: var(--accent-soft); border-radius: 14px; padding: 10px 14px; }
+.dc-msg.designer { align-self: flex-start; }
+.dc-text { font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; text-align: start; }
+.dc-from { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 650; color: #b4237a; }
+.dc-from time { font-weight: 500; color: var(--dim); }
+.dc-kind { font-size: 11px; font-weight: 650; color: var(--muted); background: var(--surface-2); border-radius: 6px; padding: 1px 6px; }
+.dc-msg.dc-k-changed .dc-kind { color: var(--accent); background: var(--accent-soft); }
+.dc-msg.dc-k-failed .dc-text { color: var(--bad, #b42318); }
+.dc-saved { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dc-you { font-size: 11.5px; color: var(--dim); }
+/* A Studio button's line between the messages (AB-143.1): "You picked Variant B · Step by step". */
+.dc-line { align-self: center; max-width: 100%; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); background: var(--surface-2); border-radius: 999px; padding: 4px 12px; }
+.dc-line svg { flex: none; color: var(--accent); }
+.dc-line time { color: var(--dim); }
+.dc-msg .sk-pics li { width: 120px; height: 90px; }
+.dc-working { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.dc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; animation: dc-pulse 1.2s ease-in-out infinite; }
+@keyframes dc-pulse { 50% { opacity: 0.35; } }
+.dc-doing { flex: 1; min-width: 0; }
+.dc-stop { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 650; color: var(--text); border: 1px solid var(--line-strong, var(--line)); border-radius: 8px; padding: 4px 10px; background: var(--surface); }
+.dc-end { height: 0; }
+.dc-unanswered { margin: 0 16px 8px; font-size: 12.5px; color: var(--muted); }
+.dc-unanswered button { color: var(--accent); font-weight: 600; font-size: 12.5px; }
+.dc-problem { margin: 0 16px 8px; }
+.dc-box { margin: 0 12px 12px; border: 1px solid var(--line); border-radius: 14px; padding: 10px 10px 8px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); }
+.dc-box:focus-within { border-color: var(--accent); }
+.dc-box textarea { width: 100%; resize: none; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: 14px; line-height: 1.5; }
+.ws-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+/* The line between the chat and the screen (US-64): it sits on the chat's border, a little wider than it looks, so it
+   is easy to catch; the accent shows while it is pointed at, focused or dragged. */
+.ws-sep { grid-area: 1 / 1; justify-self: end; position: relative; z-index: 3; width: 9px; margin-right: -5px; cursor: col-resize; touch-action: none; outline: none; }
+.ws-sep::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 3px; border-radius: 2px; background: transparent; transition: background 0.12s; }
+.ws-sep:hover::after, .ws-sep.on::after, .ws-sep:focus-visible::after { background: var(--accent); }
+/* Show chat, first in the row of screen tabs while the chat is hidden (US-64); its dot says the AI Designer finished
+   or needs you, until the chat opens. */
+.ws-show { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; color: var(--muted); border: 1px solid var(--line); background: var(--surface); }
+.ws-show:hover { color: var(--text); }
+.ws-show-dot { position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
+body.ws-resizing { cursor: col-resize; user-select: none; }
+body.ws-resizing iframe { pointer-events: none; }
+.ws-bar { display: flex; align-items: center; gap: 10px; padding: 10px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+/* The screen tabs (US-11, US-53): one row that never wraps and scrolls sideways; then a thin divider, "All screens" and
+   "+ Add screen", which stay visible at the row's end. Each tab is one pill with its name and its ×: the selected one is
+   the raised pill, the others have no background until hover. The × keeps its space in every pill, shown only on the
+   selected tab and on hover, so the 8px gaps stay equal and nothing shifts. */
+.ws-tabrow { flex: 1 1 260px; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.ws-tabs { flex: 0 1 auto; min-width: 0; display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 2px; scrollbar-width: thin; }
+.ws-tab { flex: none; display: inline-flex; align-items: center; gap: 2px; padding: 0 4px 0 0; border-radius: 8px; }
+.ws-tab:hover { background: var(--surface-2); }
+.ws-tab:has([aria-selected='true']) { background: var(--surface); box-shadow: var(--card-shadow); }
+.ws-tab > button[role='tab'] { display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 5px 2px 5px 11px; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.ws-tab > button[aria-selected='true'] { color: var(--text); }
+.ws-tab-name { display: block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-tab-del { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 5px; color: var(--dim); visibility: hidden; }
+.ws-tab:hover .ws-tab-del, .ws-tab:focus-within .ws-tab-del, .ws-tab:has([aria-selected='true']) .ws-tab-del { visibility: visible; }
+.ws-tab .ws-tab-del:hover { color: var(--bug); background: var(--surface-2); }
+/* A tab's Delete is off while the AI Designer works: its space stays, so the pills keep their size. */
+.ws-tab .ws-tab-del:disabled { visibility: hidden; }
+.ws-tabs-div { flex: none; width: 1px; height: 20px; background: var(--line); }
+.ws-all { flex: none; }
+.ws-all-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; color: var(--muted); }
+.ws-all-btn:hover, .ws-all-btn[aria-expanded='true'] { color: var(--text); background: var(--surface-2); }
+.ws-all-menu { min-width: 220px; max-width: 320px; max-height: 340px; overflow-y: auto; }
+.ws-all-menu button { gap: 6px; }
+.ws-all-menu .ws-tab-name { max-width: 270px; }
+.ws-all-menu button[aria-current='true'] { background: var(--surface-2); font-weight: 650; }
+.ws-add { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--muted); padding: 5px 10px; border-radius: 8px; white-space: nowrap; }
+.ws-add:hover { color: var(--text); background: var(--surface); }
+.ws-add:disabled { opacity: .6; }
+.ws-problem { font-size: 12.5px; }
+.ws-bar > .ws-problem { flex-basis: 100%; order: 10; }
+.ws-frames { margin-left: auto; flex: none; }
+.ws-view { flex: 1; min-height: 0; overflow: auto; padding: 24px; display: flex; justify-content: center; align-items: flex-start; }
+.ws-frame { width: 100%; max-width: 1040px; height: 640px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: var(--card-shadow); }
+.ws-frame.mobile { max-width: 390px; height: 760px; }
+.ws-frame.tablet { max-width: 820px; height: 760px; }
+.ws-version { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 3px; }
+/* The version in use, at the end of the header (US-61): "v2 in use". */
+.ws-in-use { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--muted); background: var(--surface-2); border-radius: 999px; padding: 4px 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Variants side by side (US-17) */
+.vc { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+.vc-problem { margin: 0; }
+.vc-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; overflow-x: auto; align-items: start; }
+.vc-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; box-shadow: var(--card-shadow); }
+.vc-card.using { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--card-shadow); }
+.vc-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 32px; }
+.vc-head strong { flex: 1 1 120px; min-width: 0; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.vc-dot { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--line-strong, var(--line)); flex: none; }
+.vc-dot.on { border-color: var(--accent); background: radial-gradient(var(--accent) 0 4px, transparent 5px); }
+.vc-using { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 650; color: var(--surface); background: var(--text); border-radius: 8px; padding: 6px 10px; white-space: nowrap; }
+.vc-use { font-size: 12.5px; font-weight: 650; color: var(--text); border: 1px solid var(--line-strong, var(--line)); border-radius: 8px; padding: 5px 10px; background: var(--surface); white-space: nowrap; }
+.vc-use:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.vc-use:disabled { opacity: 0.55; cursor: default; }
+.vc-not { font-size: 11.5px; font-weight: 650; color: var(--muted); background: var(--surface-2); border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
+.vc-idea { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+.vc-plain { align-self: flex-start; font-size: 11.5px; font-weight: 650; color: var(--muted); background: var(--surface-2); border-radius: 6px; padding: 2px 8px; }
+.vc-warn { margin: 0; display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; line-height: 1.45; color: #b45309; background: rgba(217, 119, 6, 0.1); border-radius: 8px; padding: 6px 8px; }
+.vc-warn svg { flex: none; margin-top: 2px; }
+.vc-swatches { display: inline-flex; gap: 3px; margin-right: 6px; vertical-align: -2px; }
+.vc-swatches i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(0, 0, 0, 0.15); }
+.vc-view { position: relative; width: 100%; height: calc(var(--h) * var(--s, 0.25)); overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.vc-view iframe { position: absolute; top: 0; left: 0; width: var(--w); height: var(--h); border: 0; transform: scale(var(--s, 0.25)); transform-origin: top left; }
+.vc-view.mobile { max-width: var(--w); margin: 0 auto; }
+.vc-empty { margin: 0; font-size: 12.5px; color: var(--dim); }
+/* The "no design system" alert in the chat (US-17) */
+.dc-alert { margin: 0 16px 8px; padding: 10px 12px; border-radius: 10px; background: rgba(217, 119, 6, 0.1); color: var(--text); font-size: 13px; line-height: 1.45; display: flex; flex-direction: column; gap: 8px; }
+.dc-alert strong { color: #b45309; }
+.dc-alert-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dc-alert select { font: inherit; font-size: 12.5px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 4px 6px; }
+.dc-alert button { font-size: 12.5px; font-weight: 650; border-radius: 8px; padding: 5px 10px; border: 1px solid var(--line-strong, var(--line)); background: var(--surface); color: var(--text); }
+.dc-alert button.primary { background: var(--text); color: var(--surface); border-color: var(--text); }
+.dc-alert button:disabled { opacity: 0.55; cursor: default; }
+.ws-empty { margin: 40px auto; max-width: 420px; text-align: center; font-size: 14px; color: var(--muted); line-height: 1.5; }
+
+/* ── A sketch's prototype (US-54): the screens as cards, their links as arrows above them, and Play ── */
+.ws-modes { flex: none; }
+/* Beside the view switch in the header: one line, cut with … when the header is full. */
+.ws-follows { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pt-row { display: flex; align-items: center; gap: 10px; padding: 10px 20px; border-bottom: 1px solid var(--line); }
+.pt-row .btn { flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pt-row { flex-wrap: wrap; }
+.pt-row .grow { flex: 1; }
+.pt-row .ws-frames { margin-left: 0; }
+.pt-line { flex: none; margin: 0; min-width: 0; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.pt-tabs { flex: none; }
+.pt-options { list-style: none; margin: -2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.pt-options button { font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.pt-options button:hover { color: var(--text); }
+.pt-options button.on { color: var(--text); border-color: var(--text); }
+.pt-working, .pt-problem { margin: 10px 20px 0; font-size: 13px; }
+.pt-working { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.pt-note { padding: 24px; }
+.pt-map { flex: 1; min-height: 0; overflow: auto; padding: 24px 24px 32px; }
+.pt-canvas { margin: 0 auto; }
+.pt-arrows { display: block; overflow: visible; }
+.pt-arrows path { fill: none; stroke: var(--accent); stroke-width: 1.6; }
+.pt-arrows marker path { fill: var(--accent); stroke: none; }
+.pt-arrows g.on path { stroke-width: 2.8; }
+.pt-arrows text { font-size: 11.5px; font-weight: 650; fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+.pt-cards { list-style: none; margin: 0; padding: 0; display: flex; align-items: flex-start; }
+.pt-card { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--card-shadow); }
+.pt-card.start { border-color: var(--accent); }
+.pt-card-head { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13.5px; }
+.pt-card-head strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-start { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 650; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 999px; padding: 2px 8px; }
+.pt-make-start { flex: none; font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 2px 7px; border-radius: 6px; }
+.pt-make-start:hover:not(:disabled) { color: var(--text); background: var(--surface-2); }
+.pt-preview { display: flex; justify-content: center; align-items: flex-start; background: var(--surface-2); border-radius: 8px; overflow: hidden; }
+.pt-frame { display: block; border: 0; background: #fff; }
+.pt-only { margin: 0; font-size: 12px; color: var(--dim); }
+.pt-buttons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.pt-btn { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 8px; padding: 3px 4px; border-radius: 7px; }
+.pt-btn.on { background: var(--accent-soft); }
+.pt-btn-name { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--text); text-align: start; }
+.pt-btn-name > span:first-of-type { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-btn-name svg { flex: none; color: var(--accent); }
+.pt-btn-name.gone { text-decoration: line-through; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-btn-note { flex: none; font-size: 11px; font-weight: 500; color: var(--dim); }
+.pt-btn select { max-width: 124px; font: inherit; font-size: 12px; color: var(--text); background: var(--surface-2); border: 0; border-radius: 6px; padding: 3px 6px; }
+.pt-unlink { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.pt-unlink:hover:not(:disabled) { color: var(--text); }
+.pt-warn { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 5px; font-size: 11.5px; line-height: 1.4; color: #b45309; }
+.pt-warn svg { flex: none; margin-top: 2px; }
+.pp { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; background: #1d1f24; }
+.pp-bar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.pp-bar .btn { display: inline-flex; align-items: center; gap: 6px; }
+.pp-bar .grow { flex: 1; }
+.pp-screen { font-size: 13px; color: var(--muted); }
+.pp-stage { flex: 1; min-height: 0; display: flex; justify-content: center; align-items: center; padding: 16px; overflow: auto; }
+.pp-frame { border: 0; background: #fff; border-radius: 10px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4); }
+.pp-frame.desktop { width: 100%; max-width: 1280px; height: 100%; }
+.pp-frame.tablet { width: 820px; height: min(1180px, 100%); }
+.pp-frame.mobile { width: 390px; height: min(844px, 100%); }
+.ds-tokens { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 16px 20px; border-bottom: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+.ds-token { display: inline-flex; align-items: center; gap: 6px; }
+.ds-comps { list-style: none; margin: 0; padding: 20px; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; overflow: auto; }
+.ds-comps li { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+.ds-comps iframe { width: 100%; height: 220px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.ds-card-link { color: inherit; text-decoration: none; }
+.ds-card-link:hover h4 { text-decoration: underline; }
+/* Rename, Duplicate and Delete a sketch (US-13): the card's ⋯ menu and the name in the sketch's header. */
+.sk-card { position: relative; }
+.sk-card-more { position: absolute; top: 8px; right: 8px; z-index: 2; }
+.sk-card-more > .iconbtn { background: var(--surface); border: 1px solid var(--line); box-shadow: var(--card-shadow); }
+.sk-problem { margin-bottom: 12px; }
+.sk-rename { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.sk-rename + .note { margin-top: 8px; }
+.sk-del-icon { color: var(--bug); }
+.sk-name-btn { font: inherit; color: inherit; letter-spacing: inherit; padding: 0 4px; margin: 0 -4px; border-radius: 6px; cursor: text; text-align: start; }
+.sk-name-btn:hover { background: var(--surface-2); }
+.sk-name-edit { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.sk-name-input { font-size: 18px; font-weight: 650; height: 34px; width: min(360px, 60vw); }
+
+/* ── A sketch's ⋯ menu and its Export group, and the export window (US-46) ── */
+.sk-head-more { flex: none; align-items: center; gap: 8px; }
+.sk-menu { min-width: 230px; }
+.sk-menu-sep { height: 1px; background: var(--line); margin: 5px 4px; }
+.sk-menu-group { display: flex; flex-direction: column; }
+.sk-menu-label { padding: 4px 10px 3px; font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.more-menu button:disabled { cursor: default; }
+.more-menu button:disabled:hover { background: transparent; }
+.sk-menu-future { color: var(--dim) !important; }
+.sk-future { margin-left: auto; font-size: 10.5px; font-weight: 650; color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; line-height: 17px; }
+.sk-making { order: -1; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.sk-menu-problem { position: absolute; right: 0; top: calc(100% + 6px); white-space: nowrap; z-index: 29; background: var(--surface); padding: 6px 10px; border-radius: 8px; box-shadow: var(--pop-shadow); }
+.xp { display: flex; flex-direction: column; gap: 16px; min-width: min(440px, 80vw); }
+.xp-group { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.xp-group legend { padding: 0 0 6px; font-size: 11.5px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.xp-row { display: flex; align-items: center; gap: 9px; padding: 5px 2px; font-size: 14px; cursor: pointer; }
+.xp-row input { flex: none; accent-color: var(--accent); width: 15px; height: 15px; }
+.xp-row.off { color: var(--dim); cursor: default; }
+.xp-all { font-weight: 600; border-bottom: 1px solid var(--line); padding-bottom: 7px; margin-bottom: 2px; }
+.xp-screens { display: flex; flex-direction: column; max-height: 260px; overflow-y: auto; }
+.xp-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xp-note { margin-left: auto; font-size: 12px; color: var(--dim); white-space: nowrap; }
+.xp-variants { border-top: 1px solid var(--line); padding-top: 12px; }
+.xp-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 4px; }

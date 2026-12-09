@@ -7,6 +7,166 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **See a sketch's screen full screen, and zoom in on it.** Next to Desktop / Mobile, the zoom bar has −, the level,
+  +, Fit and 100%: Fit shows the whole screen and is where it starts, 100% is the real size, and a zoomed screen
+  scrolls to every part. ⌘+, ⌘− and ⌘0 zoom the screen instead of the board, but not while you type in the chat.
+  Another screen or frame starts at Fit again. Full screen shows the screen alone on the whole monitor, with Desktop /
+  Mobile, its options A / B / C to look at, and the same zoom; Esc or × goes back to the sketch page on the same screen.
+  While options show as cards side by side, the zoom bar is hidden.
+- **Resize or hide the AI Designer's chat on a sketch.** The chat starts a little narrower (340 px), and the line
+  between it and the screen drags, or moves with the arrow keys, from 280 to 560 px, never more than half the page; a
+  double click puts it back. Hide chat in its header gives the screen the whole width, and a small Show chat button
+  before the screen tabs brings it back at the same width, with a dot when the AI Designer finished or needs you
+  meanwhile. The width and the hidden chat are remembered in this browser, in every sketch. The header's "Your turn" /
+  "Working" label is gone: the working line at the bottom says it. On a phone the chat and the screen stay one under
+  the other.
+- **Renaming a sketch no longer stops the AI Designer's drawing.** While it draws, renaming the sketch, adding an
+  empty screen, deleting another screen, or renaming the screen it draws no longer holds the drawing back: it saves by
+  itself. Only a new drawing or another pick of that same screen still shows "Not saved" with "Save them anyway". A
+  screen deleted while it is drawn is dropped, and the reply says so. With several screens in one message, each one is
+  judged on its own, so the others save.
+- **The Studio search box always matches the address.** Clicking Studio in the sidebar while a search is on now empties
+  the box and shows every card, and opening a link with a search fills the box with it, not only on a fresh page.
+  New sketch clears the search too, so the address never keeps a search the page does not show.
+- **Search the Studio's sketches and screens.** "Search sketches and screens" beside the Studio's tabs finds a sketch
+  by its name or by a screen's name, whatever the capital letters. A card found by a screen shows it under "Matches:",
+  and a click opens the sketch at that screen. The search is kept in the page address, so a reload or a shared link
+  shows the same cards; "No match" offers "Clear filters".
+- **"Use this one" is the only pick: screen approval is gone from the Studio.** There is no "Approve screen" or
+  "Reopen" button, no lock, no Draft or Ready word and no "2 of 4 approved" on sketch cards; a sketch's header ends
+  with the screen's "v2 in use". The AI Designer can change any screen, each change is a new version, and an older one
+  comes back with "Use this one". A ticket's "Does this ticket follow a design from the Studio?" card lists every
+  screen with a drawing at its version in use, and the PDF export offers every option of every screen. A screen
+  approved earlier opens at its approved version, and its files stay as they were. `squad studio sketch screen
+  approve|reopen` and their board addresses now answer "Approval is no longer part of the Studio" and save nothing.
+- **Small Studio tidy-ups.** The exported PDF starts with the first screen: the cover page is gone. "New sketch" sits
+  in the same row as the Sketches and Design systems tabs, at its other end, and the row wraps on a narrow window. The
+  Design systems tab is faded with a "Future" mark and does not open; no design system shows in the Studio for now, and
+  the AI Designer draws without one. Sketches keep the design system they follow, so it comes back with the tab.
+- **A one-option screen is Option A in the prototype.** A screen drawn once, with no options, now shows in "In use"
+  and in "Option A", so a sketch of one-drawing screens has the tabs "In use" and "Option A", and links to it work on
+  Option A. It stays out of Option B and C, and a screen with options from an ask still shows that ask's own A.
+  Nothing is saved: the sketch files do not change.
+- **The prototype shows every option.** Every screen with a drawing is in the prototype now, approved or not, with all
+  its options, so a flow can be tried before anything is approved. Tabs for the whole flow, in the map and in Play,
+  show "In use" (each screen at its drawing in use), then "Option A", "Option B", "Option C": each holds only the
+  screens that have that option, at it. A link belongs to the screen and the button's name, so it works on every
+  option that has the button, and shows as broken on a tab where the button or the screen it leads to is missing.
+  "Generate the prototype" links the buttons of every option. The map lists each screen's options; Play shows the tabs on every
+  screen, and a tab picked in Play changes nothing in the sketch. There is no approval mark. The prototype's top is one
+  row: "3 screens", the tabs, "Generate the prototype", Play and Desktop | Mobile.
+- **Watch the AI Designer work.** While it draws, the chat lists its steps with the time so far ("Read your message",
+  "Planned 2 variants", "Drawing variant B: Form", "Saving"), in the language of the message, and folds them into one
+  line under the reply ("6 steps, 2 min"). Each variant gets its frame on the page at once, marked Waiting or Drawing,
+  and shows its drawing as soon as it is done; a screen being changed is marked Redrawing. A new drawing appears from
+  top to bottom once, for the person who asked. When a teammate renamed the sketch or changed another screen meanwhile,
+  the drawings are saved anyway; when they changed the same screen, the drawings stay "Not saved" with "Save them
+  anyway" (also `squad studio chat <sketch> --save-anyway`). The Studio's lists, an opening sketch and the prototype
+  show grey shapes while they load.
+- **The design comes before the questions.** "Does this ticket follow a design from the Studio?" now shows before the
+  Analyst reads a new ticket. After "Use these designs" the Analyst reads the ticket with the picked screens and asks
+  only what they do not show, and asks which is right when the ticket's text and a screen disagree. A ticket already
+  past its questions still gets the card once, before the spec.
+- **Build a ticket from approved Studio screens.** Right after the questions, a ticket in a project with approved
+  screens waits with "Does this ticket follow a design from the Studio?": tick one or more ("Booking / Form") and press
+  "Use these designs", or "No design", and the spec is written after, with them. The ticket keeps a copy of each at its
+  approved version, saved with the ticket, so a later change in the Studio does not change what it builds; its Story
+  tab shows them as cards, with Remove until the build starts. The Analyst, the Architect and the Builder
+  get each frame's HTML as the design to follow, and the plan names the page each screen becomes. On the proof card,
+  "Design next to the build" shows each design beside the Tester's picture of the page, per frame, Arabic screens right
+  to left. A ticket with no design works as before.
+- **Link the approved screens into a clickable prototype.** A sketch's header has "Screens | Prototype" right after its
+  name. Prototype shows every approved screen at the version it was approved at, with arrows for the links between
+  them and the start screen marked ("Make start" moves it). Pick where any button or link leads (a screen, Back or no
+  link), or press "Generate the prototype" and the AI Designer links them all (it asks first before replacing links).
+  Play opens the start screen full size: click through as a user would, switch Desktop and Mobile, and leave with Esc
+  or Close. The links are saved with the sketch, so a teammate gets them through git. A link whose button a new
+  drawing dropped, or whose screen is reopened, shows as broken with a short warning, and Play skips it. Arabic screens
+  link and play right to left.
+- **Export a sketch to PDF.** A sketch's ⋯ menu, on its card and in its header, has an Export group: "Export sketch
+  to PDF" opens a small window to pick all screens or the approved ones only, the frames, the screens, and whether to
+  include every variant of a draft screen. squad-kit's own browser makes one PDF for clients: a plain cover with the
+  project, the sketch, the date and the screen list with page numbers, then one page per screen and frame, each as
+  tall as its screen and right to left when the screen is. It downloads as "<sketch name>.pdf" and changes no project
+  file. PNG, JPG, SVG and HTML are listed with a small "Future" label and come later.
+- **The Studio looks like the prototype.** In the sidebar, Studio now sits right after Conversations, with a small
+  New badge until you first open it in a project on this computer (it never shows in a project that already has a
+  sketch or a design system). The page header is the title and one switch with Sketches and Design systems, the
+  selected one raised. The empty Sketches and Design systems pages are centred. A sketch's screen tabs stay on one row:
+  each tab is one pill with its name and its ×, a long name is cut with … and shows in full on hover, the row scrolls
+  sideways, and a list of all screens and "+ Add screen" stay at its end. The version moved next to the status: "v2 ·
+  Ready".
+- **Approve and reopen a screen.** "Approve screen" in a sketch's workspace freezes the screen at the version it
+  shows: it reads Approved with a lock, "Approved by Alaa · time", and the chat gets the line "Alaa approved Form at
+  v3". While it is approved, nothing can change it: "Use this one" and its tab's Delete are off, the AI Designer
+  leaves it out of a change and says it needs Reopen first, and the terminal refuses a change with "Form is approved.
+  Reopen it first." Reopen asks "Are you sure?", sets it back to Draft, and the next change makes a new version while
+  the approved one stays. The approval is kept in the screen's own file, so teammates see who approved what, and the
+  sketch card counts "2 of 3 approved". From the terminal: `squad studio sketch screen approve <sketch> <screen>` and
+  `squad studio sketch screen reopen <sketch> <screen>`.
+- **Add screens to a sketch.** The screen tabs of a sketch end with "+ Add screen": a new tab, "New screen", appears
+  and is selected at once. Describe it in the chat, add a picture, or say "start from a copy of Form", and the AI
+  Designer draws its variants in the sketch's design system and frames, matching the sketch's approved screens (or,
+  with none approved, the drawing each other screen uses), and names it from what it shows, such as "Payment". Each
+  tab has a Delete that asks first. A screen name is unique in its sketch, so "Sketch / Screen" is unique in the
+  project: "form " is refused in Booking with 'A screen called "Form" already exists in Booking. Pick another name.', and the AI Designer takes a free name
+  such as "Form 2". From the terminal: `squad studio sketch screen add <sketch> [name]` and
+  `squad studio sketch screen delete <sketch> <screen>`.
+- **Pick a variant.** "Use this one" on a variant's card makes it the screen's current version: its card shows "Using
+  this one", and every other card stays, marked "Not chosen", with its own "Use this one" to pick it again later.
+  The pick is saved with who made it and when, and the sketch's "last edited" shows it. A short line, "You picked
+  Variant B · Step by step", appears in the chat with the AI Designer, which is told about it and starts its next
+  change from the picked variant. A teammate's change in between refuses the pick with "Changed elsewhere, reload",
+  and the buttons wait while the AI Designer works. From the terminal: `squad studio sketch pick <sketch> <screen> B`.
+- **Draw variants.** Ask the AI Designer in a sketch's chat to "Draw 3 variants of the Form screen" (1 to 3; 2 with no
+  number) and it draws them one at a time, each in every frame of the sketch, with a short name and a one-line idea,
+  saying "Drawing variant 2 of 4: Form" as it goes. The variants show side by side as cards A, B and C: variant A is
+  in use, and "Use this one" picks another, which stays after a reload. Each variant is checked against the sketch's
+  design system when it is saved: a card whose drawing uses a color, font or font size the design system lacks says
+  which. With no design system selected nothing is drawn: select one, or Skip to draw in plain styles once. Stop
+  keeps the finished variants only. "Use B" works in the chat too.
+- **New sketch from the chat.** New sketch on the Sketches page opens the chat box with the AI Designer, not a form.
+  Chips under it show the design system (the default), its frames and the variants (2, from 1 to 3), with a line like
+  "1 screen × 2 frames × 2 variants"; nothing is saved until Send. Send makes the sketch, opens its workspace and
+  starts the AI Designer at once: it names the sketch and its first screen ("Booking" becomes "Booking 2" when taken),
+  then asks its questions or draws the first screen as the variants asked for. Each design system now keeps its own
+  list of frames, Desktop and Mobile when it is made; older ones are read as Desktop and Mobile.
+- **Rename, duplicate and delete sketches.** Each sketch card has a ⋯ menu with Rename, Duplicate and Delete, and a
+  click on the name in a sketch's header renames it (Enter saves, Escape cancels). Sketch names are unique in a
+  project: a used name is refused in plain words. Duplicate makes "Booking copy", then "Booking copy 2", with every
+  screen as Draft at the drawing it shows now and no conversation. Delete asks first and says how many screens go with
+  it. The AI Designer can rename and duplicate too. From the terminal: `squad studio sketch list`, `rename`,
+  `duplicate` and `delete`, with the same rules.
+- **Talk with the AI Designer.** A chat on the left of every sketch and design system: ask questions and get advice
+  without changing anything, or ask for a change, which the Designer makes one screen at a time ("Changing screen 2
+  of 2") with a Stop button that keeps the finished screens as a new version. Something the Studio cannot do yet, like
+  export, is named as not available yet. Add a picture or paste a screenshot to a message; Arabic messages and answers
+  read right to left. Conversations stay on this computer and come back when you reopen the sketch; New conversation
+  starts fresh and keeps every version. From the terminal: `squad studio chat <sketch> "<message>"`.
+- A Studio page in every project's sidebar, after Architecture, with Sketches and Design systems tabs. It remembers
+  the last tab per project while squad-kit's browser tab stays open, and creates nothing in the project until you make
+  something.
+- **The Studio API.** Each project's board answers at `/p/<id>/api/v1/studio` to list, read, make, change and delete
+  sketches, their screens and design systems, through the same actions the `squad studio` commands will use. Every
+  change sends the version it started from: a later save from an old version is refused with "Changed elsewhere,
+  reload" and changes nothing. A design system that sketches follow is not deleted, and the answer names them.
+- The Studio's Design systems tab shows one card per design system, with its name, version, colours and how many
+  sketches use it. The first one made is marked Default and stays so when more are made; new sketches start with it.
+- **The Designer.** A new agent on Harness → Agents, for the Studio, with three steps (Draw, Change, Design system),
+  its model level for each on every Quality setting, and its own rules in `.squad/rules/designer.md`. It only reads
+  files: no commands, no file changes, no web pages. squad-kit checks its answer and saves the screens as a new
+  version of the sketch; a broken answer, or a sketch changed meanwhile, saves nothing. Its runs share the limit of
+  runs at once with tickets and go before the tickets that wait, without stopping any that run.
+- **The Studio's start page.** With no sketch yet, the Sketches tab opens on a chat box with the AI Designer:
+  "Describe what you want to design", with three example prompts, Start from an image and A screen from your app,
+  which starts the app when needed and adds a picture of it. Pictures stay in the browser until you send. Send makes
+  the sketch and opens it with your message; the message and its pictures stay on this computer, not in the project.
+  With no design system yet, a small line offers to set one up, without blocking Send.
+- **The Sketches home.** Each sketch is a card: a small picture of its first screen (desktop and mobile, as it has
+  them), its name, how many screens and how many are approved, its design system, and when it was last edited and by
+  whom ("Edited 10 minutes ago by AI Designer for Sara"). Cards are sorted by last edit, newest first, and a click
+  opens the sketch. A picture that is not ready yet shows a plain placeholder. The sample board has three sketches.
+
 ## [1.3.44] — 2026-12-03
 
 ### Changed

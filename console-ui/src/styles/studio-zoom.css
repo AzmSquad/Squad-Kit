@@ -1,0 +1,32 @@
+/* ── A screen, zoomed, and full screen (US-65, AB-190.1) ── */
+/* The zoom view is the scroller itself: the screen at its real size, scaled, centred while it fits and reachable to
+   every edge once it does not (margin: auto never cuts off an overflowing side). */
+.ws-view:has(> .zv), .df-dim:has(> .zv) { padding: 0; overflow: hidden; align-items: stretch; }
+.df-dim:has(> .zv) { flex: 1; min-height: 0; }
+.df-redraw:has(.zv) { height: 100%; }
+.zv { flex: 1; align-self: stretch; min-width: 0; min-height: 0; overflow: auto; padding: 24px; display: flex; outline: none; }
+.zv-page { position: relative; flex: none; margin: auto; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; box-shadow: var(--card-shadow); box-sizing: content-box; }
+.zv .zv-frame { position: absolute; top: 0; left: 0; max-width: none; border: 0; border-radius: 0; box-shadow: none; transform-origin: top left; }
+
+/* The bar: −, the level, +, Fit and 100%, at the end of the row with the frame switch. */
+.zv-bar { flex: none; display: inline-flex; align-items: center; gap: 2px; background: var(--surface-2); border-radius: 9px; padding: 3px; }
+.zv-bar button { display: inline-flex; align-items: center; justify-content: center; height: 26px; border-radius: 7px; font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.zv-bar button:hover:not(:disabled) { color: var(--text); }
+.zv-bar button:disabled { opacity: 0.4; cursor: default; }
+.zv-step { width: 26px; }
+.zv-fit { padding: 0 9px; }
+.zv-fit.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), inset 0 0 0 1px var(--line); }
+.zv-level { min-width: 44px; text-align: center; font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--text); }
+.ws-full { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); background: var(--surface); white-space: nowrap; }
+.ws-full:hover { color: var(--text); }
+
+/* Full screen: the screen alone, over everything, with one thin line on top. */
+.zfs { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: var(--bg); }
+.zfs-top { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--surface); flex-wrap: wrap; }
+.zfs-name { min-width: 0; font-size: 13.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zfs-top .seg button { padding: 3px 10px; font-size: 12.5px; }
+.zfs-top .grow { flex: 1; }
+.zfs-close { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); }
+.zfs-close:hover { color: var(--text); background: var(--surface-2); }
+.zfs-body { flex: 1; min-height: 0; display: flex; }
+.zfs-empty { margin: auto; font-size: 14px; color: var(--muted); }

@@ -16,7 +16,7 @@ export type Role = 'analyst' | 'architect' | 'spec' | 'builder' | 'tester' | 're
 /** Who wrote an activity line or a thread message. */
 export type Actor = Role | 'you' | 'squad';
 
-export type WaitingKind = 'questions' | 'spec' | 'plan' | 'proof' | 'stuck' | 'release' | 'ask' | 'yours' | 'chat' | 'change' | 'depends' | 'split';
+export type WaitingKind = 'questions' | 'spec' | 'plan' | 'proof' | 'stuck' | 'release' | 'ask' | 'yours' | 'chat' | 'change' | 'depends' | 'split' | 'design';
 
 export interface Waiting {
   kind: WaitingKind;
@@ -873,7 +873,7 @@ export interface DecisionsResponse {
 export type { BacklogGroup, BacklogResponse, BacklogTree, Sprint, TrackerStatus, WorkItemRow } from './tracker-types';
 
 export interface AgentInfo {
-  role: 'analyst' | 'architect' | 'builder' | 'reviewer' | 'tester';
+  role: 'analyst' | 'architect' | 'builder' | 'reviewer' | 'tester' | 'designer';
   name: string;
   job: string;
   tool: 'claude' | 'codex';

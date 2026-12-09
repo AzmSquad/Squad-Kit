@@ -55,10 +55,33 @@ const LIMIT_NAME = /^MAX_|_(MS|TRIES|ROUNDS|TO_STOP|MIN|S|AFTER|LIMIT)$/;
 
 /** Limits a person doesn't need to see, by file and name, each with why. */
 const EXCUSED: Record<string, string> = {
+  'studio-pdf.ts:MAX_PAGE_PX': "Chromium's tallest PDF page. A taller screen is made smaller to fit on its one page; nothing is cut and nobody waits on it.",
   'gate-run.ts:OLD_COPY_MS': 'When a copy left by an app that ended gets cleaned up. Nobody waits on this, and it stops nothing.',
   'sandbox.ts:MAX_BLOCKED_SITES': 'How many refused sites the log on Harness → Safety keeps. A refused site stops nothing.',
   'additions.ts:LOCK_LEFT_MS': 'A lock a closed program left behind. A save takes a moment, and nobody waits on this.',
   'additions.ts:LOCK_WAIT_MS': 'How long one save waits for another. It ends in a plain "try again".',
+  'studio-chat-runs.ts:JUST_DRAWN_MS': "How long the AI Designer's last drawings stay readable after its answer ends, so the tab that watched them reveals them once. Nobody waits on it, and it stops nothing.",
+  'studio-lock.ts:LOCK_LEFT_MS': 'A Studio lock a closed program left behind. A save takes a moment, and nobody waits on this.',
+  'studio-lock.ts:LOCK_WAIT_MS': 'How long one Studio save waits for another. It ends in a plain "try again".',
+  'studio-names.ts:MAX_NAME':'How long a sketch, screen or design system name may be. It says so in plain words when a name is longer.',
+  'studio-actions.ts:MAX_COLORS': 'How many colours a design system card shows. It changes a preview, and stops nothing.',
+  'studio-prompts.ts:MAX_SCREENS': "How many screens one Designer run may hand in. A longer answer is refused in plain words that say the number, and nothing is saved.",
+  'studio-prompts.ts:MAX_PAGE_BYTES': 'How big one page the Designer draws may be. A bigger one is refused in plain words that say the size, and nothing is saved.',
+  'studio-prompts.ts:MAX_SCREEN_NAME': "How long a screen's name from the Designer may be, as the Studio keeps names. It says so in plain words.",
+  'studio-designer.ts:MAX_DESIGNER_PICTURES': 'How many pictures one Studio message may bring. It says so in plain words when there are more.',
+  'studio-start.ts:MAX_MESSAGE': "How long the Studio start page's first message may be. It says so in plain words when it is longer, and nothing is made.",
+  'studio-start.ts:MAX_VARIANTS': 'How many variants of the first screen the Studio start page may ask for (US-08). The chip stops there, and a higher number is refused in plain words before anything is made.',
+  'studio-chat-prompts.ts:MAX_SKETCH_NAME': "How long a sketch's name suggested by the AI Designer may be, as the Studio keeps names short. A longer one is asked for again.",
+  'studio-chat-prompts.ts:MAX_ASK_VARIANTS': 'How many variants of a screen one chat message may ask for (US-17), as the cards show them side by side. A higher number draws 3, and the reply names each one drawn.',
+  'studio-chat-prompts.ts:MAX_VARIANT_NAME': "How long a variant's short name from the AI Designer may be, so it fits on its card. A longer one is asked for again.",
+  'studio-chat-prompts.ts:MAX_VARIANT_IDEA': "How long a variant's one-line idea from the AI Designer may be, so it fits on its card. A longer one is asked for again.",
+  'studio-tokens.ts:MAX_WARNINGS': "How many values outside the design system one variant's card lists. It changes a warning's length, and stops nothing.",
+  'studio-start.ts:MAX_START_PICTURES': 'How many pictures the first Studio message may bring. It says so in plain words when there are more, and nothing is made.',
+  'studio-start.ts:MAX_PICTURE_BYTES': 'How big one picture in the first Studio message may be. It says so in plain words when it is bigger, and nothing is made.',
+  'studio-chat-demo.ts:DEMO_SCREEN_MS': "How long the sample board's AI Designer takes on one screen, so its progress and Stop can be seen. No AI runs, and it stops nothing.",
+  'studio-link.ts:DEMO_LINK_MS': "How long the sample board's linker takes on Generate the prototype, so its working state can be seen. No AI runs, and it stops nothing.",
+  'studio-prototype-map.ts:MAX_BUTTON_NAME': "How long a button's name in a prototype link may be. A longer one is cut, so it fits the picker; it stops nothing.",
+  'studio-designer.ts:DESIGNER_RUN_MS':'The longest one Designer run may take. It ends in a plain "ask again", saves nothing, and stops no ticket.',
   'now.ts:STILL_WORKING_S': 'How recent the last progress must be for a slow card to say "still working" in its calm color. It changes words and a color, and stops nothing.',
   'story-redis.ts:FLUSH_MS': "How long clearing a story's own Redis number may take when its copy goes. Nobody waits on it: the keys stay, and the log says so.",
   'find-database.ts:GREP_MS': 'How long one look in the code for the database name may take. It stops no story: the copy is then made as usual.',
@@ -364,8 +387,14 @@ describe('safety', () => {
   it('says what each agent may do as its steps really run', () => {
     const live = codeAt('src/engine/live');
     const runs = [...live.matchAll(/runAgent\(\{[\s\S]*?permissions: \[([^\]]*)\]/g)].map((m) => ({ role: /role: '(\w+)'/.exec(m[0])?.[1], perms: m[1]! })).filter((r) => r.role);
-    expect(new Set(runs.map((r) => r.role))).toEqual(new Set(AGENTS.map((a) => a.role)));
-    for (const a of AGENTS) {
+    // The Designer works outside tickets, in engine/studio-designer.ts, and reads files only.
+    expect(new Set(runs.map((r) => r.role))).toEqual(new Set(AGENTS.map((a) => a.role).filter((r) => r !== 'designer')));
+    const designer = codeAt('src/engine/studio-designer.ts');
+    expect(designer).toContain("export const DESIGNER_PERMISSIONS: PermissionSet[] = ['files'];");
+    expect([...designer.matchAll(/permissions: (\S+),/g)].map((m) => m[1])).toEqual(['DESIGNER_PERMISSIONS']);
+    expect(new Map(view.agents.designer.can).get('Change code')).toBe(false);
+    expect(new Map(view.agents.designer.can).get('Run commands')).toBe(false);
+    for (const a of AGENTS.filter((x) => x.role !== 'designer')) {
       const can = new Map(view.agents[a.role].can);
       const given = runs.filter((r) => r.role === a.role).map((r) => r.perms).join(' ');
       expect(can.get('Change code'), a.role).toBe(given.includes("'edit'"));

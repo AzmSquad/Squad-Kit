@@ -5,14 +5,14 @@ import yaml from 'js-yaml';
 import { DEFAULT_CONFIG, loadConfig, saveConfig } from '../core/config.js';
 import { squadHome } from '../core/home.js';
 import { git } from '../engine/git.js';
-import { BOARD_STAGES } from './types.js';
 import { REVIEW_HOME } from './review-types.js';
-import type { Actor, BoardMeta, Decision, Question, Release, Step, Ticket } from './types.js';
+import { BOARD_STAGES, type Actor, type BoardMeta, type Decision, type Question, type Release, type Step, type Ticket } from './types.js';
 import { pauseClock, trackStage, waitsNow } from './clock.js';
 import { clearStaleStop, oldStop } from './stale-stop.js';
 import { dropOldChecked, showOutsideStep } from './outside-step.js';
 import { hasMergeMarks, isPlain, wrongField, type FieldShape } from './shape.js';
-import { decisionDoc, lessonsDoc, parseDecisionDoc, parseLessonsDoc, parseProjectDoc, parseReleaseDoc, parseStackDoc, projectDoc, readTicketDocs, releaseDoc, stackDoc, ticketDocs, type TicketDocInput } from './docs.js';
+import { cached } from './read-cache.js';
+import { decisionDoc, lessonsDoc, parseDecisionDoc, parseLessonsDoc, parseProjectDoc, parseReleaseDoc, parseStackDoc, projectDoc, readTicketDocs, releaseDoc, stackDoc, ticketDocs, designsOnDisk, designsRead, DESIGNS_HOME, type TicketDocInput } from './docs.js';
 
 /**
  * The board's files, in two homes (ADR-001). The project's `.squad/` holds its memory: settings, rules, knowledge,
@@ -51,6 +51,10 @@ export interface BoardPaths {
   consoleFile: string;
   pidFile: string;
   secretsFile: string;
+  /** `.squad/studio/`: the sketches and design systems the team shares through git. */
+  studioDir: string;
+  /** This computer's part of the Studio: thumbnails and AI Designer chats. */
+  studioLocalDir: string;
   /** Where everything lived before layout 2. Only the move reads it. */
   legacyDir: string;
 }
@@ -95,6 +99,8 @@ export function boardPaths(squadDir: string): BoardPaths {
     consoleFile: path.join(localDir, 'console.json'),
     pidFile: path.join(localDir, 'squad.pid'),
     secretsFile: path.join(localDir, 'secrets.yaml'),
+    studioDir: path.join(squad, 'studio'),
+    studioLocalDir: path.join(localDir, 'studio'),
     legacyDir: path.join(squad, 'board'),
   };
 }
@@ -133,22 +139,6 @@ function readYaml<T>(file: string): T | undefined {
 
 function readText(file: string): string | undefined {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : undefined;
-}
-
-/** Reads are cached by the files' change times, so a board with thousands of tickets stays fast. */
-const cache = new Map<string, { stamp: string; value: unknown }>();
-
-function stampOf(files: string[]): string {
-  return files.map((f) => (fs.existsSync(f) ? `${fs.statSync(f).mtimeMs}:${fs.statSync(f).size}` : '-')).join('|');
-}
-
-function cached<T>(key: string, files: string[], read: () => T): T {
-  const stamp = stampOf(files);
-  const hit = cache.get(key);
-  if (hit && hit.stamp === stamp) return structuredClone(hit.value) as T;
-  const value = read();
-  cache.set(key, { stamp, value });
-  return structuredClone(value);
 }
 
 /* ── Board settings ─────────────────────────────────────── */
@@ -298,6 +288,7 @@ export const TICKET_HOME = {
   // Which tools this computer has: another computer may take the pictures on the phone.
   picturesNote: 'local',
   mockup: 'project',
+  ...DESIGNS_HOME,
   changes: 'project',
   changeOf: 'project',
   dependsOn: 'project',
@@ -436,7 +427,7 @@ export function splitTicket(bp: BoardPaths, t: Ticket): { docs: Record<string, s
   if (localFiles.length) state.localFiles = localFiles;
   delete project.attachments;
   if (t.mockup) project.mockup = inside(folder, t.mockup) ? path.relative(folder, t.mockup) : t.mockup;
-  const input = { ...project, ...(files.length ? { files } : {}) } as TicketDocInput;
+  const input = { ...project, ...(t.designs?.length ? { designs: designsOnDisk(folder, t.designs) } : { designs: undefined }), ...(files.length ? { files } : {}) } as TicketDocInput;
   return { docs: ticketDocs(input), state };
 }
 
@@ -444,7 +435,7 @@ function joinTicket(bp: BoardPaths, id: string, docs: Record<string, string>, st
   const folder = ticketDir(bp, id);
   const p = readTicketDocs(docs) as TicketDocInput & { files?: string[] };
   const { stepState, questionState, localFiles, ...live } = state;
-  const t = { ...p, ...live } as Ticket & { files?: string[] };
+  const t = { ...p, designs: designsRead(folder, p.designs), ...live } as Ticket & { files?: string[] };
   if (p.steps) t.steps = p.steps.map((s, i) => ({ ...s, ...(stepState?.[i] ?? {}) }));
   if (p.questions) t.questions = p.questions.map((q) => ({ ...q, ...(questionState?.[q.id] ?? {}) }));
   const files = [...(p.files ?? []).map((f) => path.join(folder, f)), ...(localFiles ?? [])];
@@ -935,9 +926,9 @@ export function queueImpactCheck(bp: BoardPaths, adr: string): void {
   writeMeta(bp, { ...meta, impactChecks: [...(meta.impactChecks ?? []), { adr, status: 'pending' }] });
 }
 
-/** Empties the board in both homes (the demo board starts fresh this way). */
+/** Empties the board in both homes for the demo board's fresh start, the Studio too, so no sketch outlives its chats in localDir. */
 export function clearBoard(bp: BoardPaths): void {
-  for (const dir of [bp.ticketsDir, bp.decisionsDir, bp.releasesDir, bp.rulesDir, bp.knowledgeDir, bp.localDir]) fs.rmSync(dir, { recursive: true, force: true });
+  for (const dir of [bp.ticketsDir, bp.decisionsDir, bp.releasesDir, bp.rulesDir, bp.knowledgeDir, bp.studioDir, bp.localDir]) fs.rmSync(dir, { recursive: true, force: true });
 }
 
 /** A fresh id for a new project's settings. */

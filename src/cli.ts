@@ -79,6 +79,7 @@ import { runDecided } from './commands/decided.js';
 import { runConfigBudget, runConfigPayment, runCost } from './commands/cost.js';
 import { runAuthLogin, runAuthStatus, runAuthLogout } from './commands/auth/index.js';
 import { requirementsCommand } from './commands/requirements.js';
+import { studioCommand } from './commands/studio.js';
 import { readInstalledPackage } from './core/package-info.js';
 import { chooseProject } from './core/paths.js';
 import { findProject } from './core/projects.js';
@@ -685,7 +686,7 @@ program
   .description('Start a ticket from an Azure DevOps work item, for example 35 or AB#35')
   .action(wrapArgs(runPull));
 program.addCommand(backlogCommand());
-program.addCommand(requirementsCommand());
+program.addCommand(requirementsCommand()).addCommand(studioCommand());
 
 program
   .command('list')
