@@ -8,6 +8,7 @@ import { putCopyBack, treeOf } from '../lane.js';
 import { endGroup } from '../process-group.js';
 import { androidBuildEnv } from '../tools/android.js';
 import type { PhoneSystem } from '../tools/which-phone.js';
+import { startCommand } from '../../core/start-command.js';
 import { aboutWords, noteStep, stepSeconds } from './times.js';
 
 /**
@@ -69,7 +70,8 @@ const realRun: BuildRun = (cmd, args, o) =>
   new Promise((resolve) => {
     let output = '';
     let done = false;
-    const child = spawn(cmd, args, { cwd: o.cwd, env: o.env, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
+    const start = startCommand(cmd, args, { env: o.env });
+    const child = spawn(start.file, start.args, { cwd: o.cwd, env: o.env, shell: start.shell, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
     const keep = (d: Buffer) => (output = (output + d.toString()).slice(-60_000));
     child.stdout?.on('data', keep);
     child.stderr?.on('data', keep);
