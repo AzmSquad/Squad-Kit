@@ -32,6 +32,19 @@ describe('stopping on Windows', () => {
     expect(runs.at(-1)).toEqual({ command: 'taskkill', args: ['/pid', '77', '/T', '/F'] });
   });
 
+  it("Maestro's stop ends the whole tree too: cmd.exe, maestro.bat and the Java it started (#52)", async () => {
+    const { EventEmitter } = await import('node:events');
+    const { stopChild } = await import('../src/modules/maestro/index.js');
+    const { runs, spawn } = fakeSpawn();
+    let killedAlone = 0;
+    const child = Object.assign(new EventEmitter(), { pid: 5151, exitCode: null, signalCode: null, stdin: null, kill: () => void (killedAlone += 1) }) as unknown as ChildProcess;
+    const stopped = stopChild(child, { platform: 'win32', spawn });
+    expect(runs).toEqual([{ command: 'taskkill', args: ['/pid', '5151', '/T', '/F'] }]);
+    expect(killedAlone).toBe(0);
+    child.emit('exit', 1, null);
+    await stopped;
+  });
+
   it('elsewhere it still signals the whole process group, and runs no taskkill', () => {
     const { runs, spawn } = fakeSpawn();
     // A pid that is not running: the signal fails quietly.
