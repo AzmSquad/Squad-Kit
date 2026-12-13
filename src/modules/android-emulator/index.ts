@@ -544,6 +544,23 @@ export function androidEmulatorWith(o: AndroidSetup = {}): PhoneModule {
       if (r) await stopExact(id, r.pid, `emulator-${r.port}`);
       await startDevice(id, false, b.timeoutMs ?? o.bootMs ?? 300_000);
     },
+    async reachComputer(id, ports) {
+      // The phone's localhost:<port> leads to the same port on this computer, until the phone stops. Each port is tried
+      // on its own: one adb turns down (port 80, say) leaves the others reachable, and the error names the ones that failed.
+      const failed: { port: number; why: string }[] = [];
+      for (const port of ports) {
+        try {
+          await adbOk(id, ['reverse', `tcp:${port}`, `tcp:${port}`], '', 15_000);
+        } catch (err) {
+          failed.push({ port, why: err instanceof PhoneError ? err.detail : String((err as Error)?.message) });
+        }
+      }
+      if (failed.length)
+        throw new PhoneError(
+          `squad-kit could not let the Android phone reach port${failed.length > 1 ? 's' : ''} ${failed.map((f) => f.port).join(', ')} on this computer; the other ports work.`,
+          failed.map((f) => `port ${f.port}: ${f.why}`).join('; '),
+        );
+    },
     async install(id, apk) {
       const serial = serialOf(exact(id));
       if (!serial) throw new PhoneError('squad-kit could not put the app on the Android phone.', `${id} is not running`);
