@@ -389,8 +389,9 @@ const reach = (host, port) => new Promise((done) => {
       .filter((f) => !allowed.has(f))
       .filter((f) => /\bshell:\s*true\b/.test(fs.readFileSync(f, 'utf8')))
       // These shell spawns are not project commands: the clipboard helper, self-update, the CLI's own restart, and npm for
-      // squad-kit's own browser when Windows has only npm.cmd (a .cmd file starts only through cmd.exe).
-      .filter((f) => !/\b(clipboard|update|upgrade|console|npm-command)\.ts$/.test(f));
+      // squad-kit's own browser when Windows has only npm.cmd (a .cmd file starts only through cmd.exe), and a tool squad-kit
+      // starts itself that is a .bat file on Windows, like flutter.bat or maestro.bat (#52).
+      .filter((f) => !/\b(clipboard|update|upgrade|console|npm-command|start-command)\.ts$/.test(f));
     expect(offenders).toEqual([]);
   });
 });

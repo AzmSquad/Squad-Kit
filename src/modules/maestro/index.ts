@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { startCommand } from '../../core/start-command.js';
+import { endTree, type GroupWay } from '../../engine/process-group.js';
 import { StepFailure, type BrowserStep, type BrowserTarget } from '../browser/types.js';
 import { PhoneError } from '../phone/types.js';
 import { isPhoneMove, type PhoneDriver, type PhoneDriverModule, type PhoneDriverStart, type PhoneMove } from '../phone-driver/types.js';
@@ -233,9 +234,10 @@ const END_MS = 3000;
 
 /**
  * The child's whole group stops: Maestro's start script hands over to Java, which may start its own helpers. Asked
- * first, at once (so it also happens as squad-kit exits); a Java still there after END_MS is killed, with its group.
+ * first, at once (so it also happens as squad-kit exits); a Java still there after END_MS is killed, with its group. On
+ * Windows the child is cmd.exe running maestro.bat, which starts Java: taskkill ends that whole tree, not only cmd.exe.
  */
-export function stopChild(child: ChildProcess): Promise<void> {
+export function stopChild(child: ChildProcess, way: GroupWay = {}): Promise<void> {
   try {
     child.stdin?.end();
   } catch {
@@ -244,7 +246,7 @@ export function stopChild(child: ChildProcess): Promise<void> {
   if (!child.pid || child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
   const signal = (s: NodeJS.Signals) => {
     try {
-      if (process.platform === 'win32') child.kill(s);
+      if ((way.platform ?? process.platform) === 'win32') endTree(child.pid!, way);
       else process.kill(-child.pid!, s);
     } catch {
       // Already gone.
