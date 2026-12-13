@@ -226,8 +226,9 @@ export class PhoneSession {
     try {
       await this.phone.reachComputer(id, this.ports);
     } catch (err) {
-      const why = err instanceof PhoneError ? err.detail : (err as Error)?.message;
-      this.s.log?.(`squad-kit could not let the phone reach ports ${this.ports.join(', ')} on this computer: ${why}`);
+      // The module tries every port and names only the ones that failed: the others work.
+      const why = err instanceof PhoneError ? `${err.message} ${err.detail}` : (err as Error)?.message;
+      this.s.log?.(why);
     }
   }
 

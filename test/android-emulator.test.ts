@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { androidEmulatorWith, avdName, badgingOf, imagesIn, launcherOf, localeTag, schemesOf, type AndroidHost, type AndroidRun, type AndroidSpawn } from '../src/modules/android-emulator/index.js';
-import type { PhoneModule } from '../src/modules/phone/types.js';
+import { PhoneError, type PhoneModule } from '../src/modules/phone/types.js';
 
 /**
  * Google's Android emulator behind squad-kit's phone interface, with a made-up adb, emulator and computer: squad-kit's
@@ -184,6 +184,29 @@ describe("squad-kit's own Android devices", () => {
         [path.join('/s', 'system-images', 'android-37.0', 'google_apis_playstore')]: ['arm64-v8a'],
       })[dir] ?? [];
     expect(imagesIn('/s', 'arm64', list)).toEqual([expect.objectContaining({ id: 'system-images;android-37.0;google_apis_playstore;arm64-v8a', version: '17' })]);
+  });
+});
+
+describe("reaching the project's server on this computer", () => {
+  it('tries each port on its own: one adb turns down leaves the others reachable, and the error names only it (#58)', async () => {
+    // adb turns down port 80, like a phone that may not listen below 1024.
+    const p = androidEmulatorWith({
+      run: async (file, args, o) => (args.join(' ').endsWith('reverse tcp:80 tcp:80') ? (calls.push(`adb ${args.join(' ')}`), { ok: false, out: '', err: 'error: cannot bind listener: Permission denied' }) : run(file, args, o)),
+      spawn,
+      host,
+      platform: 'darwin',
+      arch: 'arm64',
+    });
+    p.useTools!({ sdk, home, java: '/java/21' });
+    const id = await p.create('squad-kit Android phone', 'pixel_9', 'system-images;android-36;google_apis;arm64-v8a');
+    await p.boot(id);
+    const err = await p.reachComputer!(id, [80, 8080, 8081]).catch((e: unknown) => e);
+    expect(calls.filter((c) => c.includes(' reverse '))).toEqual(['adb -s emulator-5560 reverse tcp:80 tcp:80', 'adb -s emulator-5560 reverse tcp:8080 tcp:8080', 'adb -s emulator-5560 reverse tcp:8081 tcp:8081']);
+    expect(err).toBeInstanceOf(PhoneError);
+    expect((err as PhoneError).message).toBe('squad-kit could not let the Android phone reach port 80 on this computer; the other ports work.');
+    expect((err as PhoneError).detail).toBe('port 80: adb -s emulator-5560 reverse tcp:80 tcp:80: error: cannot bind listener: Permission denied');
+    // All ports reachable: nothing to say.
+    await expect(phone().reachComputer!(id, [8080])).resolves.toBeUndefined();
   });
 });
 
