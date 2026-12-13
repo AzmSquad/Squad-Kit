@@ -2,6 +2,7 @@ import { execFile, execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
+import { startCommand } from '../../core/start-command.js';
 import { PhoneError, type AppOnPhone, type PhoneDevice, type PhoneModel, type PhoneModule, type PhoneRuntime, type PhoneTools } from '../phone/types.js';
 
 /**
@@ -32,12 +33,14 @@ export interface AndroidHost {
   sleep(ms: number): Promise<void>;
 }
 
+// avdmanager is avdmanager.bat on Windows, which Node starts only through cmd.exe (#52).
 const realRun: AndroidRun = (file, args, o) =>
   new Promise((resolve) => {
+    const start = startCommand(file, args, o.env ? { env: o.env } : {});
     const child = execFile(
-      file,
-      args,
-      { env: o.env, timeout: o.timeoutMs ?? 60_000, maxBuffer: 64 * 1024 * 1024, windowsHide: true, ...(o.binary ? { encoding: 'buffer' as const } : { encoding: 'utf8' as const }) },
+      start.file,
+      start.args,
+      { env: o.env, shell: start.shell, timeout: o.timeoutMs ?? 60_000, maxBuffer: 64 * 1024 * 1024, windowsHide: true, ...(o.binary ? { encoding: 'buffer' as const } : { encoding: 'utf8' as const }) },
       (err, out, errText) => {
         const bytes = Buffer.isBuffer(out) ? out : undefined;
         resolve({ ok: !err, out: bytes ? '' : String(out ?? ''), err: `${String(errText ?? '')}${err && !errText?.length ? err.message : ''}`, ...(bytes ? { bytes } : {}) });
