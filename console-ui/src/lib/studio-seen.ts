@@ -39,9 +39,10 @@ export function useMarkStudioSeen(project: string | null | undefined): void {
  * Whether the sidebar shows New: only while the mark is missing, and only once both lists have come back empty. They
  * are read with the Studio page's own queries, and only while the mark is missing, so New never flashes while they load.
  */
-export function useStudioNew(project: string): boolean {
+export function useStudioNew(project: string, on = true): boolean {
   const seen = useStudioSeen(project);
-  const ask = !seen && Boolean(project);
+  // With the Studio off (lib/studio-switch) nothing is asked: its routes refuse, and the sidebar has no Studio.
+  const ask = on && !seen && Boolean(project);
   const sketches = useQuery({ queryKey: sketchesKey(project), queryFn: () => api<{ sketches: SketchRow[] }>(SKETCHES_PATH), enabled: ask });
   const systems = useQuery({ queryKey: designSystemsKey(project), queryFn: () => api<DesignSystemList>(DESIGN_SYSTEMS_PATH), enabled: ask });
   return ask && sketches.isSuccess && sketches.data.sketches.length === 0 && systems.isSuccess && systems.data.designSystems.length === 0;

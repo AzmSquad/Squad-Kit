@@ -28,6 +28,9 @@ import {
 } from '../src/board/studio.js';
 import { chatFile, checkedStudioId, designSystemDir, sketchDir, thumbnailFile } from '../src/board/studio-paths.js';
 
+// The Studio is on in these tests: they are about the Studio itself. Its off switch is tested in test/studio-switch.test.ts.
+vi.mock('../src/board/studio-switch.js', async (real) => ({ ...(await real<object>()), studioOn: () => true }));
+
 /**
  * US-03 Studio storage (AB-128): sketches and design systems saved in the project's `.squad/studio/`, so a teammate
  * gets them through git; thumbnails and AI Designer chats stay in this computer's folder for the project.

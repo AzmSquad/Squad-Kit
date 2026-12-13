@@ -3,6 +3,7 @@ import { scheduleSquad } from './schedule.js';
 import { BoardActionError } from './actions/errors.js';
 import { addTicketDesigns, studioScreens, type DesignPick } from './ticket-designs.js';
 import type { Ticket, Waiting } from './types.js';
+import { studioOn } from './studio-switch.js';
 
 /**
  * The design step of a ticket (US-55, US-56): before the Analyst reads the ticket and asks its questions, a ticket of a
@@ -37,6 +38,8 @@ export const designBeforeRead = (t: Pick<Ticket, 'waiting'>) => t.waiting?.kind 
 export function designAskDue(bp: BoardPaths, t: Ticket): boolean {
   if (t.track === 'express' || t.track === 'auto' || t.specApproved || t.story !== undefined) return false;
   if (t.designs?.length || t.designAsked) return false;
+  // With the Studio off there is nothing to pick from: the ticket goes on as before (board/studio-switch.ts).
+  if (!studioOn(bp)) return false;
   try {
     return studioScreens(bp).length > 0;
   } catch {

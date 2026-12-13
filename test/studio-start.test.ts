@@ -5,6 +5,9 @@ import path from 'node:path';
 import yaml from 'js-yaml';
 import type { BoardPaths } from '../src/board/store.js';
 
+// The Studio is on in these tests: they are about the Studio itself. Its off switch is tested in test/studio-switch.test.ts.
+vi.mock('../src/board/studio-switch.js', async (real) => ({ ...(await real<object>()), studioOn: () => true }));
+
 /**
  * US-05 The Studio's start page (AB-130), through the running board. Send makes the sketch in the project and keeps the
  * first message and its pictures only in this computer's chat folder for it (AB-130.1). "A screen from your app" says

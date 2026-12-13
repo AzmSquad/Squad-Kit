@@ -11,6 +11,9 @@ import { resetPlannerAuthProbeCache } from '../src/console/api/planner-auth.js';
 import { boardPaths } from '../src/board/store.js';
 import { addVariant, readStudio, saveDesignSystem, saveSketch } from '../src/board/studio.js';
 
+// The Studio is on in these tests: they are about the Studio itself. Its off switch is tested in test/studio-switch.test.ts.
+vi.mock('../src/board/studio-switch.js', async (real) => ({ ...(await real<object>()), studioOn: () => true }));
+
 /**
  * The suite deletes `CI` (see `test/support/env-isolation.ts`), so nothing else stops
  * `probeClaudeAuth` from spawning a real Agent SDK subprocess against the developer's live Claude

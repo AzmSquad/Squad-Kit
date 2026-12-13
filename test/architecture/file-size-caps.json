@@ -7,7 +7,6 @@
   "console-ui/src/lib/requirements.ts": 640,
   "console-ui/src/pages/Architecture.tsx": 995,
   "console-ui/src/pages/Harness.tsx": 841,
-  "console-ui/src/pages/Pages.tsx": 609,
   "console-ui/src/pages/Requirements.tsx": 649,
   "src/board/demo-requirements.ts": 628,
   "src/board/demo.ts": 783,

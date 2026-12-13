@@ -5,6 +5,9 @@ import path from 'node:path';
 import { Hono } from 'hono';
 import type { ExportPlan } from '../src/board/studio.js';
 
+// The Studio is on in these tests: they are about the Studio itself. Its off switch is tested in test/studio-switch.test.ts.
+vi.mock('../src/board/studio-switch.js', async (real) => ({ ...(await real<object>()), studioOn: () => true }));
+
 /**
  * US-46 Export sketch to PDF (AB-171.1): POST /api/v1/studio/sketches/<id>/export/pdf answers with the PDF itself,
  * named "<sketch name>.pdf" (Arabic too), made in memory: no project file changes and the PDF is never saved. Only one

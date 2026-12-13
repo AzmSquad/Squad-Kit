@@ -19,9 +19,8 @@ import { ToolsPage } from './pages/Tools';
 import { LeadPage } from './pages/Lead';
 import { ConnectionsPage } from './pages/Connections';
 import { ContributePage } from './pages/Contribute';
-import { StudioPage } from './pages/Studio';
-import { SketchWorkspacePage } from './pages/studio/SketchWorkspace';
-import { DesignSystemPageRoute } from './pages/studio/DesignSystemPage';
+// Each Studio page only while the Studio is on in this project (pages/studio/StudioGate).
+import { DesignSystemPageRoute, SketchWorkspacePage, StudioPage } from './pages/studio/StudioGate';
 import { sketchSearchFrom, studioSearchFrom } from './lib/studio-search';
 
 // One app, many projects (ADR-001): a project's pages sit under /p/<project id>/ (the router's base), and the app's

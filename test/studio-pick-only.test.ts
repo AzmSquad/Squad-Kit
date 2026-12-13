@@ -6,6 +6,9 @@ import yaml from 'js-yaml';
 import { Hono } from 'hono';
 import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
 
+// The Studio is on in these tests: they are about the Studio itself. Its off switch is tested in test/studio-switch.test.ts.
+vi.mock('../src/board/studio-switch.js', async (real) => ({ ...(await real<object>()), studioOn: () => true }));
+
 /**
  * US-61 Drop screen approval: "Use this one" is the only pick (AB-186). A screen approved before this change is read
  * as its pick, at the version it was approved at, and its files stay exactly as they were until its next change, which

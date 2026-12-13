@@ -199,13 +199,15 @@ describe('the Studio in the sidebar', () => {
     const at = labels.indexOf('Conversations');
     expect(at).toBeGreaterThanOrEqual(0);
     expect(labels.slice(at, at + 5)).toEqual(['Conversations', 'Studio', 'Releases', 'Architecture', 'Bugs']);
-    // Drawn like the other entries, with the New badge the same as Requirements': no switch and no counter.
+    // Drawn like the other entries, with the New badge the same as Requirements', and no counter.
     expect(items[at + 1]).toEqual({ to: '/studio', label: 'Studio', icon: 'Palette', rest: ", badge: 'studio' as const " });
     const shell = read('console-ui/src/components/Shell.tsx');
     expect(shell).toMatch(/import \{[^}]*\bPalette\b[^}]*\} from 'lucide-react'/);
     expect(shell).toContain(`{n.badge === 'studio' && studioNew && <span className="badge new">New</span>}`);
     expect(shell).toContain(`<span className="badge new">New</span>}`);
-    expect(shell).toContain("const studioNew = useStudioNew(PROJECT ?? '');");
+    // Only while the Studio is on in this project (lib/studio-switch): off, the sidebar has no Studio and asks nothing.
+    expect(shell).toContain("const studioNew = useStudioNew(PROJECT ?? '', studioOn);");
+    expect(shell).toContain("if (n.badge === 'studio' && !studioOn) return null;");
   });
 
   it('opens at /p/<project>/studio, with the tab not in the address', () => {

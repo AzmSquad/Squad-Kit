@@ -1122,6 +1122,11 @@ export interface BoardMeta {
   /** An engineer chose that every story writes new tests: the "Write new tests" switch is not offered on a new story. */
   alwaysNewTests?: boolean;
   /**
+   * The Studio is on in this project: its page in the sidebar, its routes and `squad studio`, and the design question a
+   * new story asks. Left out: off, so a project that never chose sees no Studio (board/studio-switch.ts).
+   */
+  studio?: boolean;
+  /**
    * The phone an app for both phones uses for its pictures, Start and Try it yourself: the iPhone or Android. Left out:
    * automatic, the iPhone on a Mac when its tools are ready, else Android (engine/tools/which-phone.ts).
    */

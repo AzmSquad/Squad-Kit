@@ -2,7 +2,7 @@ import kleur from 'kleur';
 import { Command } from 'commander';
 import { confirm } from '@inquirer/prompts';
 import * as ui from '../ui/index.js';
-import type { BoardPaths } from '../board/store.js';
+import { readMeta, writeMeta, type BoardPaths } from '../board/store.js';
 import { APPROVAL_GONE, screenNameKey, sketchNameKey, studioIdFor, variantOfLetter, type ChatOwner, type PickMark, type SketchScreen, type StudioChatMessage } from '../board/studio.js';
 import { addScreen, changeSketch, deleteScreen, deleteSketch, duplicateSketch, listDesignSystems, listSketches, pickScreenVariant, sketchList, type SketchView } from '../board/studio-actions.js';
 import { currentConversation, newConversation, pickWords, readConversation } from '../board/studio-chats.js';
@@ -11,6 +11,8 @@ import { saveUnsaved } from '../engine/studio-chat-save.js';
 import { boardApi, type BoardApi } from './app.js';
 import { board } from './board.js';
 import { wrapArgs } from './wrap.js';
+import { STUDIO_OFF, studioOn } from '../board/studio-switch.js';
+import { SquadExit } from '../core/cli-exit.js';
 
 /**
  * `squad studio chat`: the Studio's chat with the AI Designer, from the terminal (US-52, AB-177). With the board open,
@@ -403,8 +405,32 @@ function sketchCommand(): Command {
   return k;
 }
 
+/**
+ * `squad config set studio`: whether the Studio is on in this project. Off (the default): its page, its routes,
+ * `squad studio` and the design question on a new story are hidden. Shared with the team in the project's settings.
+ */
+export async function runStudioSwitch(setting: string | undefined): Promise<void> {
+  const bp = board();
+  const meta = readMeta(bp);
+  if (setting === undefined) {
+    out();
+    out(`  ${kleur.bold('Studio')}  ${meta.studio ? 'on' : 'off: hidden in this project'}`);
+    out();
+    ui.info(`Change it: ${kleur.green('squad config set studio on')} or ${kleur.green('squad config set studio off')}`);
+    return;
+  }
+  if (setting !== 'on' && setting !== 'off') throw new Error(`"${setting}" is not a choice here. Use on or off.`);
+  const { studio: _was, ...rest } = meta;
+  writeMeta(bp, setting === 'on' ? { ...rest, studio: true } : rest);
+  ui.success(setting === 'on' ? 'The Studio is on. It is in the sidebar of squad console, and squad studio works.' : 'The Studio is off. It is hidden in squad console, and squad studio says it is off. Your sketches are kept.');
+}
+
 export function studioCommand(): Command {
   const s = new Command('studio').description('The Studio: your sketches, and talking with the AI Designer about them and your design systems');
+  // The off switch (board/studio-switch.ts): with the Studio off, every studio command says so and does nothing.
+  s.hook('preAction', () => {
+    if (!studioOn(board())) throw new SquadExit(1, STUDIO_OFF);
+  });
   s.addCommand(sketchCommand());
   s.command('chat <name> [message...]')
     .description('Ask the AI Designer about a sketch, or ask it for a change. Questions change nothing; only a change makes a new version. With no message, it shows the conversation')

@@ -30,6 +30,7 @@ import { writeLog } from '../../core/app-log.js';
 import { appPictureOption, takeAppPicture } from '../../engine/studio-app-picture.js';
 import { ChatBusy, chatWorking, startChatJob } from '../../engine/studio-chat-runs.js';
 import { act } from './act.js';
+import { STUDIO_OFF, studioOn } from '../../board/studio-switch.js';
 import { conversationRead, mountStudioChatApi } from './studio-chat.js';
 import { mountStudioExportApi } from './studio-export.js';
 import { mountStudioPrototypeApi } from './studio-prototype.js';
@@ -155,6 +156,14 @@ async function run(c: Context, fn: () => unknown) {
 
 export function mountStudioApi(app: Hono, opts: { paths: SquadPaths }): void {
   const bp = boardPaths(opts.paths.squadDir);
+
+  // The off switch (board/studio-switch.ts): with the Studio off, every Studio route says so and does nothing.
+  const onlyWhenOn = async (c: Context, next: () => Promise<void>) => {
+    if (!studioOn(bp)) return c.json({ error: STUDIO_OFF, studioOff: true }, 404);
+    await next();
+  };
+  app.use('/api/v1/studio', onlyWhenOn);
+  app.use('/api/v1/studio/*', onlyWhenOn);
 
   // Everything at once, with the files that could not be read.
   app.get('/api/v1/studio', (c) =>

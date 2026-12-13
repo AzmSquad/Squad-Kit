@@ -691,6 +691,8 @@ function demoMeta(user: string, speed: number, project: string): BoardMeta {
     key: 'SK',
     nextNumber: 154,
     engine: 'demo',
+    // The sample board shows everything, the Studio included.
+    studio: true,
     user: { name: user, role: 'Project manager' },
     roles: { analyst: 'Claude', architect: 'Claude', builder: 'Codex', tester: 'Codex', reviewer: 'Claude' },
     tools: [

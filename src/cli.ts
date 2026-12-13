@@ -79,7 +79,7 @@ import { runDecided } from './commands/decided.js';
 import { runConfigBudget, runConfigPayment, runCost } from './commands/cost.js';
 import { runAuthLogin, runAuthStatus, runAuthLogout } from './commands/auth/index.js';
 import { requirementsCommand } from './commands/requirements.js';
-import { studioCommand } from './commands/studio.js';
+import { runStudioSwitch, studioCommand } from './commands/studio.js';
 import { readInstalledPackage } from './core/package-info.js';
 import { chooseProject } from './core/paths.js';
 import { findProject } from './core/projects.js';
@@ -787,6 +787,7 @@ set
   .command('new-tests [setting]')
   .description('Show or set whether a new story may be built without new tests: switch (default, each story chooses) or always')
   .action(wrapArgs(runNewTests));
+set.command('studio [setting]').description('Show or set whether the Studio is on in this project: off (default, hidden) or on').action(wrapArgs(runStudioSwitch));
 set
   .command('phone [setting]')
   .description('Show or set the phone an app for both iPhone and Android uses for its pictures, Start and Try it yourself: iphone, android, or auto (default: the iPhone on a Mac when its tools are ready, else Android)')

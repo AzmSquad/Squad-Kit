@@ -5,6 +5,9 @@ import path from 'node:path';
 import yaml from 'js-yaml';
 import type { BoardPaths } from '../src/board/store.js';
 
+// The Studio is on in these tests: they are about the Studio itself. Its off switch is tested in test/studio-switch.test.ts.
+vi.mock('../src/board/studio-switch.js', async (real) => ({ ...(await real<object>()), studioOn: () => true }));
+
 /**
  * US-04 Studio API (AB-129) through the running board: /p/<id>/api/v1/studio, behind the board's token check. The
  * routes call the same Studio actions as the terminal, so a change the terminal saved first wins and the board's later
