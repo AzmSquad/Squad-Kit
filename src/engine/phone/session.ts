@@ -176,6 +176,8 @@ export class PhoneSession {
   private app: { path: string; info: AppOnPhone } | null = null;
   private devices: Partial<Record<PhoneSize, OwnDevice>> = {};
   private closed = false;
+  /** The ports of the project's own server on this computer, that the app reaches at localhost (reach). */
+  private ports: number[] = [];
 
   private phone: PhoneModule;
 
@@ -208,6 +210,26 @@ export class PhoneSession {
   /** The app's own link names, once built: none means every picture starts on its start screen. */
   links(): string[] {
     return this.app?.info.schemes ?? [];
+  }
+
+  /**
+   * The project's own server runs on this computer at these ports: the app on the phone reaches it at localhost too,
+   * from the next picture on (#58). Without it, an Android phone's localhost is the phone itself.
+   */
+  reach(ports: number[]): void {
+    this.ports = [...new Set(ports)].filter((p) => Number.isInteger(p) && p > 0 && p < 65536);
+  }
+
+  /** Each picture's turn: the device may have started again, so it is given the ports again. Never stops a picture. */
+  private async reachOn(id: string): Promise<void> {
+    if (!this.ports.length || !this.phone.reachComputer) return;
+    try {
+      await this.phone.reachComputer(id, this.ports);
+    } catch (err) {
+      // The module tries every port and names only the ones that failed: the others work.
+      const why = err instanceof PhoneError ? `${err.message} ${err.detail}` : (err as Error)?.message;
+      this.s.log?.(why);
+    }
   }
 
   get appId(): string | undefined {
@@ -342,6 +364,7 @@ export class PhoneSession {
       };
       try {
         await this.installOn(id, turn.fresh);
+        await this.reachOn(id);
         driver = await this.warm(id);
         // Fresh every time, in the language asked: nothing is left from the picture before.
         await this.phone.terminate(id, appId);
