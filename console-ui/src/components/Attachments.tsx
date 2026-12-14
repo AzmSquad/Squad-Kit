@@ -3,6 +3,7 @@ import { Download, Maximize2 } from 'lucide-react';
 import { ticketFileUrl } from '../api/client';
 import { Zoomable } from './Lightbox';
 import { MockupViewer, useMockupLink } from './MockupViewer';
+import { CommentButton, PinNotes, pinHint, useFramePins, type PinsCtl } from './MockupPins';
 import '../styles/design-preview.css';
 
 const PICTURE = /\.(png|jpe?g|gif|webp)$/i;
@@ -39,14 +40,17 @@ export function Attachments({ ticket, files }: { ticket: string; files: string[]
  * server's policy for it allows no network, so it cannot read the board, its token or its data, or send anything out.
  * `preview`: a small picture of it in a card, which cannot be clicked into, and "Open the mockup" for the full one.
  * The full one is always the board's one viewer over the whole window (MockupViewer), never a window inside a popup.
+ * `pins`: the design's mockup in review, with Comment and its numbered pins (MockupPins.tsx).
  */
-export function Mockup({ ticket, file, title = 'Mockup', preview }: { ticket: string; file: string; title?: string; preview?: boolean }) {
+export function Mockup({ ticket, file, title = 'Mockup', preview, pins }: { ticket: string; file: string; title?: string; preview?: boolean; pins?: PinsCtl }) {
   // Open: the button it was opened from, which has the focus back when it closes.
   const [big, setBig] = useState<HTMLElement | null>(null);
   const fit = useFit();
   const link = useMockupLink(ticket, file);
+  const frame = useRef<HTMLIFrameElement>(null);
+  useFramePins(frame, preview ? undefined : pins);
   if (link.isError) return <p className="note">The mockup could not be read.</p>;
-  const full = big && <MockupViewer ticket={ticket} file={file} title={title} opener={big} onClose={() => setBig(null)} />;
+  const full = big && <MockupViewer ticket={ticket} file={file} title={title} opener={big} onClose={() => setBig(null)} pins={pins} />;
   if (preview) {
     return (
       <div className="mockprev">
@@ -62,14 +66,16 @@ export function Mockup({ ticket, file, title = 'Mockup', preview }: { ticket: st
     );
   }
   return (
-    <div className="mockup">
+    <div className={`mockup ${pins?.commenting ? 'commenting' : ''}`}>
       <div className="mockbar">
-        <span>{title} · click around, it is only a picture of the idea</span>
+        <span>{pinHint(pins) ?? `${title} · click around, it is only a picture of the idea`}</span>
+        {pins && <CommentButton pins={pins} />}
         <button className="btn sm" onClick={(e) => setBig(e.currentTarget)}>
           <Maximize2 size={12} /> Full size
         </button>
       </div>
-      <iframe className="mockframe" title={title} sandbox="allow-scripts" src={link.data?.url ?? 'about:blank'} />
+      <iframe ref={frame} className="mockframe" title={title} sandbox="allow-scripts" src={link.data?.url ?? 'about:blank'} />
+      {pins && <PinNotes pins={pins} />}
       {full}
     </div>
   );
