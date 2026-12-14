@@ -136,7 +136,8 @@ svg.lucide { flex: none; }
   .side-veil { display: block; position: fixed; inset: 0; z-index: 59; background: var(--overlay); backdrop-filter: blur(2px); }
   .canvas { margin: 0 8px 8px; border-radius: 12px; }
 }
-.top { height: 64px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 24px; border-bottom: 1px solid var(--line); min-width: 0; }
+/* A narrow page (a laptop with the chat heads open) wraps the top row rather than push its buttons out of sight. */
+.top { min-height: 64px; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 24px; border-bottom: 1px solid var(--line); min-width: 0; }
 .top .btn { flex: none; white-space: nowrap; }
 .top h1 { font-size: 22px; font-weight: 650; font-stretch: 88%; letter-spacing: -0.015em; margin-right: 12px; }
 .top .grow { flex: 1; }
@@ -232,7 +233,8 @@ html[data-app-down] .live { background: var(--dim); box-shadow: none; }
   .ybar-items > .yitem { flex: 0 0 min(86%, 320px); }
 }
 /* The page under the banner. A ticket drawer and its veil cover the page, never the banner. */
-.canvas-b { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+/* clip, not hidden: a focused button past the edge must not scroll the whole page sideways and leave it there. */
+.canvas-b { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: clip; }
 .fullpage { height: 100%; display: flex; flex-direction: column; }
 .canvas-b > .cpage { flex: 1; min-height: 0; height: auto; }
 
