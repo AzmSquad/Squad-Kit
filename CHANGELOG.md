@@ -167,6 +167,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whom ("Edited 10 minutes ago by AI Designer for Sara"). Cards are sorted by last edit, newest first, and a click
   opens the sketch. A picture that is not ready yet shows a plain placeholder. The sample board has three sketches.
 
+### Added
+
+- **Pin notes on the design's mockup.** While the Architect's design waits for review, Comment above the mockup (in the
+  Plan tab or the full-size viewer) lets you click places on it to drop numbered pins, each with its own note. Send back
+  sends them with your other comments as one change request; the Architect reads each pin's number, its place and the
+  element under it. The new mockup shows the old pins again in grey, marked "sent", until you approve the design.
+
 ## [1.3.44] — 2026-12-03
 
 ### Changed

@@ -147,6 +147,26 @@ export function listeningPorts(pids: number[]): Map<number, number[]> {
   return out;
 }
 
+/** Every TCP port something listens on here: netstat on Windows, /proc on Linux, lsof on a Mac. Only read. */
+export function portsListened(): Set<number> {
+  const out = new Set<number>();
+  if (process.platform === 'win32') {
+    for (const p of ['TCP', 'TCPv6'])
+      for (const line of lookAt('netstat', ['-ano', '-p', p]).split('\n')) {
+        const m = /^\s*TCP\s+\S+:(\d+)\s+\S+\s+LISTENING/i.exec(line);
+        if (m) out.add(Number(m[1]));
+      }
+  } else if (hasProc()) {
+    for (const port of listenInodes().values()) out.add(port);
+  } else {
+    for (const line of lookAt('lsof', ['-nP', '-iTCP', '-sTCP:LISTEN', '-Fn']).split('\n')) {
+      const port = line.startsWith('n') ? Number(/:(\d+)$/.exec(line)?.[1] ?? 0) : 0;
+      if (port) out.add(port);
+    }
+  }
+  return out;
+}
+
 /** The process listening on a port, when the system can tell. */
 export function listenerOn(port: number): { pid: number; program: string } | null {
   if (process.platform === 'win32') {
