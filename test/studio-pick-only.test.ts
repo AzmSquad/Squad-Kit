@@ -43,7 +43,7 @@ const { demoSort } = await import('../src/engine/studio-chat-demo.js');
 const { CHAT_WORDS } = await import('../src/engine/studio-chat-words.js');
 const { mountStudioApi } = await import('../src/console/api/studio.js');
 const { mountTicketDesignsApi } = await import('../src/console/api/ticket-designs.js');
-const { buildPaths } = await import('../src/core/paths.js');
+const { buildPaths, chooseProject } = await import('../src/core/paths.js');
 const { chatJobsDone } = await import('../src/engine/studio-chat-runs.js');
 const cli = await import('../src/commands/studio.js');
 
@@ -343,6 +343,9 @@ describe('done when 5: the old approve and reopen answer that approval is gone, 
     const screen = sketch.commands.find((c) => c.name() === 'screen')!;
     expect(screen.commands.map((c) => c.name())).toEqual(expect.arrayContaining(['add', 'delete', 'approve', 'reopen']));
     expect(screen.description()).not.toMatch(/approve|reopen/);
+    // The commands run on this test's own board with the Studio on, not on whatever board the folder they run in has.
+    writeMeta(bp, { ...readMeta(bp), studio: true });
+    chooseProject(tmp);
     const errors: string[] = [];
     const err = vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => void errors.push(a.join(' ')));
     const exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
@@ -357,6 +360,7 @@ describe('done when 5: the old approve and reopen answer that approval is gone, 
       err.mockRestore();
       exit.mockRestore();
       stderr.mockRestore();
+      chooseProject(null);
     }
     expect(errors.join('\n')).toContain(GONE);
     expect(snapshot()).toEqual(was);
