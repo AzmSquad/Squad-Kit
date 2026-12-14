@@ -23,6 +23,7 @@ export type SettingsInput = {
   runner?: 'acp' | 'direct';
   documentsInGit?: boolean;
   alwaysNewTests?: boolean;
+  studio?: boolean;
   phone?: string;
   quality?: string;
   allowedHosts?: string[];
@@ -91,6 +92,9 @@ export function saveSettings(bp: BoardPaths, b: SettingsInput): BoardMeta {
   // Left out when off, so a project that never chose has nothing new in its settings file.
   if (b.alwaysNewTests === true) meta.alwaysNewTests = true;
   else if (b.alwaysNewTests === false) delete meta.alwaysNewTests;
+  // The Studio: left out when off, the way a project that never turned it on looks (board/studio-switch.ts).
+  if (b.studio === true) meta.studio = true;
+  else if (b.studio === false) delete meta.studio;
   // The phone an app for both phones uses: left out when automatic, like a project that never chose.
   if (b.phone !== undefined) {
     const choice = parseChoice(b.phone);
