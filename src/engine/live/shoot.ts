@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { addActivity } from '../../board/store.js';
 import type { BoardMeta, Ticket } from '../../board/types.js';
 import { shotProblem } from '../proof-check.js';
+import { faultNumbers, readFaults } from '../app-fault.js';
 import { plainParts, prepareShots, shotsErrorDetail } from '../shots.js';
 import { AgentWindow, tooManyMistakesWords, tooManyWords, type WindowPhone } from '../window.js';
 import { judgeQuestion, refusedAskLine } from '../question-filter.js';
@@ -37,11 +38,11 @@ export const shootPart = {
     const lists = when === 'after' && !beside ? checklistsFor(this.bp, 'tester') : [];
     const onPhone = phone ? { labels: phone.labels(), links: phone.links() } : undefined;
     const prompt = `${P.proofPrompt(meta, t, when, this.ctx(t), appUrl, when === 'after' ? this.beforeSizes(t) : undefined, beside || phone ? [] : Object.keys(this.apiParts(t)), onPhone)}${checklistAsk(lists)}`;
-    // A new round of after-shots names every "done when": a picture, or why it shows on no screen.
+    // A new round of after-shots names every "done when": a picture, why it shows on no screen, or the app's own fault.
     const count = doneWhenCount(t);
     const complete = (answer: unknown): string | null => {
       const a = (answer ?? {}) as { shots?: { criterion?: unknown }[]; offScreen?: { criterion?: unknown }[] };
-      const named = new Set([...(a.shots ?? []), ...(a.offScreen ?? [])].map((x) => Number(x?.criterion)));
+      const named = new Set([...[...(a.shots ?? []), ...(a.offScreen ?? [])].map((x) => Number(x?.criterion)), ...faultNumbers(answer)]);
       const left = Array.from({ length: count }, (_, i) => i + 1).filter((n) => !named.has(n) && testerProves(t, n));
       return left.length ? `every "done when" must be in shots or in offScreen, and ${left.map((n) => `"done when" ${n}`).join(', ')} ${left.length === 1 ? 'is' : 'are'} in neither` : null;
     };
@@ -113,6 +114,15 @@ export const shootPart = {
       if (win.refusals.length > refused) continue;
       off.push({ criterion: n, why });
     }
+    // A fault in the app itself, in plain words for the card and in the Tester's own for the Builder.
+    const faults =
+      when === 'after'
+        ? readFaults(t, out, (text) => {
+            const refused = win.refusals.length;
+            const words = this.plainNote(win, text);
+            return win.refusals.length > refused ? null : words;
+          }, technicalWords)
+        : [];
     const skipped = [...off.map((o) => o.why), this.plainNote(win, out.skipped ?? '')].filter(Boolean).join(' ');
     if (win.tooMany) throw new StepError(tooManyWords('Tester'), win.refusalDetail());
     if (win.tooManyMistakes) throw new StepError(tooManyMistakesWords('Tester'), win.mistakeDetail());
@@ -159,8 +169,11 @@ export const shootPart = {
         const all = [...kept.filter((k) => !added.some((a) => a.criterion === k.criterion)), ...added];
         if (all.length) x.offScreen = all;
         else delete x.offScreen;
+        // A retake adds to the faults the same way; a new proof has cleared them (proofOnce).
+        if (faults.length) x.appFaults = [...(x.appFaults ?? []).filter((k) => !faults.some((f) => f.criterion === k.criterion)), ...faults];
         const notOn = off.length ? `. Not on a screen: ${off.map((o) => `"done when" ${o.criterion}`).join(', ')}` : skipped ? `. Skipped: ${skipped}` : '';
         addActivity(x, 'tester', `${savedWords(shots.map((s) => s.file), rejected.size)}${notOn}`);
+        for (const f of faults) addActivity(x, 'tester', `Says the app is at fault: ${f.what}`);
       }
     });
     return { problems, planned: shots.map((s) => s.criterion), said: skipped, stuck: win.stuck, sizes: Object.fromEntries(shots.map((s) => [s.file, s.size])) };

@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sends them with your other comments as one change request; the Architect reads each pin's number, its place and the
   element under it. The new mockup shows the old pins again in grey, marked "sent", until you approve the design.
 
+- **Send a small fix from the proof.** A story stopped because a "done when" is not shown yet now offers **Let the
+  Builder try again**. The Tester can name a fault in the app itself, such as a text box that cannot be typed into: the
+  card says it and puts the Builder first. With no fault named, you write what to fix. The plan stays as it is, and the
+  checks, the review and the screenshots run again. **Fix it yourself** is offered at the proof too. Terminal:
+  `squad decide <ticket> <choice> --note "what to fix"`. Fixes #62.
+
 ## [1.3.44] — 2026-12-03
 
 ### Changed

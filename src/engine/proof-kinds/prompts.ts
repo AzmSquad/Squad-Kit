@@ -112,6 +112,8 @@ In shots, one entry per saved file: criterion (its number), file (a file from th
 this step), shows ("met" when it shows the "done when" works as written, "broken" when it shows it does not, with what
 is wrong, "not-shown" when you could not get it) and note (one plain sentence for the person).
 offScreen: a line above you cannot prove at all, with why in plain words. squad-kit then asks the person.
+appFaults: only when the app itself is at fault, so a line cannot be proved or does not work: criterion (its number),
+what (what is wrong, in plain words for a project manager) and fix (the small fix in the code, when you know it).
 start_app, stop_app and app_status: the app, should it stop. i_am_stuck: anything technical in your way.
 Never wait for the clock. Never ask the person anything technical. Do not change project files.${tail}`;
 }

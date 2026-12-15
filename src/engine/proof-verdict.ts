@@ -7,7 +7,7 @@ import type { ProofPicture, ProofShot, Ticket } from '../board/types.js';
  * passes only when every "done when" that shows on a screen is judged met. Only broken goes back to the Builder, and
  * after the last round it is a plain stop. Not shown goes back to the Tester, with the check's advice: a retake adds
  * the missing pictures and keeps the rest, and after the last retake it is a plain stop: a picture problem never
- * reaches the Builder. A fourth way to end, never a picture's own verdict: Not on a screen, when the Tester and the
+ * reaches the Builder by itself, only when the person sends it from that stop. A fourth way to end, never a picture's own verdict: Not on a screen, when the Tester and the
  * check agree that it, or a part of it, cannot be shown at all, or after the last retake when pictures show a part and
  * the Tester says the rest cannot be shown. It keeps its pictures and its reason, and it does not stop the story,
  * unless every "done when" ends that way. The live squad runs the agents (engine/live.ts); these are the rules, in one
@@ -252,16 +252,19 @@ export function lowerFirst(s: string): string {
   return /^[A-Z][a-z]/.test(s) ? `${s.charAt(0).toLowerCase()}${s.slice(1)}` : s;
 }
 
+/** A text that ends its sentence. */
+export function withStop(s: string): string {
+  return /[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`;
+}
+
 /** The first sentence of a text, with its full stop. */
 function firstSentence(s: string): string {
-  const one = s.split(/(?<=[.!?])\s+/)[0]!.trim();
-  return /[.!?]$/.test(one) ? one : `${one}.`;
+  return withStop(s.split(/(?<=[.!?])\s+/)[0]!);
 }
 
 /** "3", "3 and 5", "3, 5 and 6". */
-function numbersWords(rows: OpenRow[]): string {
-  const n = rows.map((r) => String(r.criterion));
-  return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n.at(-1)}` : n[0]!;
+export function numbersWords(numbers: number[]): string {
+  return numbers.length > 1 ? `${numbers.slice(0, -1).join(', ')} and ${numbers.at(-1)}` : String(numbers[0]);
 }
 
 /**
@@ -279,7 +282,7 @@ export function brokenStop(rows: OpenRow[]): { question: string; points: string[
 /** The plain stop after the last retake: "The squad could not show "done when" 3 on a screen. Try it yourself, or ask a question." */
 export function notShownStop(rows: OpenRow[]): { question: string; points: string[] } {
   return {
-    question: `The squad could not show "done when" ${numbersWords(rows)} on a screen. Try it yourself, or ask a question.`,
+    question: `The squad could not show "done when" ${numbersWords(rows.map((r) => r.criterion))} on a screen. Try it yourself, or ask a question.`,
     points: rows.map((r) => `"Done when" ${r.criterion}, ${r.text}: ${r.why}`),
   };
 }

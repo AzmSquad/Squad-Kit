@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { partsOf, partsToRun, repoLabel } from '../board/parts.js';
 import type { BoardMeta, RepoInfo, Ticket } from '../board/types.js';
@@ -27,6 +28,11 @@ export function copiesOf(meta: BoardMeta, t: Ticket): CopyOf[] {
     named(first, t.worktree, t.baseCommit),
     ...(t.copies ?? []).map((c) => named(reposOf(meta).find((r) => r.path === c.repo) ?? { path: c.repo, base: first.base, remote: '', commands: {} }, c.dir, c.baseCommit)),
   ];
+}
+
+/** The story's own copy of the code is still there, so a person can open it and fix it. */
+export function hasCopy(t: Pick<Ticket, 'worktree'>): boolean {
+  return Boolean(t.worktree && fs.existsSync(t.worktree));
 }
 
 /** The folder agents work in: the story's folder on a workspace, else its one copy. */

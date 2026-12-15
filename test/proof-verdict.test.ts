@@ -289,6 +289,8 @@ describe('the proof shows each "done when" is met', () => {
     });
     expect(t.stuck!.options.map((o) => [o.do, o.name])).toEqual([
       ['retry', 'Take the screenshots again'],
+      ['send-fix', 'Let the Builder try again'],
+      ['yourself', 'Fix it yourself'],
       ['continue', 'Continue anyway'],
       ['plan', 'Send it back to the plan'],
     ]);
@@ -319,7 +321,7 @@ describe('the proof shows each "done when" is met', () => {
     const id = story(true);
     checks = () => ({ 2: ['not-shown', 'The day view is not in the picture.'] });
     await squad().proof(id);
-    const went = actions.decideStuck(bp, id, 1, { reason: 'I looked myself' });
+    const went = actions.decideStuck(bp, id, 3, { reason: 'I looked myself' });
     expect(went.waiting).toEqual({ kind: 'proof', summary: 'Ready for you to check: a "done when" is not shown yet' });
     expect(went.gates?.proof).toBe('skipped');
     expect(went.proof?.map((p) => p.shows)).toEqual(['met', 'not-shown']);
@@ -431,6 +433,7 @@ describe('the proof shows each "done when" is met', () => {
     });
     expect(t.stuck!.options.map((o) => [o.do, o.name])).toEqual([
       ['retry', 'Let the Builder try again'],
+      ['yourself', 'Fix it yourself'],
       ['continue', 'Continue anyway'],
       ['plan', 'Send it back to the plan'],
     ]);
@@ -503,7 +506,7 @@ describe('the proof shows each "done when" is met', () => {
     await squad().proof(id);
     const t0 = ticket(id);
     expect(t0.stuck?.kind).toBe('broken');
-    const went = actions.decideStuck(bp, id, 1, { reason: 'The message comes in the next story' });
+    const went = actions.decideStuck(bp, id, 2, { reason: 'The message comes in the next story' });
     expect(went.waiting).toEqual({ kind: 'proof', summary: 'Ready for you to check: a "done when" is not working yet' });
     expect(went.gates?.proof).toBe('skipped');
     expect(went.proof?.map((p) => p.shows)).toEqual(['met', 'broken']);

@@ -6,6 +6,7 @@ import { DEFAULT_CONFIG, loadConfig, saveConfig } from '../core/config.js';
 import { squadHome } from '../core/home.js';
 import { git } from '../engine/git.js';
 import { BOARD_STAGES } from './types.js';
+import { PROOF_HOME } from './proof-rows.js';
 import { REVIEW_HOME } from './review-types.js';
 import type { Actor, BoardMeta, Decision, Question, Release, Step, Ticket } from './types.js';
 import { pauseClock, trackStage, waitsNow } from './clock.js';
@@ -293,10 +294,7 @@ export const TICKET_HOME = {
   added: 'project',
   decision: 'project',
   notes: 'project',
-  proof: 'project',
-  offScreen: 'project',
-  // Which tools this computer has: another computer may take the pictures on the phone.
-  picturesNote: 'local',
+  ...PROOF_HOME,
   mockup: 'project',
   changes: 'project',
   changeOf: 'project',
@@ -321,7 +319,6 @@ export const TICKET_HOME = {
   hookFixTried: 'local',
   tries: 'local',
   fails: 'local',
-  proofRound: 'local',
   retryPhase: 'local',
   capRaise: 'local',
   createKey: 'local',

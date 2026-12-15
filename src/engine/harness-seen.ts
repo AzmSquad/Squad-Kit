@@ -25,7 +25,7 @@ export const STOP_LINES: Record<string, RegExp> = {
   review: /^(Asked for \d+ fix|Still asks for )/,
   proof: /^(Could not take the screenshots|No screenshots yet)/,
   'bad-proof': /^The screenshots did not pass squad-kit's check/,
-  'not-shown': /^(The screenshots do not show .* clearly yet|Could not show .* on a screen after)/,
+  'not-shown': /^(The screenshots do not show .* clearly yet|Could not show .* on a screen( after|$))/,
   broken: /^(The screenshots show .* not working yet|Still not working after)/,
   window: /^The \w+ asked .*squad-kit refused\.$/,
   questions: /did not bother you with it\.$|^The \w+ asked a technical question/,

@@ -46,7 +46,6 @@ import {
   runReply,
   runChanges,
   runOpen,
-  runDecide,
   runTestCommand,
   runDemo,
   runInbox,
@@ -75,6 +74,7 @@ import { runContribute, runPr } from './commands/contribute.js';
 import { runConnect, runDisconnect } from './commands/connect.js';
 import { runProve } from './commands/prove.js';
 import { wrap, wrapArgs } from './commands/wrap.js';
+import { runDecide } from './commands/decide.js';
 import { runDecided } from './commands/decided.js';
 import { runConfigBudget, runConfigPayment, runCost } from './commands/cost.js';
 import { runAuthLogin, runAuthStatus, runAuthLogout } from './commands/auth/index.js';
@@ -507,7 +507,7 @@ program
 program
   .command('decide <ticket> [choice]')
   .description('Decide for the squad when it is stuck: try again, fix it yourself, continue anyway or back to the plan')
-  .option('--note <text>', 'With "Try again": a note the squad reads first')
+  .option('--note <text>', 'With "Try again": a note the squad reads first. With "Let the Builder try again": what to fix')
   .option('--reason <text>', 'With "Continue anyway": why. It shows on the ticket, the pull request and the release notes')
   .action(wrapArgs(runDecide));
 program
