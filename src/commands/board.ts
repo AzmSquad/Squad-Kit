@@ -14,7 +14,6 @@ import {
   askAbout,
   composeNotes,
   createTicket,
-  decideStuckBeside,
   decideTestCommand,
   endSaves,
   inbox,
@@ -471,7 +470,7 @@ async function waitForReply(bp: BoardPaths, ticketId: string, qid: string): Prom
 }
 
 /** Ctrl-C while the project's own check runs: it ends with the command, and nothing is merged. */
-async function endingSaves<T>(bp: BoardPaths, run: () => Promise<T>): Promise<T> {
+export async function endingSaves<T>(bp: BoardPaths, run: () => Promise<T>): Promise<T> {
   const end = () => endSaves(bp);
   process.once('SIGINT', end);
   process.once('SIGTERM', end);
@@ -897,33 +896,6 @@ export async function runTestCommand(ticketId: string, opts: { use?: boolean; ke
   const c = t.testChange;
   decideTestCommand(bp, t.id, Boolean(opts.use));
   ui.success(opts.use ? `The test command is now "${c?.to}".` : `Kept the test command "${c?.from}".`);
-}
-
-export async function runDecide(ticketId: string, choice?: string, opts: { note?: string; reason?: string } = {}): Promise<void> {
-  const bp = board();
-  const t = requireTicket(bp, ticketId);
-  if (!t.stuck || t.waiting?.kind !== 'stuck') throw new Error(`${t.id} is not stuck.`);
-  let index = choice ? Number(choice) - 1 : NaN;
-  const ask = Number.isNaN(index);
-  if (ask) {
-    out();
-    out(`  ${t.stuck.question}`);
-    for (const line of t.stuck.points ?? []) out(`  - ${line}`);
-    index = await select({
-      message: 'What should happen?',
-      choices: t.stuck.options.map((o, i) => ({ name: `${o.name}  ${kleur.gray(o.note)}`, value: i })),
-    });
-  }
-  const way = t.stuck.options[index]?.do;
-  let { note, reason } = opts;
-  if ((way === 'continue' || way === 'skip-hooks') && !reason?.trim()) {
-    if (!ask) throw new Error('Add --reason "why". It shows on the ticket, the pull request and the release notes.');
-    reason = await input({ message: `${way === 'continue' ? 'Why continue anyway?' : "Why save without the project's own check?"} (shows on the ticket, the pull request and the release notes)`, validate: (v) => (v.trim() ? true : 'Write a short reason.') });
-  }
-  if (way === 'retry' && ask && note === undefined) note = await input({ message: 'A note for the squad (optional, Enter to skip)' });
-  if (way === 'yourself' && t.worktree) out(`  The ticket's copy: ${t.worktree}`);
-  await endingSaves(bp, () => decideStuckBeside(bp, t.id, index, { note, reason }));
-  ui.success(way === 'yourself' ? 'OK. The checks, review and proof run again on your fix.' : `Decided: "${t.stuck.options[index]?.name}".`);
 }
 
 export async function runWatch(ticketId: string): Promise<void> {

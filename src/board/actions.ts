@@ -84,7 +84,7 @@ export {
   sendBack,
   startOver,
 } from './actions/plan-edits.js';
-export { gateCantRunCard, wayOptions, saveTestCommand, decideTestCommand, decideStuck } from './actions/decide.js';
+export { NEEDS_WHAT_TO_FIX, gateCantRunCard, wayOptions, saveTestCommand, decideTestCommand, decideStuck } from './actions/decide.js';
 export {
   ensureDraftRelease,
   composeNotes,

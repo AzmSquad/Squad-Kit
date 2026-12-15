@@ -74,6 +74,7 @@ export async function corePrompts(bp: BoardPaths, role: AgentRole, ticketId?: st
         P.fixChecksPrompt([{ name: 'Tests', command: repoFor(meta, t).commands.test ?? 'npm test', output: '(the failing output goes here)' }]),
         P.reviewFixPrompt(['(the Reviewer\'s comments go here)']),
         P.proofFixPrompt(['(what the screenshots show does not work yet goes here)']),
+        P.proofSentPrompt({ faults: ['(the fault the Tester named in the app goes here)'], findings: ['(what the Tester found goes here)'], note: '(your note goes here)' }),
         P.changeFixPrompt('(what you found goes here)'),
       ].join('\n\n────────\n\n'),
     // The review, then squad-kit's own check of the screenshots, which the Reviewer also does.

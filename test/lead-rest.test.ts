@@ -97,7 +97,7 @@ describe('Needs you and The squad now', () => {
     const b = morningBrief(bp);
     expect(b.merged).toContain('SK-149');
     expect(b.working).toEqual(['SK-145', 'SK-146', 'SK-151', 'SK-153']);
-    expect(b.stopped).toEqual(['SK-135', 'SK-144', 'SK-150', 'SK-155']);
+    expect(b.stopped).toEqual(['SK-135', 'SK-144', 'SK-150', 'SK-155', 'SK-156']);
     expect(b.headline).toMatch(/SK-149.* merged\. The squad is on SK-145, SK-146, SK-151 and SK-153\. /);
     expect(b.costUsd).toBeCloseTo((before.costUsd ?? 0) + 1.5, 2);
     expect(calls).toHaveLength(0);

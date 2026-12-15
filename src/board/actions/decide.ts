@@ -8,6 +8,7 @@ import { BoardActionError, tellLater } from './errors.js';
 import { refuseWhileSaving, saveFromHookCard } from './save.js';
 import { fixRoundStopped, ownerWay } from '../../engine/contribution/actions.js';
 import { checkCardWay } from '../../engine/pr-checks.js';
+import { faultPoints } from '../../engine/app-fault.js';
 
 /** The card for gates that could not run. `save`: they stopped the save of an accepted change, not the checks. */
 export function gateCantRunCard(cant: { id: string; name: string; why?: string; output?: string }[], opts: { auto: boolean; save?: boolean }): StuckChoice {
@@ -26,8 +27,11 @@ export function gateCantRunCard(cant: { id: string; name: string; why?: string; 
   };
 }
 
+/** A proof with no fault named in the app: the Builder has nothing to go on but the person's words. */
+export const NEEDS_WHAT_TO_FIX = 'Write what to fix. The Tester did not say the app is at fault, so the Builder needs your words.';
+
 /** The choices on a stuck card. Every stop has a way out: try again, do it yourself, go around it, or back to the plan. */
-export function wayOptions(stop: { gate?: StuckChoice['gate']; kind?: StuckChoice['kind']; publish?: boolean; contribution?: boolean; copy?: boolean; base?: string; test?: string; auto?: boolean; save?: boolean }): StuckOption[] {
+export function wayOptions(stop: { gate?: StuckChoice['gate']; kind?: StuckChoice['kind']; publish?: boolean; contribution?: boolean; copy?: boolean; base?: string; test?: string; auto?: boolean; save?: boolean; fault?: boolean }): StuckOption[] {
   // A gate of the team's could not run. Nothing here counts against the story. On Builds by itself it waits for a person.
   if (stop.kind === 'gate-cant-run') {
     return [
@@ -76,7 +80,20 @@ export function wayOptions(stop: { gate?: StuckChoice['gate']; kind?: StuckChoic
           ? { do: 'retry', name: `Let the Builder bring in the newest code`, note: 'It brings the newer work into this ticket and fixes the clash. Then the checks run again.' }
           : { do: 'retry', name: 'Try again', note: 'Run the same step again. You can add a note for the squad.' };
   const out: StuckOption[] = [retry];
-  if (stop.copy && stop.gate !== 'proof') {
+  // A "done when" not shown yet: the person may send it to the Builder. First only when the Tester named a fault in the app.
+  const notShown = stop.gate === 'proof' && stop.kind === 'not-shown';
+  if (notShown) {
+    const send: StuckOption = {
+      do: 'send-fix',
+      name: 'Let the Builder try again',
+      note: `It gets what the Tester found${stop.fault ? ' and your note, if you write one' : ', and your note on what to fix'}. The plan stays as it is. Then the checks, the review and the screenshots run again.`,
+      ...(stop.fault ? {} : { needsNote: true }),
+    };
+    if (stop.fault) out.unshift(send);
+    else out.push(send);
+  }
+  // At the proof, only for what the code can fix: not for pictures that failed squad-kit's check or were never taken.
+  if (stop.copy && (stop.gate !== 'proof' || notShown || stop.kind === 'broken')) {
     out.push({
       do: 'yourself',
       name: stop.gate === 'merge' ? 'Fix the clash yourself' : 'Fix it yourself',
@@ -168,6 +185,7 @@ export function decideNow(bp: BoardPaths, id: string, choice: number, input: { n
       if (gate !== 'checks' && gate !== 'review' && gate !== 'proof') throw new BoardActionError('Only a failed check, review or proof can be continued past.');
       if (!reason) throw new BoardActionError('Write why you continue anyway. It shows on the ticket, the pull request and the release notes.');
     }
+    if (option.needsNote && !note) throw new BoardActionError(NEEDS_WHAT_TO_FIX);
     if ((way === 'more' || way === 'stop') && gate !== 'cap') throw new BoardActionError('Only a step paused at its limit can be given more or stopped here.');
     if (way === 'yourself' && meta.engine === 'live' && !(t.worktree && fs.existsSync(t.worktree))) {
       throw new BoardActionError(`${t.id} has no copy of the code to fix. Try again or send it back to the plan.`);
@@ -257,6 +275,18 @@ export function decideNow(bp: BoardPaths, id: string, choice: number, input: { n
           scheduleSquad(t, retryPhase ?? 'analyst-read', 0.5, 1);
         }
         return;
+      case 'send-fix': {
+        // The plan is not touched: the Builder gets what the Tester found and the person's words, then every gate runs again.
+        const faults = faultPoints(t);
+        t.proofSent = { findings: (t.stuck.points ?? []).filter((p) => !faults.includes(p)), ...(note ? { note } : {}) };
+        t.tries = 0;
+        t.proofRound = undefined;
+        t.gates = { checks: 'pending', review: 'pending', proof: 'pending' };
+        t.stage = 'implement';
+        t.status = 'Builder is fixing what the proof found';
+        scheduleSquad(t, 'proof-fix', 0.5, 1);
+        return;
+      }
       case 'more':
         // The same step goes on in its own conversation, with twice the caps each time.
         t.capRaise = { role: t.capRaise?.role ?? '', step: t.capRaise?.step ?? '', times: (t.capRaise?.times ?? 0) + 1 };
@@ -284,7 +314,9 @@ export function decideNow(bp: BoardPaths, id: string, choice: number, input: { n
         t.checksContinued = undefined;
         t.reviewRound = 0;
         t.reviewNotes = undefined;
-        t.proof = undefined;
+        // From the proof, the pictures from before the change stay: the next proof takes only the after ones again.
+        if (gate === 'proof') t.proofRound = undefined;
+        else t.proof = undefined;
         t.mergedAt = undefined;
         t.gates = { checks: 'pending', review: 'pending', proof: 'pending' };
         t.stage = 'test';

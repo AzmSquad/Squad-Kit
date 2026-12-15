@@ -63,6 +63,11 @@ export const proofPart = {
 
   async proofOnce(this: LiveSquad, id: string): Promise<void> {
     this.listNoes.delete(id);
+    // A new proof: what the last one named in the app, and what was sent to the Builder for it, is behind it.
+    this.update(id, (x) => {
+      delete x.appFaults;
+      delete x.proofSent;
+    });
     const meta = this.meta();
     await lockScreenLines(this.bp, id, meta);
     const t = readTicket(this.bp, id)!;
@@ -109,6 +114,12 @@ export const proofPart = {
     // decide. A plan with screens needs at least one picture, even when the Tester says each "done when" shows on none.
     const now = readTicket(this.bp, id)!;
     const shot = (now.proof ?? []).some((p) => p.after);
+    // No picture because the app itself is at fault: the fault is the news, so it is the card of a "done when" not shown.
+    if (canShow && !shot && !bad.length && !why && now.appFaults?.length) {
+      const other = await provedByKind(this.kindsHost(id), true);
+      const rows = [...noPictureRows(now), ...other.open];
+      return other.broken.length ? this.notWorking(id, other.broken, rows) : this.cannotShow(id, rows, 0, this.listNoes.get(id));
+    }
     if (canShow && (!shot || bad.length)) {
       this.update(id, (x) => {
         const named = (n: number) => criterionText(x, n) ?? `"Done when" ${n}`;
@@ -298,6 +309,10 @@ export const proofPart = {
       // Agreed on, and with no picture, it stays on the list; a row with pictures says it itself; the rest are not on a list.
       if (stays.length) x.offScreen = stays;
       else delete x.offScreen;
+      // Shown working after all, in a retake: the fault named for it is gone.
+      const faults = (x.appFaults ?? []).filter((f) => !x.proof?.some((p) => p.criterion === f.criterion && p.shows === 'met'));
+      if (faults.length) x.appFaults = faults;
+      else delete x.appFaults;
       const open = [out.broken.length ? `${out.broken.length} not working yet` : '', out.notShown.length ? `${out.notShown.length} not shown yet` : '', out.offScreen.length ? `${out.offScreen.length} not on a screen` : ''].filter(Boolean);
       addActivity(x, 'reviewer', checkedLine(x, open));
       for (const r of out.offScreen) addActivity(x, 'reviewer', `"Done when" ${r.criterion} is not on a screen: ${r.why}`);
@@ -341,6 +356,14 @@ function missingShots(t: Ticket, round: ShotRound): { criterion: number; why: st
     out.push({ criterion: n, why: round.planned.includes(n) ? 'squad-kit could not use the picture the Tester took.' : 'The Tester took no picture of it.' });
   }
   return out;
+}
+
+/** Each "done when" of the Tester's with no picture at all, with its own reason when it gave one. */
+function noPictureRows(t: Ticket): OpenRow[] {
+  return testerLines(t).map((n) => {
+    const text = criterionText(t, n)!;
+    return { criterion: n, text, why: t.offScreen?.find((o) => o.criterion === text)?.why ?? 'No screenshot shows it.' };
+  });
 }
 
 /** A proof picture that failed squad-kit's check, for the row of one "done when". */

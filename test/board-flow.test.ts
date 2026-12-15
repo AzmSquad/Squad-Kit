@@ -43,6 +43,7 @@ describe('board flow', () => {
       'SK-150:stuck',
       'SK-152:depends',
       'SK-155:stuck',
+      'SK-156:stuck',
     ]);
   });
 
