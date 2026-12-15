@@ -7,7 +7,7 @@ import { ZoomBar, ZoomView, useZoom, useZoomKeys } from './ZoomView';
 /* ── A screen alone on the whole monitor (US-65, AB-190.1) ──
    Full screen fills the monitor with the browser's own full screen, so its bars go too; where the browser refuses, it
    fills the window. One thin line on top holds the screen's name, Desktop / Mobile, the options A / B / C when the
-   screen has them, the same zoom bar and keys as the sketch page, and a close button. It opens on the option in use;
+   screen has them, the zoom bar (zoom is here only, not on the sketch page), and a close button. It opens on the option in use;
    another option is only looked at: there is no "Use this one" here, and nothing is saved (AB-186.1, AB-127.1). Esc or
    close goes back to the sketch page on the same screen, with the frame picked here. */
 

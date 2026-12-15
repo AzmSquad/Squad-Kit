@@ -11,7 +11,7 @@ import { ChatResizer, ShowChatButton, useChatLayout, usePhone } from './ChatLayo
 import { designSystemsFuture } from '../../lib/studio-future';
 import { DraftFrames } from './DraftFrames';
 import { FullScreen, FullScreenButton } from './FullScreen';
-import { ZoomBar, ZoomView, useZoom, useZoomKeys } from './ZoomView';
+import { ZoomView, useZoom } from './ZoomView';
 import { PrototypeView } from './PrototypeView';
 import { ScreenTabs } from './ScreenTabs';
 import { SketchNameHeader } from './SketchActions';
@@ -38,7 +38,8 @@ import { useMarkStudioSeen } from '../../lib/studio-seen';
    (it stays as it was, for coming back) and the prototype's map takes the full width, with its own one top row (PrototypeView.tsx).
    While the AI Designer draws (US-57), the screen shows the work's frames, A, B, C, each drawing as soon as it is done,
    or its current drawing marked "Redrawing"; drawings that could not save stay "Not saved" (DraftFrames.tsx).
-   The screen alone zooms (US-65, ZoomView.tsx), and Full screen shows it alone on the whole monitor (FullScreen.tsx). */
+   The screen alone shows at Fit (ZoomView.tsx); Full screen shows it alone on the whole monitor and zooms there only
+   (US-65, FullScreen.tsx). */
 
 /** What the workspace shows: the screens with the chat, or the sketch's prototype. */
 type WorkspaceMode = 'screens' | 'prototype';
@@ -140,11 +141,9 @@ export function SketchWorkspace({ project, id, linkedScreen }: { project: string
     void qc.invalidateQueries({ queryKey: chats, exact: true });
     answered();
   };
-  // US-65 (AB-190.1): the screen alone zooms, back to Fit for another screen or frame; never while cards or drafts show.
-  const zoomable = !proto && !cards && !shown.length && html !== undefined;
+  // US-65 (AB-190.1): zoom is in Full screen only, so the sketch page keeps the screen at Fit, with no bar and no keys.
   const zoom = useZoom(`${screen?.id}:${frame}`);
   const [full, setFull] = useState(false);
-  useZoomKeys(zoomable && !full, zoom.act);
 
   const current =
     !s ? (
@@ -254,7 +253,6 @@ export function SketchWorkspace({ project, id, linkedScreen }: { project: string
                     ))}
                   </div>
                 )}
-                {zoomable && <ZoomBar zoom={zoom} />}
                 {screen && variant && frame && <FullScreenButton onOpen={() => setFull(true)} />}
               </div>
             )}
