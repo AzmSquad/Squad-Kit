@@ -326,6 +326,8 @@ html[data-app-down] .live { background: var(--dim); box-shadow: none; }
 .db { flex: 1; padding: 20px 28px 24px; overflow-y: auto; min-height: 0; }
 .df { flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 28px; border-top: 1px solid var(--line); background: var(--surface); flex-wrap: wrap; }
 .df .grow { flex: 1; }
+/* Inside the ticket's body, which has its own sides: the buttons line up with the screens above, not 28 px in. */
+.design-ask .df { padding-inline: 0; background: none; }
 
 .lbl { font-size: 12.5px; font-weight: 650; color: var(--muted); margin: 22px 0 8px; display: flex; align-items: center; gap: 8px; }
 .lbl:first-child { margin-top: 0; }
