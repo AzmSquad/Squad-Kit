@@ -3,9 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * US-65 See a screen full screen, and zoom in on it (AB-190.1), on the board: the screen alone is drawn at its frame's
- * real size and scaled; the bar is −, the level, +, Fit and 100%; ⌘+, ⌘− and ⌘0 zoom the screen and not the board,
- * but not while the chat box has focus; another screen or frame goes back to Fit; while options show as cards the bar
- * is hidden; Full screen shows the screen alone, switches frame and option without saving anything, and Esc or ×
+ * real size and scaled, at Fit on the sketch page; Full screen has the zoom bar (−, the level, +, Fit and 100%) and
+ * ⌘+, ⌘− and ⌘0, which zoom the screen and not the board; another frame goes back to Fit; Full screen shows the screen alone, switches frame and option without saving anything, and Esc or ×
  * goes back to the sketch page on the same screen. Real React in a jsdom page, the board server answered by the test.
  */
 
@@ -114,9 +113,9 @@ const key = async (k: string, at: any = page.body, mods: object = { metaKey: tru
   await act(async () => at.dispatchEvent(e));
   return e.defaultPrevented as boolean;
 };
-const level = () => $('.zv-bar .zv-level')?.textContent;
 const zoomOf = (within: any = page) => within.querySelector('.zv')?.getAttribute('data-zoom');
-const shown = (within: any = page) => within.querySelector('.zv iframe')?.getAttribute('srcdoc');
+// The frame starts with the base that keeps a drawing's links from leaving it (studio-new-screen-tab.test.ts).
+const shown = (within: any = page) => within.querySelector('.zv iframe')?.getAttribute('srcdoc')?.replace('<base target="_blank">', '');
 const fs = () => $('.zfs');
 const tab = (list: string, name: string, within: any = page) => button(name, within.querySelector(`[role="tablist"][aria-label="${list}"]`));
 
@@ -181,19 +180,14 @@ describe('the zoom helper: steps from 25% to 400%, Fit never above 100%, the key
   });
 });
 
-describe('done when 3: −, the level, +, Fit and 100% on the sketch page; scrolls when zoomed', () => {
-  it('starts at Fit with the whole screen, zooms by steps, 100% is the real size, Fit goes back', async () => {
+describe('done when 3: the sketch page shows the screen at Fit; the zoom bar is in Full screen only', () => {
+  it('shows the whole screen at Fit with no zoom bar; Full screen zooms by steps, 100% is the real size, Fit goes back', async () => {
     await open('/studio/sketches/login');
-    const bar = $('.ws-bar .zv-bar');
-    expect(bar).toBeTruthy();
-    // At the end of the row with the frame switch, then Full screen.
-    expect($('.ws-bar .ws-frames').nextElementSibling).toBe(bar);
-    expect(bar.nextElementSibling).toBe($('.ws-full'));
-    expect([...bar.children].map((b: any) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Zoom out', 'Zoom 50%, Fit', 'Zoom in', 'Fit', '100%']);
+    // On the page: no bar (it came and went with variant cards), the frame switch then Full screen.
+    expect($('.ws-bar .zv-bar')).toBeNull();
+    expect($('.ws-bar .ws-frames').nextElementSibling).toBe($('.ws-full'));
     // Fit: the whole Desktop screen (1280 × 800) inside 640 × 500.
     expect(zoomOf()).toBe('fit');
-    expect(level()).toBe('50%');
-    expect(button('Fit').getAttribute('aria-pressed')).toBe('true');
     const frame = $('.zv iframe');
     expect([frame.style.width, frame.style.height, frame.style.transform]).toEqual(['1280px', '800px', 'scale(0.5)']);
     expect([$('.zv-page').style.width, $('.zv-page').style.height]).toEqual(['640px', '400px']);
@@ -202,113 +196,79 @@ describe('done when 3: −, the level, +, Fit and 100% on the sketch page; scrol
     expect(frame.classList.contains('ws-frame')).toBe(true);
     expect(shown()).toBe(html('Form desktop'));
 
-    await press(button('Zoom in'));
-    expect(level()).toBe('67%');
-    await press(button('Zoom in'));
-    await press(button('Zoom in'));
-    expect(level()).toBe('90%');
-    await press(button('Zoom out'));
-    expect(level()).toBe('75%');
-    expect(button('Fit').getAttribute('aria-pressed')).toBe('false');
-
-    await press(button('100%'));
-    expect(level()).toBe('100%');
-    expect(button('100%').getAttribute('aria-pressed')).toBe('true');
-    expect([$('.zv iframe').style.transform, $('.zv-page').style.width, $('.zv-page').style.height]).toEqual(['scale(1)', '1280px', '800px']);
-    await press(button('Zoom in'));
-    await press(button('Zoom in'));
-    await press(button('Zoom in'));
-    expect(level()).toBe('150%');
+    await press(button('Full screen'));
+    const bar = fs().querySelector('.zv-bar');
+    expect([...bar.children].map((b: any) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Zoom out', 'Zoom 50%, Fit', 'Zoom in', 'Fit', '100%']);
+    const fsLevel = () => fs().querySelector('.zv-level')?.textContent;
+    expect(zoomOf(fs())).toBe('fit');
+    expect(button('Fit', fs()).getAttribute('aria-pressed')).toBe('true');
+    await press(button('Zoom in', fs()));
+    expect(fsLevel()).toBe('67%');
+    await press(button('Zoom in', fs()));
+    await press(button('Zoom in', fs()));
+    expect(fsLevel()).toBe('90%');
+    await press(button('Zoom out', fs()));
+    expect(fsLevel()).toBe('75%');
+    await press(button('100%', fs()));
+    expect(fsLevel()).toBe('100%');
+    for (let i = 0; i < 3; i++) await press(button('Zoom in', fs()));
+    expect(fsLevel()).toBe('150%');
     // Bigger than its space: the area scrolls both ways to every part, and nothing is cut off at the start.
-    expect([$('.zv-page').style.width, $('.zv-page').style.height]).toEqual(['1920px', '1200px']);
     expect(CSS).toMatch(/\.zv \{[^}]*overflow: auto;/);
     expect(CSS).toMatch(/\.zv-page \{[^}]*flex: none; margin: auto;/);
     expect(MAIN).toContain("import './styles/studio-zoom.css';");
-
-    await press(button('Fit'));
-    expect(zoomOf()).toBe('fit');
-    expect(level()).toBe('50%');
+    await press(button('Fit', fs()));
+    expect(zoomOf(fs())).toBe('fit');
     // Never smaller than 25%, never bigger than 400%.
-    for (let i = 0; i < 12; i++) await press(button('Zoom out'));
-    expect(level()).toBe('25%');
-    expect(button('Zoom out').disabled).toBe(true);
-    for (let i = 0; i < 20; i++) await press(button('Zoom in'));
-    expect(level()).toBe('400%');
-    expect(button('Zoom in').disabled).toBe(true);
+    for (let i = 0; i < 12; i++) await press(button('Zoom out', fs()));
+    expect(fsLevel()).toBe('25%');
+    expect(button('Zoom out', fs()).disabled).toBe(true);
+    for (let i = 0; i < 20; i++) await press(button('Zoom in', fs()));
+    expect(fsLevel()).toBe('400%');
+    expect(button('Zoom in', fs()).disabled).toBe(true);
     // Zooming writes nothing.
     expect(changes).toEqual([]);
     expect(Object.keys(dom.window.localStorage).filter((k) => /zoom|full/i.test(k))).toEqual([]);
     expect(Object.keys(dom.window.sessionStorage).filter((k) => /zoom|full/i.test(k))).toEqual([]);
   });
 
-  it('hides the zoom bar while options A and B show as cards side by side; Full screen stays', async () => {
+  it('has no zoom bar with options A and B as cards either; Full screen stays', async () => {
     await open('/studio/sketches/booking', () => all('.vc-card').length === 2);
     expect($('.zv-bar')).toBeNull();
     expect($('.zv')).toBeNull();
     expect($('.ws-full')).toBeTruthy();
-    // The keys are off too: the browser keeps them.
     expect(await key('=')).toBe(false);
-    // Another screen, shown alone, has the bar.
     await press(button('Done'));
-    expect(level()).toBe('50%');
+    expect($('.zv-bar')).toBeNull();
   });
 });
 
-describe('done when 4: ⌘+, ⌘− and ⌘0 zoom the screen, not the board; typing in the chat keeps them', () => {
-  it('zooms with the keys, stops the browser zooming, and leaves them alone in the chat box', async () => {
+describe('done when 4: ⌘+, ⌘− and ⌘0 zoom the full screen view, not the board; the sketch page leaves them alone', () => {
+  it('on the sketch page the browser keeps the keys', async () => {
     await open('/studio/sketches/login');
-    expect(await key('=')).toBe(true);
-    expect(level()).toBe('67%');
-    expect(await key('+', page.body, { metaKey: true, shiftKey: true })).toBe(true);
-    expect(level()).toBe('75%');
-    expect(await key('-', page.body, { ctrlKey: true })).toBe(true);
-    expect(level()).toBe('67%');
-    expect(await key('0')).toBe(true);
+    expect(await key('=')).toBe(false);
+    expect(await key('0')).toBe(false);
     expect(zoomOf()).toBe('fit');
-    expect(level()).toBe('50%');
-
-    // In the chat box: nothing zooms, and the browser keeps the keys.
-    const box = $('.dc-box textarea');
-    expect(box).toBeTruthy();
-    box.focus();
-    expect(await key('=', box)).toBe(false);
-    expect(await key('-', box)).toBe(false);
-    expect(await key('0', box)).toBe(false);
-    expect(level()).toBe('50%');
-    // A plain key or another shortcut is never taken.
-    expect(await key('=', page.body, {})).toBe(false);
-    expect(await key('s')).toBe(false);
   });
 
-  it('a click inside the drawing gives the keys back to the board', async () => {
-    await open('/studio/sketches/login');
-    const frame = $('.zv iframe');
-    frame.focus();
-    expect(page.activeElement).toBe(frame);
-    await act(async () => dom.window.dispatchEvent(new dom.window.Event('blur')));
-    await until(() => page.activeElement !== frame, 20);
-    expect(page.activeElement).toBe($('.zv'));
-    expect(await key('=', page.activeElement)).toBe(true);
-    expect(level()).toBe('67%');
-  });
-
-  it('in full screen the keys and the same buttons zoom the full screen view, not the page under it', async () => {
+  it('in full screen the keys and the buttons zoom the full screen view, and the chat box is never reached', async () => {
     await open('/studio/sketches/login');
     await press(button('Full screen'));
     const fsLevel = () => fs().querySelector('.zv-level')?.textContent;
     expect(fsLevel()).toBe('50%');
     expect(await key('=')).toBe(true);
     expect(fsLevel()).toBe('67%');
-    expect(level()).toBe('50%');
+    expect(await key('+', page.body, { metaKey: true, shiftKey: true })).toBe(true);
+    expect(fsLevel()).toBe('75%');
+    expect(await key('-', page.body, { ctrlKey: true })).toBe(true);
+    expect(fsLevel()).toBe('67%');
     await press(button('100%', fs()));
     expect(fsLevel()).toBe('100%');
-    await press(button('Zoom in', fs()));
-    expect(fsLevel()).toBe('110%');
-    await press(button('Zoom out', fs()));
-    await press(button('Zoom out', fs()));
-    expect(fsLevel()).toBe('90%');
     expect(await key('0', page.body, { ctrlKey: true })).toBe(true);
     expect(zoomOf(fs())).toBe('fit');
+    // A plain key or another shortcut is never taken.
+    expect(await key('=', page.body, {})).toBe(false);
+    expect(await key('s')).toBe(false);
     // Another frame in full screen starts at Fit too.
     await key('=');
     await press(tab('Frames', 'Mobile', fs()));
@@ -316,6 +276,7 @@ describe('done when 4: ⌘+, ⌘− and ⌘0 zoom the screen, not the board; typ
     expect(changes).toEqual([]);
   });
 });
+
 
 describe('done when 1: Full screen shows the screen alone; switch frame and option; nothing is picked', () => {
   it('fills the monitor with Form alone, opens on the option in use, shows B in Mobile, and saves nothing', async () => {
@@ -413,29 +374,20 @@ describe('done when 2: Esc or the close button goes back to the sketch page, on 
 });
 
 describe('done when 5: another screen or frame goes back to Fit', () => {
-  it('150% in Desktop, then Done, then Mobile: each starts at Fit with the whole screen', async () => {
+  it('150% in Desktop full screen, then Mobile, then the page on Done: each starts at Fit with the whole screen', async () => {
     await open('/studio/sketches/login');
-    await press(button('100%'));
-    await press(button('Zoom in'));
-    await press(button('Zoom in'));
-    await press(button('Zoom in'));
-    expect(level()).toBe('150%');
+    await press(button('Full screen'));
+    await press(button('100%', fs()));
+    for (let i = 0; i < 3; i++) await press(button('Zoom in', fs()));
+    expect(fs().querySelector('.zv-level').textContent).toBe('150%');
+    await press(tab('Frames', 'Mobile', fs()));
+    expect(zoomOf(fs())).toBe('fit');
+    // The whole Mobile screen (390 × 844), as Full screen fits it.
+    expect([fs().querySelector('.zv iframe').style.width, fs().querySelector('.zv iframe').style.height]).toEqual(['390px', '844px']);
+    expect(shown(fs())).toBe(html('Form mobile'));
+    await press(button('Close full screen', fs()));
     await press(button('Done'));
     expect(zoomOf()).toBe('fit');
-    expect(level()).toBe('50%');
-    expect(shown()).toBe(html('Done desktop'));
-
-    await press(button('Form'));
-    expect(level()).toBe('50%');
-    await key('=');
-    await key('=');
-    expect(level()).toBe('75%');
-    await press(tab('Frames', 'Mobile'));
-    expect(zoomOf()).toBe('fit');
-    // The whole Mobile screen (390 × 844) inside 640 × 500.
-    expect(level()).toBe('59%');
-    expect([$('.zv iframe').style.width, $('.zv iframe').style.height]).toEqual(['390px', '844px']);
-    expect(shown()).toBe(html('Form mobile'));
     expect(changes).toEqual([]);
   });
 });

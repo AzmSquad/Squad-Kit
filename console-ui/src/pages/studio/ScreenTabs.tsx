@@ -34,12 +34,15 @@ export function ScreenTabs({
   onSelect,
   onChanged,
   working = false,
+  drawing = null,
 }: {
   sketch: Pick<SketchFull, 'id' | 'stamp'>;
   screens: ScreenView[];
   selected: string | undefined;
   /** The AI Designer is working: Delete waits, so it never crosses the Designer's save. */
   working?: boolean;
+  /** A new screen the AI Designer is drawing: a tab of its own, marked Drawing, until it is saved as a screen. */
+  drawing?: { name: string; on: boolean; onSelect(): void } | null;
   onSelect(screen: string | undefined): void;
   /** Reads the sketch again after a change, or a refusal. */
   onChanged(): void;
@@ -75,10 +78,11 @@ export function ScreenTabs({
   // A pick from "All screens" scrolls its tab into view even when it was already the selected one.
   const [reveal, setReveal] = useState(0);
   useEffect(() => {
-    if (!selected || !row.current) return;
-    const tab = [...row.current.querySelectorAll<HTMLElement>('.ws-tab')].find((t) => t.dataset.screen === selected);
+    const want = drawing?.on ? 'drawing' : selected;
+    if (!want || !row.current) return;
+    const tab = [...row.current.querySelectorAll<HTMLElement>('.ws-tab')].find((t) => t.dataset.screen === want);
     if (tab) revealTab(row.current, tab);
-  }, [selected, ids, reveal]);
+  }, [selected, ids, reveal, drawing?.on]);
 
   return (
     <>
@@ -108,6 +112,16 @@ export function ScreenTabs({
               </button>
             </span>
           ))}
+          {drawing && (
+            <span className="ws-tab ws-tab-drawing" role="presentation" data-screen="drawing">
+              <button role="tab" aria-selected={drawing.on} title={`${drawing.name}, drawing`} onClick={drawing.onSelect}>
+                <span className="ws-tab-name" dir="auto">
+                  {drawing.name}
+                </span>
+                <span className="ws-tab-mark">Drawing</span>
+              </button>
+            </span>
+          )}
         </div>
         <span className="ws-tabs-div" aria-hidden="true" />
         <AllScreens

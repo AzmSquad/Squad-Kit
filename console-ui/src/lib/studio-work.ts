@@ -119,3 +119,21 @@ export function draftsKey(view: DraftsView | null): string {
   if (!view) return '';
   return `${view.state}|${view.step ?? ''}|${view.unsaved ?? ''}|${view.drafts.map((d) => `${d.key}:${d.state}:${d.variantName ?? ''}`).join(',')}`;
 }
+
+/**
+ * The new screen being drawn (not yet a screen of the sketch), with its frames: the first one, as draftsFor shows it.
+ * The workspace gives it a tab of its own while it draws, selected, instead of drawing it over the tab that was open.
+ */
+export function newScreenDrafts(view: DraftsView | null, known: string[]): { name: string; drafts: ChatDraftView[] } | null {
+  if (!view) return null;
+  const fresh = view.drafts.filter((d) => !d.screen || !known.includes(d.screen));
+  if (!fresh.length) return null;
+  const first = fresh[0]!.screen ?? `new:${fresh[0]!.name}`;
+  return { name: fresh[0]!.name, drafts: fresh.filter((d) => (d.screen ?? `new:${d.name}`) === first) };
+}
+
+/** The screen the workspace moves to once a new screen it drew is saved: the screen of that name that was not there. */
+export function savedNewScreen(screens: { id: string; name: string }[], before: string[], name: string): string | undefined {
+  const key = name.trim().toLowerCase();
+  return screens.find((s) => !before.includes(s.id) && s.name.trim().toLowerCase() === key)?.id ?? screens.find((s) => !before.includes(s.id))?.id;
+}

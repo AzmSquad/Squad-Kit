@@ -1561,6 +1561,8 @@ body.ws-resizing iframe { pointer-events: none; }
 .ws-tab .ws-tab-del:hover { color: var(--bug); background: var(--surface-2); }
 /* A tab's Delete is off while the AI Designer works: its space stays, so the pills keep their size. */
 .ws-tab .ws-tab-del:disabled { visibility: hidden; }
+/* A new screen the AI Designer is drawing: its own tab while it draws, marked like the card it fills. */
+.ws-tab-mark { margin-inline-start: 6px; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--accent); background: var(--accent-soft); }
 .ws-tabs-div { flex: none; width: 1px; height: 20px; background: var(--line); }
 .ws-all { flex: none; }
 .ws-all-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; color: var(--muted); }

@@ -5,13 +5,13 @@ import { sketchSearchFrom } from '../../lib/studio-search';
 import { ChevronLeft } from 'lucide-react';
 import { PROJECT, api } from '../../api/client';
 import { askCards, chatsKey, emptyScreenText, frameName, lookingAtText, readWorkspaceView, saveStudioTab, saveWorkspaceView, sketchKey, sketchesKey, type ConversationData, type SketchFull, type WorkspaceView } from '../../lib/studio';
-import { draftsFor, type DraftsView } from '../../lib/studio-work';
+import { draftsFor, newScreenDrafts, savedNewScreen, type DraftsView } from '../../lib/studio-work';
 import { ChatPanel } from './ChatPanel';
 import { ChatResizer, ShowChatButton, useChatLayout, usePhone } from './ChatLayout';
 import { designSystemsFuture } from '../../lib/studio-future';
 import { DraftFrames } from './DraftFrames';
 import { FullScreen, FullScreenButton } from './FullScreen';
-import { ZoomBar, ZoomView, useZoom, useZoomKeys } from './ZoomView';
+import { ZoomView, useZoom } from './ZoomView';
 import { PrototypeView } from './PrototypeView';
 import { ScreenTabs } from './ScreenTabs';
 import { SketchNameHeader } from './SketchActions';
@@ -38,7 +38,8 @@ import { useMarkStudioSeen } from '../../lib/studio-seen';
    (it stays as it was, for coming back) and the prototype's map takes the full width, with its own one top row (PrototypeView.tsx).
    While the AI Designer draws (US-57), the screen shows the work's frames, A, B, C, each drawing as soon as it is done,
    or its current drawing marked "Redrawing"; drawings that could not save stay "Not saved" (DraftFrames.tsx).
-   The screen alone zooms (US-65, ZoomView.tsx), and Full screen shows it alone on the whole monitor (FullScreen.tsx). */
+   The page shows the screen at Fit; zooming is in Full screen only (US-65, FullScreen.tsx): on the page the zoom bar came
+   and went with the screen (there with one drawing, gone with variant cards), so it lives where every screen has it. */
 
 /** What the workspace shows: the screens with the chat, or the sketch's prototype. */
 type WorkspaceMode = 'screens' | 'prototype';
@@ -133,18 +134,51 @@ export function SketchWorkspace({ project, id, linkedScreen }: { project: string
   const html = variant && frame ? variant.html[frame] : undefined;
   // The chosen variant came from an ask (US-17): that ask's variants show side by side.
   const cards = screen ? askCards(screen) : null;
-  const shown = draftsFor(drafts, screen?.id, screens.map((x) => x.id));
+  const ids = screens.map((x) => x.id);
+  // A new screen being drawn has its own tab, selected while it draws (a click on another tab leaves it); saved, the
+  // workspace moves to the new screen's tab. Without it the drawing showed over the tab that was open.
+  const drawingNew = newScreenDrafts(drafts, ids);
+  const [leftNew, setLeftNew] = useState(false);
+  const onNew = Boolean(drawingNew) && !leftNew;
+  const shown = onNew ? drawingNew!.drafts : drawingNew ? draftsFor(drafts, screen?.id, ids).filter((d) => d.screen === screen?.id) : draftsFor(drafts, screen?.id, ids);
+  // The work ends before the sketch is read again with the new screen: wait for a read after the end before giving up,
+  // or the page stayed on the screen it was on.
+  const wasNew = useRef<{ name: string; before: string[]; endedAt?: number } | null>(null);
+  const readAt = sketch.dataUpdatedAt;
+  useEffect(() => {
+    if (drawingNew) {
+      if (!wasNew.current) wasNew.current = { name: drawingNew.name, before: ids };
+      return;
+    }
+    const was = wasNew.current;
+    if (!was) return;
+    const added = savedNewScreen(screens, was.before, was.name);
+    if (added) {
+      wasNew.current = null;
+      setLeftNew(false);
+      if (!leftNew) choose({ screen: added });
+      return;
+    }
+    if (doing !== null) return;
+    if (was.endedAt === undefined) {
+      was.endedAt = Date.now();
+      answered();
+    } else if (readAt > was.endedAt) {
+      // Read again and no new screen: it was stopped or not saved.
+      wasNew.current = null;
+      setLeftNew(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawingNew?.name, ids.join('\n'), doing, readAt]);
   const savedAnyway = (data: ConversationData) => {
     const chats = chatsKey(project, 'sketch', id);
     qc.setQueryData([...chats, data.id], data);
     void qc.invalidateQueries({ queryKey: chats, exact: true });
     answered();
   };
-  // US-65 (AB-190.1): the screen alone zooms, back to Fit for another screen or frame; never while cards or drafts show.
-  const zoomable = !proto && !cards && !shown.length && html !== undefined;
+  // The screen at Fit on the page (US-65): its zoom is in Full screen only, so the bar does not come and go with cards.
   const zoom = useZoom(`${screen?.id}:${frame}`);
   const [full, setFull] = useState(false);
-  useZoomKeys(zoomable && !full, zoom.act);
 
   const current =
     !s ? (
@@ -244,7 +278,18 @@ export function SketchWorkspace({ project, id, linkedScreen }: { project: string
               <div className="ws-bar">
                 {/* First in the row while the chat is hidden (US-64); never on Prototype or a phone. */}
                 {hidden && <ShowChatButton dot={news} onShow={showChat} />}
-                <ScreenTabs sketch={s} screens={screens} selected={screen?.id} onSelect={(x) => choose({ screen: x })} onChanged={answered} working={doing !== null} />
+                <ScreenTabs
+                  sketch={s}
+                  screens={screens}
+                  selected={onNew ? undefined : screen?.id}
+                  onSelect={(x) => {
+                    if (drawingNew) setLeftNew(true);
+                    choose({ screen: x });
+                  }}
+                  onChanged={answered}
+                  working={doing !== null}
+                  drawing={drawingNew ? { name: drawingNew.name, on: onNew, onSelect: () => setLeftNew(false) } : null}
+                />
                 {frames.length > 0 && (
                   <div className="seg ws-frames" role="tablist" aria-label="Frames">
                     {frames.map((f) => (
@@ -254,7 +299,6 @@ export function SketchWorkspace({ project, id, linkedScreen }: { project: string
                     ))}
                   </div>
                 )}
-                {zoomable && <ZoomBar zoom={zoom} />}
                 {screen && variant && frame && <FullScreenButton onOpen={() => setFull(true)} />}
               </div>
             )}
