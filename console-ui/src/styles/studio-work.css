@@ -32,6 +32,8 @@
 
 /* The frames on the page */
 .dfs { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+/* A screen redrawn while the others still draw keeps its place: a narrow frame (mobile) stays in the middle, as it does once saved. */
+.dfs > .ws-frame { margin-inline: auto; }
 .df-bar { padding: 8px 12px; border-radius: 10px; background: rgba(217, 119, 6, 0.1); font-size: 13px; color: var(--text); }
 .df-why { flex: 1 1 200px; color: var(--muted); }
 .df-mark { font-size: 11.5px; font-weight: 650; border-radius: 6px; padding: 2px 8px; white-space: nowrap; color: var(--muted); background: var(--surface-2); }
