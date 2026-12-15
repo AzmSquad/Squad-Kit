@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { useRevealed } from '../../lib/studio-reveal';
 import { fitLevel, frameSize, zoomIn, zoomKey, zoomLevel, zoomOut, zoomText, type Zoom, type ZoomKey } from '../../lib/studio-zoom';
+import { staysPut } from '../../lib/studio';
 
 /* ── A screen, zoomed (US-65, AB-190.1) ──
    The screen's drawing is laid out at its frame's real size in the same sealed frame as before (no scripts, no
@@ -134,7 +135,7 @@ export function ZoomView({ html: given, frame, title, zoom }: { html: string; fr
           title={title}
           sandbox=""
           referrerPolicy="no-referrer"
-          srcDoc={html}
+          srcDoc={staysPut(html)}
           style={{ width: `${size.width}px`, height: `${size.height}px`, transform: `scale(${s})` }}
         />
       </div>

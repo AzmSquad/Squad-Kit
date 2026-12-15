@@ -233,7 +233,7 @@ describe('done when 3: a screen being changed is dimmed and marked "Redrawing" u
     await open('/studio/sketches/booking', () => !!page.querySelector('.df-redraw-mark'));
     expect(text('.df-redraw-mark strong')).toBe('Redrawing');
     expect(text('.df-redraw-mark .df-step')).toBe('Redrawing Confirmation');
-    expect(page.querySelector('.df-dim .ws-frame').getAttribute('srcdoc')).toBe(html('Done'));
+    expect(page.querySelector('.df-dim .ws-frame').getAttribute('srcdoc').replace('<base target="_blank">', '')).toBe(html('Done'));
     conversation.working = working('done', { desktop: html('Calm') });
     await until(() => !page.querySelector('.df-redraw-mark'));
     expect(page.querySelector('.df-redraw-mark')).toBeNull();
@@ -257,7 +257,7 @@ describe('done when 4: the new drawing reveals from top to bottom, once, only fo
   it('a teammate who opens the drawing, never watched here, gets no reveal', async () => {
     current.screens[0]!.variants[0]!.html.desktop = html('A one page');
     await open('/studio/sketches/booking', () => !!page.querySelector('.ws-frame'));
-    expect(page.querySelector('.ws-frame').getAttribute('srcdoc')).toBe(html('A one page'));
+    expect(page.querySelector('.ws-frame').getAttribute('srcdoc').replace('<base target="_blank">', '')).toBe(html('A one page'));
   });
 
   it('the last drawing, saved before the tab read it as done, still reveals the first time it shows', async () => {

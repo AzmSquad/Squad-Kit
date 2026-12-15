@@ -786,7 +786,7 @@ describe('the Sketches home: the grid (US-06)', () => {
     const desktop = checkout().querySelector('.sk-thumb[data-view="desktop"]');
     const frame = desktop.querySelector('iframe');
     expect(frame.getAttribute('sandbox')).toBe('');
-    expect(frame.getAttribute('srcdoc')).toBe(`<!doctype html><meta http-equiv="Content-Security-Policy" content="${S.THUMB_POLICY}"><h1>Cart</h1><img src="https://example.com/x.png">`);
+    expect(frame.getAttribute('srcdoc')).toBe(`<!doctype html><meta http-equiv="Content-Security-Policy" content="${S.THUMB_POLICY}"><base target="_blank"><h1>Cart</h1><img src="https://example.com/x.png">`);
     expect(S.THUMB_POLICY).toBe("default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:");
     expect(frame.getAttribute('tabindex')).toBe('-1');
     // Once loaded, the picture shows in place of the placeholder.

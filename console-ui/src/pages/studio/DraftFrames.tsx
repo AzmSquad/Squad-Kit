@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { send } from '../../api/client';
-import { VIEW_SIZES, chatsPath, frameLabel, type ConversationData } from '../../lib/studio';
+import { VIEW_SIZES, chatsPath, frameLabel, staysPut, type ConversationData } from '../../lib/studio';
 import { useRevealed } from '../../lib/studio-reveal';
 import { saveAnywayPath, type ChatDraftView, type DraftsView } from '../../lib/studio-work';
 import { FittedFrame } from './VariantCards';
@@ -31,7 +31,7 @@ export interface DraftFramesProps {
 /** A page at its full size in the workspace, sealed (no scripts): it reveals the first time a watched drawing shows. */
 export function PageFrame({ html, frame, title }: { html: string; frame: string; title: string }) {
   const shown = useRevealed(html);
-  return <iframe className={`ws-frame ${frame}`} title={title} sandbox="" srcDoc={shown} />;
+  return <iframe className={`ws-frame ${frame}`} title={title} sandbox="" srcDoc={staysPut(shown)} />;
 }
 
 function SaveAnyway({ sketch, chat, stamp, unsaved, onSaved }: { sketch: string; chat: string | null; stamp: string; unsaved: string; onSaved: (c: ConversationData) => void }) {

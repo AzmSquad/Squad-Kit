@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { ChevronLeft } from 'lucide-react';
 import { PROJECT, api } from '../../api/client';
-import { designSystemsKey, isColorValue, lookingAtText, saveStudioTab, type DesignSystemFull } from '../../lib/studio';
+import { designSystemsKey, isColorValue, lookingAtText, saveStudioTab, staysPut, type DesignSystemFull } from '../../lib/studio';
 import { ChatPanel } from './ChatPanel';
 import { SketchSkeleton } from './Skeletons';
 import { useMarkStudioSeen } from '../../lib/studio-seen';
@@ -76,7 +76,7 @@ export function DesignSystemPage({ project, id }: { project: string; id: string 
                 {current.components.map((c) => (
                   <li key={c}>
                     {c}
-                    <iframe title={c} sandbox="" srcDoc={current.html[c] ?? ''} />
+                    <iframe title={c} sandbox="" srcDoc={staysPut(current.html[c] ?? '')} />
                   </li>
                 ))}
               </ul>

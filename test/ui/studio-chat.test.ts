@@ -137,7 +137,7 @@ describe('the chat on the left of the sketch workspace', () => {
     expect(page.querySelector('.dc-turn')).toBeNull();
     expect(page.querySelector('.dc-head')!.textContent).not.toContain('Your turn');
     expect(page.querySelector('.dc-head button').getAttribute('aria-label')).toBe('Hide chat');
-    expect(page.querySelector('.ws-frame').getAttribute('srcdoc')).toBe(html('Book visit'));
+    expect(page.querySelector('.ws-frame').getAttribute('srcdoc').replace('<base target="_blank">', '')).toBe(html('Book visit'));
     expect(page.querySelector('.ws-frame').getAttribute('sandbox')).toBe('');
     expect(page.querySelector('.dc-box textarea').getAttribute('placeholder')).toBe('Ask, or ask for a change…');
   });
@@ -149,7 +149,7 @@ describe('the chat on the left of the sketch workspace', () => {
     await press(button('Form'));
     await press(button('Mobile'));
     expect(text('.dc-at')).toBe('Booking / Form, mobile');
-    expect(page.querySelector('.ws-frame').getAttribute('srcdoc')).toBe(html('Book'));
+    expect(page.querySelector('.ws-frame').getAttribute('srcdoc').replace('<base target="_blank">', '')).toBe(html('Book'));
     expect(JSON.parse(dom.window.sessionStorage.getItem(S.workspaceViewKey('mawid', 'booking')))).toEqual({ screen: 'form', frame: 'mobile' });
     expect(changes).toEqual([]);
     await open('/studio/sketches/booking');

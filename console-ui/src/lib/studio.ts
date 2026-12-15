@@ -196,7 +196,20 @@ export const THUMB_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-
 
 export function sealedHtml(html: string): string {
   // The policy always comes first, before anything the drawing says, so no comment or trick in it can come before it.
-  return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${THUMB_POLICY}">${html.replace(/^\s*<!doctype[^>]*>/i, '')}`;
+  return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${THUMB_POLICY}">${NO_LEAVING}${html.replace(/^\s*<!doctype[^>]*>/i, '')}`;
+}
+
+/**
+ * A drawing's links lead nowhere: clicked in the board's frame, one loaded 127.0.0.1 in it ("refused to connect"). This
+ * first <base> sends every link to a new window, which the frame's sandbox (no allow-popups) refuses, so a click does
+ * nothing; its forms are refused by the sandbox already (no allow-forms). The first <base> is the one that counts.
+ */
+export const NO_LEAVING = '<base target="_blank">';
+
+/** A drawing shown at full size: its doctype kept first, then the base that keeps its links from leaving the drawing. */
+export function staysPut<T extends string | undefined>(html: T): T {
+  if (html === undefined) return html;
+  return `<!doctype html>${NO_LEAVING}${html.replace(/^\s*<!doctype[^>]*>/i, '')}` as T;
 }
 /** Sending the first message: it makes the sketch and keeps the message with its chat on this computer. */
 export const START_SKETCH_PATH = '/api/v1/studio/sketches/start';
