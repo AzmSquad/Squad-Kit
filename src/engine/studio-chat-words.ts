@@ -22,7 +22,7 @@ export const CHAT_WORDS: Record<
     deleteHere: string;
     named: (sketch: string, screen: string) => string;
     screenNamed: (screen: string) => string;
-    drewVariants: (n: number, screen: string | null, list: string) => string;
+    drewVariants: (n: number, screen: string | null, list: string, using: string | null) => string;
     stoppedVariants: (list: string) => string;
     offTokens: (variant: string, system: string, values: string) => string;
     plainStyles: string;
@@ -36,10 +36,10 @@ export const CHAT_WORDS: Record<
   }
 > = {
   English: {
-    drewVariants: (n, screen, list) =>
+    drewVariants: (n, screen, list, using) =>
       screen
-        ? `Done. ${n === 1 ? `1 variant of ${screen} is drawn` : `${n} variants of ${screen} are drawn`}: ${list}. Variant A is in use; pick another with "Use this one".`
-        : `Done. ${n} variants are drawn: ${list}. Each screen uses its variant A; pick another with "Use this one".`,
+        ? `Done. ${n === 1 ? `1 variant of ${screen} is drawn` : `${n} variants of ${screen} are drawn`}: ${list}. Variant ${using ?? 'A'} is in use; pick another with "Use this one".`
+        : `Done. ${n} variants are drawn: ${list}. ${using ? `Each screen uses its variant ${using}` : 'Each screen uses its best variant'}; pick another with "Use this one".`,
     stoppedVariants: (list) => `Stopped. The finished variants are kept: ${list}. Nothing half drawn was saved.`,
     offTokens: (variant, system, values) => `${variant} uses what "${system}" does not have: ${values}.`,
     plainStyles: 'Drawn in plain styles: the sketch has no design system.',
@@ -62,10 +62,10 @@ export const CHAT_WORDS: Record<
     partly: (why) => `The rest did not get done: ${why}`,
   },
   Arabic: {
-    drewVariants: (n, screen, list) =>
+    drewVariants: (n, screen, list, using) =>
       screen
-        ? `تم. رسمت ${n} من نسخ "${screen}": ${list}. النسخة A هي المستخدمة؛ اختر غيرها بزر «Use this one».`
-        : `تم. رسمت ${n} من النسخ: ${list}. كل شاشة تستخدم نسختها A؛ اختر غيرها بزر «Use this one».`,
+        ? `تم. رسمت ${n} من نسخ "${screen}": ${list}. النسخة ${using ?? 'A'} هي المستخدمة؛ اختر غيرها بزر «Use this one».`
+        : `تم. رسمت ${n} من النسخ: ${list}. ${using ? `كل شاشة تستخدم نسختها ${using}` : 'كل شاشة تستخدم أفضل نسخها'}؛ اختر غيرها بزر «Use this one».`,
     stoppedVariants: (list) => `توقفت. النسخ التي انتهت محفوظة: ${list}. لم يُحفظ شيء نصف مرسوم.`,
     offTokens: (variant, system, values) => `النسخة ${variant} تستخدم ما ليس في "${system}": ${values}.`,
     plainStyles: 'رسمتها بأنماط بسيطة: لا نظام تصميم لهذا المخطط.',

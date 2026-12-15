@@ -62,7 +62,7 @@ import {
   type ScreenAsk,
 } from './studio-chat-prompts.js';
 import { openDesigner, refusedWords, type DesignerOptions } from './studio-designer.js';
-import { chosenFiles, flowOf, relative, startOf, workOf, type Work } from './studio-chat-work.js';
+import { chosenFiles, flowOf, letterFlow, pickedLetter, relative, startOf, workOf, type Work } from './studio-chat-work.js';
 import { CHAT_WORDS as WORDS } from './studio-chat-words.js';
 import { ChatProgress, draftKey, planScreens, planVariants } from './studio-chat-progress.js';
 import { leftOver, saveOrKeep } from './studio-chat-save.js';
@@ -297,9 +297,16 @@ async function changeSketch(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort
  * The variants of one ask (US-17, AB-142.1), and the first screen of a sketch started from the start page (US-08): each
  * screen of the work is drawn `each` times (A, B, C), one variant at a time and screen by screen, in every frame of the
  * sketch, with its short name and its idea ("Drawing variant 2 of 4: Form"). The finished variants are saved together
- * in one change with the stamp of the turn, each screen's variant A in use, and their pages checked against the
+ * in one change with the stamp of the turn, each screen's variant in use the letter used most on the other
+ * screens (else A); each letter drawn in the look of that letter on the other screens, and their pages checked against the
  * design system's tokens as they are saved. Stop keeps the finished variants only: the one being drawn is dropped.
  */
+/** The letter in use on every screen of the ask, or null when the screens use different letters. */
+const inUseLetter = (screens: AskScreen[]): string | null => {
+  const used = new Set(screens.map((s) => s.variants[0]!.letter));
+  return used.size === 1 ? [...used][0]! : null;
+};
+
 async function drawVariants(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort: ChatSort, work: Work[], each: number, worker: ChatWorker, o: ChatOptions, first = false): Promise<Reply> {
   const W = WORDS[turn.language];
   const total = work.length * each;
@@ -315,6 +322,9 @@ async function drawVariants(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort
       if (o.signal?.aborted) break drawing;
       k += 1;
       const letter = VARIANT_LETTERS[j]!;
+      // Each letter keeps one look across the sketch: this screen's B follows B on the other screens. One drawing alone
+      // is no choice between looks: it matches the drawings in use, as before.
+      const follows = each > 1 ? letterFlow(bp, sketch, letter, w.screen) : [];
       o.onProgress?.(first && total === 1 ? `Drawing screen 1 of 1: ${w.name}` : `Drawing variant ${k} of ${total}: ${w.name}`);
       o.progress?.start(draftKey(w, letter));
       const r = await worker.screen({
@@ -324,7 +334,7 @@ async function drawVariants(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort
         frames: sketch.frames,
         files: w.screen ? chosenFiles(bp, sketch, w.screen) : {},
         language: turn.language,
-        variant: { n: j + 1, of: each, letter, ...(tokensDir ? { tokensDir } : {}) },
+        variant: { n: j + 1, of: each, letter, ...(tokensDir ? { tokensDir } : {}), ...(follows.length ? { follows } : {}) },
         // A copy of another screen to start from, and the flow to match (US-11).
         ...startOf(bp, sketch, w),
         flow: flowOf(bp, sketch, w.screen),
@@ -340,6 +350,11 @@ async function drawVariants(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort
     }
   }
   const stopped = Boolean(o.signal?.aborted);
+  for (const [i, s] of done.entries()) {
+    const use = pickedLetter(sketch, work[i]!.screen);
+    const at = s.variants.findIndex((v) => v.letter === use);
+    if (at > 0) s.variants.unshift(...s.variants.splice(at, 1));
+  }
   const finished = done.filter((s) => s.variants.length);
   if (!finished.length) return stopped ? { kind: 'stopped', text: W.stoppedNothing } : { kind: 'failed', text: why ?? W.stoppedNothing };
   o.onProgress?.('Saving the new version');
@@ -369,7 +384,7 @@ async function drawVariants(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort
   const rows = saved.saved.map((s) => ({ screen: s.screen, name: nameOf(s.screen), version: s.version }));
   const found = [...checks, ...(plain ? [W.plainStyles] : []), ...left.lines];
   if (stopped) return { kind: left.kind ?? 'stopped', text: [W.stoppedVariants(list), ...found].join('\n\n'), saved: rows, ...keptOf };
-  const text = [sort.reply.trim(), W.drewVariants(rows.length, oneScreen ? nameOf(saved.saved[0]!.screen) : null, list), ...found, ...(why ? [W.partly(why)] : [])];
+  const text = [sort.reply.trim(), W.drewVariants(rows.length, oneScreen ? nameOf(saved.saved[0]!.screen) : null, list, inUseLetter(finished)), ...found, ...(why ? [W.partly(why)] : [])];
   return { kind: left.kind ?? 'changed', text: text.filter(Boolean).join('\n\n'), saved: rows, ...keptOf };
 }
 

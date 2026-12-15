@@ -265,6 +265,8 @@ export interface VariantWork {
   letter: string;
   /** The tokens folder of the design system it must keep to; left out, it has none and is drawn in plain styles. */
   tokensDir?: string;
+  /** The drawings of this same letter on the other screens: each letter is one look across the sketch. */
+  follows?: ScreenPages[];
 }
 
 /** The answer for one variant: the screens shape, with the variant's short name and its idea (US-17). */
@@ -326,6 +328,12 @@ export function flowText(flow: ScreenFlow | undefined): string | null {
   return `The drawing each other screen of the sketch uses now, to match so the flow looks the same from screen to screen (the same header, colors, type, spacing and buttons). Read them first:\n${list}`;
 }
 
+/** Each letter is one look across the sketch: what the Designer reads to draw this screen's variant in that look. */
+export function letterText(letter: string, follows: ScreenPages[]): string {
+  const list = follows.map((s) => `- ${s.name}: ${pagesText(s.files)}`).join('\n');
+  return `In this sketch each letter is one look across every screen: draw this screen's variant ${letter} in the same theme as variant ${letter} of the other screens (its header, colors, type, spacing, buttons and layout idea), not in the look of another letter. Read them first:\n${list}`;
+}
+
 /** The prompt for one screen of a change, in the same session as the sorting. A screen drawn as variants says which one. */
 export function chatScreenPrompt(o: ScreenAsk): string {
   const files = Object.entries(o.files);
@@ -336,6 +344,7 @@ export function chatScreenPrompt(o: ScreenAsk): string {
   return [
     `Now screen ${o.n} of ${o.of}: "${o.work.name}"${o.work.id ? ` (id ${o.work.id})` : ', a new screen'}.`,
     ...(v && v.of > 1 ? [`Draw it as variant ${v.n} of ${v.of} (variant ${v.letter}): ${v.n === 1 ? 'your best answer.' : 'a real alternative to the variants before it (another layout or flow), not a copy of them.'}`] : []),
+    ...(v?.follows?.length ? [letterText(v.letter, v.follows)] : []),
     start
       ? `Start from a copy of the screen "${start.name}": its pages are ${pagesText(start.files)}. Read them first, keep what fits and change what the message asks.`
       : files.length
@@ -343,7 +352,7 @@ export function chatScreenPrompt(o: ScreenAsk): string {
           ? `Its current pages, as a reference for its content: ${current}. Read them first.`
           : `Its current pages: ${current}. Read them first and keep what was not asked to change.`
         : 'It has no pages yet: draw it.',
-    ...(flow ? [flow] : []),
+    ...(flow && !v?.follows?.length ? [flow] : []),
     ...(v ? [v.tokensDir ? `Use only the colors, fonts and sizes in the design system's tokens (${v.tokensDir}/tokens.json): nothing else.` : 'The sketch has no design system: use plain, neutral styles.'] : []),
     `What to do: ${o.work.change.trim()}`,
     `Hand in exactly this one screen${o.work.id ? `, with its id "${o.work.id}"` : ''}, with one page for each frame (${o.frames.join(', ')}), named as the frame, and a note of one sentence in ${o.language}.`,

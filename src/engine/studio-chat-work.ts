@@ -77,3 +77,38 @@ export function workOf(sketch: Sketch, sort: ChatSort, newScreen?: { id: string;
     return [{ name: shown, change: w.change, ...(found ? { id: found.id, screen: found.id } : {}), ...(start ? { start: start.id } : {}), ...(naming ? { naming: true } : {}) }];
   });
 }
+
+/**
+ * Each letter is one look across the sketch: variant A of every screen keeps the same theme, B its own, and so on. For
+ * a letter, the drawing of that letter on each other screen (its newest), to draw the new screen's variant in that look.
+ */
+export function letterFlow(bp: BoardPaths, sketch: Sketch, letter: string, except?: string): ScreenPages[] {
+  return sketch.screens
+    .filter((s) => s.id !== except)
+    .sort((a, b) => a.order - b.order)
+    .flatMap((s) => {
+      const v = s.variants.filter((x) => x.letter === letter).sort((a, b) => b.version - a.version)[0];
+      if (!v) return [];
+      const files = Object.fromEntries(Object.keys(v.frames).map((f) => [f, relative(bp, frameFile(bp, sketch.id, s.id, v.version, f))]));
+      return Object.keys(files).length ? [{ name: s.name, files }] : [];
+    });
+}
+
+/**
+ * The letter put in use on a new ask: the one used most on the sketch's other screens, the first screen's on a tie, so
+ * the screens keep to the look the person picks most. None when no other screen came from variants.
+ */
+export function pickedLetter(sketch: Sketch, except?: string): string | undefined {
+  const used = [...sketch.screens]
+    .filter((s) => s.id !== except)
+    .sort((a, b) => a.order - b.order)
+    .map((s) => s.variants.find((v) => v.version === s.chosen)?.letter)
+    .filter((l): l is string => Boolean(l));
+  let best: string | undefined;
+  let most = 0;
+  for (const l of used) {
+    const n = used.filter((x) => x === l).length;
+    if (n > most) [best, most] = [l, n];
+  }
+  return best;
+}

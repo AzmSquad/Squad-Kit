@@ -397,8 +397,8 @@ const oneLine = (x: unknown, max: number, what: string): string => {
 /**
  * Saves every finished variant of one ask (US-17, AB-142.1) in one change, under one stamp check: each becomes the next
  * version of its screen, with the ask, its letter, its short name and its idea on its own meta.yaml, and the token
- * check of its pages against the sketch's design system made now (or the "no design system" mark). Each screen's
- * variant A is chosen; the others stay, pickable with "Use this one". Every earlier variant stays as it was. An old
+ * check of its pages against the sketch's design system made now (or the "no design system" mark). Each screen's first
+ * variant listed (A, or the letter picked on the other screens) is chosen; the others stay, pickable with "Use this one". Every earlier variant stays as it was. An old
  * stamp writes nothing: "Changed elsewhere, reload".
  */
 export function saveAskVariants(
