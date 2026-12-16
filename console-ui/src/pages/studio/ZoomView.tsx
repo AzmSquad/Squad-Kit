@@ -10,7 +10,8 @@ import { staysPut } from '../../lib/studio';
    ways, so every part of a zoomed screen can be reached. The bar is −, the level, +, Fit and 100%. ⌘+, ⌘− and ⌘0 are
    caught before the browser zooms the whole board, but not while a text box such as the chat has focus; a click inside
    the drawing gives the keys back to the board at once. The zoom starts at Fit again for another screen or frame, and
-   is never saved (AB-127.1). Full screen (FullScreen.tsx) and later large views use this same view, bar and keys. */
+   is never saved (AB-127.1). The bar and the keys are in Full screen only (FullScreen.tsx); the sketch page shows the
+   same view at Fit, with neither. */
 
 export interface ZoomState {
   /** Fit, or the level picked. */
