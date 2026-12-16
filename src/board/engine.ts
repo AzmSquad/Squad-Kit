@@ -1,4 +1,4 @@
-import { questionWords } from './schedule.js';
+import { questionWords, scheduleSquad } from './schedule.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -14,8 +14,7 @@ import {
   writeMeta,
   type BoardPaths,
 } from './store.js';
-import { scheduleSquad } from './schedule.js';
-import { applyPlanEdits, approveExpress, changeParts, changeSummary, needsSpec, openChange } from './actions.js';
+import { applyPlanEdits, approveExpress, changeParts, changeSummary, needsSpec, openChange, waitForDesign } from './actions.js';
 import { AMBIENT, scriptFor } from './scripts.js';
 import type { BoardMeta, Question, Ticket } from './types.js';
 import { ticketDir } from './store.js';
@@ -206,6 +205,7 @@ function advance(bp: BoardPaths, id: string, meta: BoardMeta): void {
     const script = scriptFor(t);
     switch (state.phase) {
       case 'analyst-read': {
+        if (i === 0 && waitForDesign(bp, t, 'read')) return; // The design from the Studio comes first (design-ask.ts, US-56).
         const line = script.analystLines[i];
         if (t.track === 'express' || t.track === 'auto') {
           t.questions = [];
@@ -289,6 +289,7 @@ function advance(bp: BoardPaths, id: string, meta: BoardMeta): void {
       case 'plan-rewrite': {
         // Full track, step one: the Analyst writes the what, and you approve it before any design.
         if (state.phase === 'spec-rewrite' || (state.phase === 'plan-write' && needsSpec(t))) {
+          if (state.phase === 'plan-write' && i === 0 && waitForDesign(bp, t)) return;
           if (i === 0) {
             t.stage = 'specs';
             t.live = true;
