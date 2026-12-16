@@ -19,6 +19,12 @@ import { isPhoneMove, type PhoneDriver, type PhoneDriverModule, type PhoneDriver
 /** What squad-kit tells Maestro about itself when it connects. */
 const CLIENT = { name: 'squad-kit', version: '1' };
 const START_MS = 120_000;
+/**
+ * How long Maestro's helper on an Android phone may take to start. Maestro's own default is short, and a busy computer
+ * goes past it ("Maestro Android driver did not start up in time", #61). It fits inside the first screen read, which
+ * waits 180 s plus SLACK_MS, so Maestro's own words come first. A value the person set themselves wins.
+ */
+export const DRIVER_START_MS = 180_000;
 /** What one call to Maestro may take at most, besides the step's own time. */
 const SLACK_MS = 30_000;
 
@@ -359,6 +365,8 @@ export async function openMaestro(o: PhoneDriverStart, spawnIt: MaestroSpawn = r
     MAESTRO_CLI_NO_UPDATE_NOTIFICATION: '1',
     // Its box about its own analysis service stays out of what it prints.
     MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true',
+    // Its helper on an Android phone gets time to start on a busy computer (#61).
+    MAESTRO_DRIVER_STARTUP_TIMEOUT: process.env.MAESTRO_DRIVER_STARTUP_TIMEOUT || String(DRIVER_START_MS),
     // Its home folder is squad-kit's: what it keeps (its helpers on the phone, logs) never goes to ~/.maestro.
     MAESTRO_OPTS: `${process.env.MAESTRO_OPTS ? `${process.env.MAESTRO_OPTS} ` : ''}${homeOption(home)}`,
     ...(o.javaHome ? { JAVA_HOME: o.javaHome } : {}),
