@@ -12,6 +12,7 @@ import { countSampleHistory } from './demo-cost.js';
 import { clearBoard } from './store.js';
 import { seedDoneSetup, seedFreshSetup } from './demo-setup.js';
 import { clearDemoRequirements, seedDemoRequirements } from './demo-requirements.js';
+import { seedDesignStories } from './demo-design.js';
 
 /** Minutes before now, as an ISO time, so the seeded board always looks fresh. */
 function ago(minutes: number): string {
@@ -775,9 +776,8 @@ export function seedDemoBoard(bp: BoardPaths, opts: SeedOptions = {}): void {
   seedDemoRequirements(bp, user);
   const assets = demoAssetsDir();
   fs.mkdirSync(bp.proofDir, { recursive: true });
-  if (fs.existsSync(assets)) {
-    for (const f of fs.readdirSync(assets)) fs.copyFileSync(path.join(assets, f), path.join(bp.proofDir, f));
-  }
+  if (fs.existsSync(assets)) for (const f of fs.readdirSync(assets)) fs.copyFileSync(path.join(assets, f), path.join(bp.proofDir, f));
+  seedDesignStories(bp, user); // Two designs waiting for you, one drawn on a picture of the real page (BUG-5).
   // Its first run long ago: every setup step done, and the Overview approved, kept up to date since.
   seedDoneSetup(bp, user, daysAgo(60));
 }

@@ -930,6 +930,58 @@ Done when:
   permissions, git): squad-kit sends it back to you. When something technical is in your way, call squad-kit's
   i_am_stuck tool. Never ask the person to change squad-kit's settings or its .squad folder, to hand over a password
   or a key, or to change git history: squad-kit refuses it and counts it.
+Write for a project manager who may not be a developer: plain words, short sentences, no jargon.
+
+──── next call ────
+
+The person approved the spec below. Now, as the Architect, design how to build it. Read the code you need first.
+
+Approved spec (do not change it):
+Story: As a clerk, I want at most 3 bookings a day per person, so one person cannot take every slot.
+Done when:
+1. Given a person with 3 bookings today, when they book again, then they see an error.
+2. Given a person with 2 bookings today, when they book again, then the booking is saved.
+
+- decision: only if this ticket makes a technical choice later tickets must follow. Give 2 options you considered,
+  mark the chosen one, and say why in plain words tied to the spec. If the client forces a technology,
+  check it against the business needs and write the result in clientCheck ("no conflict" or the conflict).
+  area: one of Structure, Data, Security, Interface, Rules. replaces: only if it changes a saved decision, that decision's id
+  (like "ADR-004"); the old one stops being a rule once this is approved.
+- follows: the ids of the saved decisions this ticket's design relies on (like ["ADR-003", "ADR-005"]). Only real
+  ones from the list, only those that shape this ticket. Empty if none.
+- dependsOn: the ids of other open tickets (from the list of open tickets, if there is one) whose code this ticket
+  needs and that are not merged yet, like ["RO-1"]. squad-kit then waits for them, or builds on their branch. Empty if
+  none.
+- steps: 3 to 7 small steps in order, one sentence each. The last step writes the tests.
+- tests: how many tests you expect to add. screens: how many "done when" can be shown in a screenshot (0 without a UI).
+  asks: how many "done when" no page shows, but asking the running API would (0 when none).
+- commands: only if the project has no way yet to set up, test, build or start it, or this ticket changes that.
+  For a new project, choose simple, common tools and give every command, including start and url.
+- mockup: when screens is 1 or more, one self-contained HTML page showing how the main screen will look after this
+  ticket, using the project's own look where you can see it (colors, fonts, layout). Inline CSS and a little inline
+  JavaScript for clicks are fine; no links to other sites, no images from the web. The person approves the look with
+  the design, before anything is built. Leave it out when nothing on screen changes.
+  squad-kit took pictures of the screens this ticket changes, as they are now, before the change. Open them first:
+  - /home/momen/.squad/proof/ma-12-before-1.png (shows "Given the booking list, when I filter by family, then only that family shows")
+  - /home/momen/.squad/proof/ma-12-before-2.png (shows "Given a booking, when I open it, then I see its family")
+  Draw the mockup from the picture of the main screen: the WHOLE page as it looks in that picture (its header, menus,
+  layout, colors and the content around), redrawn in HTML and CSS, with this ticket's change in place, never the new
+  part alone on an empty page. Mark the change clearly (an outline and a short label such as "New"), so the person sees
+  at once what is new and where it sits in the page they know.
+- mockupScreen: the file name of the picture the mockup draws, one of: ma-12-before-1.png, ma-12-before-2.png. Leave
+  it out when there is no mockup.
+- Ask the person only when something important is unclear and a wrong guess would waste the work or break a business rule:
+  then stop, fill "question" (one plain sentence, 2 to 4 short options, and why it matters), and leave the rest for later.
+  Say why you ask in question.kind: "gap" (the story misses something that changes what gets built) or "clash" (two
+  requirements disagree). They answer in this same conversation. Never ask about code style or small choices.
+  To show what you mean, put full paths of files you made in "files": screenshots, a wireframe, or one self-contained
+  HTML page as a clickable mockup (inline CSS, no links to other sites).
+- Product and technical choices are yours: decide them, and list the ones the person may care about in "decided", in
+  short plain sentences.
+- Never ask the person a technical question (files, settings, commands, the terminal, ports, installs, the browser,
+  permissions, git): squad-kit sends it back to you. When something technical is in your way, call squad-kit's
+  i_am_stuck tool. Never ask the person to change squad-kit's settings or its .squad folder, to hand over a password
+  or a key, or to change git history: squad-kit refuses it and counts it.
 Write for a project manager who may not be a developer: plain words, short sentences, no jargon."
 `;
 
@@ -2897,6 +2949,9 @@ exports[`prompt texts > the answer shapes and fixed words 1`] = `
         "items": {
           "type": "string"
         }
+      },
+      "mockupScreen": {
+        "type": "string"
       }
     },
     "required": [

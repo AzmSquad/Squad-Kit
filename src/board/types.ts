@@ -653,8 +653,11 @@ export interface Ticket extends TicketReview, TicketContribution {
   blips?: number;
   /** Full track: who approved the spec. The Architect writes the design only after this. */
   specApproved?: { by: string; at: string };
-  /** The Architect's HTML mockup of the main screen, approved with the design. */
+  /** The Architect's HTML mockup of the main screen, approved with the design; mockupBefore: the proof folder's "before" picture it draws. */
   mockup?: string;
+  mockupBefore?: string;
+  /** The commit whose code the design's "before" pictures show: the build keeps them while its own code is the same (BUG-5.1). */
+  beforeFrom?: string;
   /** Review like a document: comments sent back, the person's own edits, and the version before the rewrite. */
   chat?: AgentChat;
   planReview?: { before?: PlanSnapshot; sent?: PlanComment[]; edits?: PlanEdit[] };
@@ -662,10 +665,7 @@ export interface Ticket extends TicketReview, TicketContribution {
   takenOver?: { by: string; at: string; session: string; cwd: string; free?: LeftForOutside };
   /** The story was worked on in a conversation outside squad-kit. On its record for good (board/outside.ts). */
   outside?: Outside;
-  /**
-   * Full runs every step. Express (a typo, an urgent small bug) skips the questions and the plan approval, never the
-   * build, checks, review or your Looks right. Missing means Full.
-   */
+  /** Full runs every step. Express (a typo, an urgent small bug) skips the questions and plan approval, never the build, checks, review or Looks right. Missing means Full. */
   track?: Track;
   /**
    * "Write new tests" was off on the new story form, on any track: the Builder writes no new tests and the Reviewer asks

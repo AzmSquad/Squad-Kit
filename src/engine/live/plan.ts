@@ -1,8 +1,10 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { addActivity, listDecisions, now, readTicket, writeMeta } from '../../board/store.js';
 import { applyPlanEdits, changeSummary } from '../../board/actions.js';
 import { scheduleSquad } from '../../board/schedule.js';
-import type { DecisionArea, ProjectCommands } from '../../board/types.js';
+import type { DecisionArea, ProjectCommands, Ticket } from '../../board/types.js';
 import { holdTestCommand } from '../not-checked.js';
 import * as P from '../prompts.js';
 import { partsOf } from '../../board/parts.js';
@@ -79,9 +81,12 @@ export const planPart = {
     // Full track: the spec is approved, so the Architect writes only the design. Express writes both at once.
     const design = Boolean(t0.specApproved);
     const asked = answered ? t0.agentQuestion : undefined;
+    // The design's first run takes the "before" pictures first, up to 8 minutes; a Send back keeps the ones it has (BUG-5).
+    if (design && !change && !answered && !fromChat && !t0.steps?.length) await this.beforeForDesign(id);
+    const pictures = design ? designPictures(this.bp.proofDir, readTicket(this.bp, id)!) : [];
     // The other open tickets and the files their branches changed: the design names the ones it needs (E5).
     const others = await openTicketsFor(this.bp, t0);
-    const ask = `${asked ? `${P.answerPrompt(asked, 'architect')}\n\n` : ''}${design ? P.designPrompt(t0, change, this.meta(), fromChat, others) : P.planPrompt(t0, change, this.meta(), others)}`;
+    const ask = `${asked ? `${P.answerPrompt(asked, 'architect')}\n\n` : ''}${design ? P.designPrompt(t0, change, this.meta(), fromChat, others, pictures) : P.planPrompt(t0, change, this.meta(), others)}`;
     // Builds by itself: the Architect plans with the breakdown in view, and may read the document's text and pictures.
     const brd = t0.track === 'auto' ? A.breakdownFor(this.bp, t0) : null;
     const brief = brd ? A.autoArchitectPrompt(this.meta(), listDecisions(this.bp), t0, this.ctx(), brd.text) : P.intakePrompt(this.meta(), listDecisions(this.bp), t0, this.ctx());
@@ -96,12 +101,13 @@ export const planPart = {
       schema: design ? P.DESIGN_SCHEMA : P.PLAN_SCHEMA,
       check: (a) => dependsProblem(a, others.map((o) => o.id), id),
       timeoutMs: WORDS_STEP_MS,
-      addDirs: [...attachmentDirs(t0), ...(brd?.dirs ?? [])],
+      addDirs: [...attachmentDirs(t0), ...(brd?.dirs ?? []), ...(pictures.length ? [this.bp.proofDir] : [])],
       onTool: this.watcher(id, 'architect', root),
     });
     const out = r.structured as {
       question?: AgentAsk;
       mockup?: string;
+      mockupScreen?: string;
       story?: string;
       criteria?: { given: string; when: string; then: string }[];
       decision?: { title: string; options: { name: string; note: string; chosen: boolean }[]; why: string; clientCheck?: string; replaces?: string; area?: DecisionArea };
@@ -155,6 +161,10 @@ export const planPart = {
         t.mockup = mockup;
         addActivity(t, 'architect', 'Made a mockup of how the screen will look');
       } else if (!out.screens) delete t.mockup;
+      // The picture the mockup draws, only when it is one squad-kit took: "How it will look" shows it as Before.
+      const drawn = mockup ? pictures.find((p) => p.file === path.basename(String(out.mockupScreen ?? '').trim())) : undefined;
+      if (drawn) t.mockupBefore = drawn.file;
+      else if (mockup || !out.screens) delete t.mockupBefore;
       if (out.decision) t.decision = { ...out.decision };
       else delete t.decision;
       const known = new Set(listDecisions(this.bp).map((d) => d.id));
@@ -178,6 +188,13 @@ export const planPart = {
     });
   },
 };
+
+/** The design's "before" pictures, each with its "done when", for the Architect (BUG-5). */
+export function designPictures(proofDir: string, t: Ticket): P.BeforePicture[] {
+  return (t.proof ?? [])
+    .filter((p) => p.before && p.beforeLabel === 'Before' && fs.existsSync(path.join(proofDir, p.before)))
+    .map((p) => ({ file: p.before, path: path.join(proofDir, p.before), criterion: p.criterion }));
+}
 
 function clean(c: ProjectCommands): ProjectCommands {
   return Object.fromEntries(Object.entries(c).filter(([, v]) => typeof v === 'string' && v.trim())) as ProjectCommands;

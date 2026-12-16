@@ -298,6 +298,8 @@ export const TICKET_HOME = {
   // Which tools this computer has: another computer may take the pictures on the phone.
   picturesNote: 'local',
   mockup: 'project',
+  mockupBefore: 'project',
+  beforeFrom: 'project',
   changes: 'project',
   changeOf: 'project',
   dependsOn: 'project',
@@ -547,10 +549,7 @@ function docProblem(docs: Record<string, string>, t: Partial<Ticket>): { file: s
 
 /** Why one of a ticket's files could not be read, with the file it was. */
 class TicketFileProblem extends Error {
-  constructor(
-    readonly file: string,
-    detail: string,
-  ) {
+  constructor(readonly file: string, detail: string) {
     super(detail);
   }
 }

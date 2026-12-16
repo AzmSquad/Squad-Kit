@@ -119,7 +119,14 @@ ${kindsAsk(meta)}${change || fromChat ? proofsNow(t) : ''}
 ${PLAIN}${theirLanguage(t)}`;
 }
 
-export function designPrompt(t: Ticket, change?: string, meta?: BoardMeta, fromChat = false, others?: OpenTicket[]): string {
+/** A "before" picture of a screen as it is now, taken at the start of the design: its file, and the "done when" it shows. */
+export interface BeforePicture {
+  file: string;
+  path: string;
+  criterion: string;
+}
+
+export function designPrompt(t: Ticket, change?: string, meta?: BoardMeta, fromChat = false, others?: OpenTicket[], pictures: BeforePicture[] = []): string {
   const repo = partsRule(meta);
   const head = fromChat
     ? `You and the person talked it through in this conversation. Now write the design from everything you agreed${t.steps ? ', the whole design again' : ''}. Where the talk changed something, follow the talk.`
@@ -142,7 +149,7 @@ ${stepsAndTests(t)}
   asks: how many "done when" no page shows, but asking the running API would (0 when none).
 - commands: only if the project has no way yet to set up, test, build or start it, or this ticket changes that.
   For a new project, choose simple, common tools and give every command, including start and url.${repo}${testLine(t, meta)}
-${MOCKUP_RULE}
+${mockupRule(pictures)}
 ${askRule(t)}${openTicketsText(others, 'architect')}
 ${PLAIN}${theirLanguage(t)}`;
 }
@@ -160,3 +167,20 @@ const MOCKUP_RULE = `- mockup: when screens is 1 or more, one self-contained HTM
   ticket, using the project's own look where you can see it (colors, fonts, layout). Inline CSS and a little inline
   JavaScript for clicks are fine; no links to other sites, no images from the web. The person approves the look with
   the design, before anything is built. Leave it out when nothing on screen changes.`;
+
+/**
+ * The mockup's rule. With pictures of the screens as they are now, the mockup is the whole page as a picture shows it,
+ * with the change in place and marked, and mockupScreen names the picture it draws (BUG-5).
+ */
+function mockupRule(pictures: BeforePicture[] = []): string {
+  if (!pictures.length) return MOCKUP_RULE;
+  return `${MOCKUP_RULE}
+  squad-kit took pictures of the screens this ticket changes, as they are now, before the change. Open them first:
+${pictures.map((p) => `  - ${p.path} (shows "${p.criterion}")`).join('\n')}
+  Draw the mockup from the picture of the main screen: the WHOLE page as it looks in that picture (its header, menus,
+  layout, colors and the content around), redrawn in HTML and CSS, with this ticket's change in place, never the new
+  part alone on an empty page. Mark the change clearly (an outline and a short label such as "New"), so the person sees
+  at once what is new and where it sits in the page they know.
+- mockupScreen: the file name of the picture the mockup draws, one of: ${pictures.map((p) => p.file).join(', ')}. Leave
+  it out when there is no mockup.`;
+}

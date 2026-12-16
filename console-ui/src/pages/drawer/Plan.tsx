@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Check, Copy, Send } from 'lucide-react';
 import type { PlanComment, Ticket } from '../../api/types';
+import { assetUrl } from '../../api/client';
 import { useAct } from '../../lib/data';
 import { usePrefs } from '../../lib/prefs';
 import { Cmd, Glyph, Modal, Runs, Written } from '../../components/ui';
@@ -129,10 +130,37 @@ export function PlanBody({ t, review }: { t: Ticket; review?: Review }) {
   );
 }
 
-/** The design's mockup under "How it will look": Comment pins numbered notes on it while the design waits (BUG-4.1). */
-function PlanMockup({ t, file, title, review }: { t: Ticket; file: string; title: string; review?: Review }) {
+/**
+ * The design's mockup under "How it will look": Comment pins numbered notes on it while the design waits (BUG-4.1).
+ * With the picture of the real page it draws, a switch shows "After" (the mockup, first) and "Before" (that picture
+ * alone, fitted to the panel). The pins stay on "After" (BUG-5).
+ */
+export function PlanMockup({ t, file, title, review }: { t: Ticket; file: string; title: string; review?: Review }) {
   const pins = usePins(t, review);
-  return <Mockup ticket={t.id} file={file} title={title} pins={pins.canComment || pins.sent.length ? pins : undefined} />;
+  const [view, setView] = useState<'after' | 'before'>('after');
+  const mockup = <Mockup ticket={t.id} file={file} title={title} pins={pins.canComment || pins.sent.length ? pins : undefined} />;
+  if (!t.mockupBefore) return mockup;
+  const pick = (v: 'after' | 'before', label: string) => (
+    <button type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>
+      {label}
+    </button>
+  );
+  return (
+    <div className="mockswitch">
+      <div className="seg" role="group" aria-label="Show the page after or before the change">
+        {pick('after', 'After')}
+        {pick('before', 'Before')}
+      </div>
+      {/* Both stay on the page, so the mockup and its pins keep their place while "Before" shows. */}
+      <div hidden={view !== 'after'}>{mockup}</div>
+      {view === 'before' && (
+        <figure className="mockbefore">
+          <img src={assetUrl(`/api/v1/proof/${encodeURIComponent(t.mockupBefore)}`)} alt={`The page as it is now, before ${t.id}`} />
+          <figcaption>The page as it is now, before the change</figcaption>
+        </figure>
+      )}
+    </div>
+  );
 }
 
 /**

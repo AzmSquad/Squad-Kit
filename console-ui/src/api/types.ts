@@ -430,19 +430,19 @@ export interface Ticket {
   agentQuestion?: {
     from: 'architect' | 'builder' | 'reviewer';
     text: string;
-    options: string[];
-    why?: string;
-    files?: string[];
+    options: string[]; why?: string; files?: string[];
     /** Builds by itself: why it stopped. gap: something is missing. clash: two things disagree. */
     kind?: 'gap' | 'clash';
     /** Where the stop comes from: a place in the BRD, an earlier answer, or a ticket it clashes with. */
     sources?: { text: string; ticket?: string; page?: number; section?: string }[];
-    at: string;
-    answer?: string;
+    at: string; answer?: string;
     /** A busy port another program holds: asked in plain words, the details are for engineers. */
     port?: { port?: number; pid: number; program?: string; app?: string; asked: string };
   };
   mockup?: string;
+  /** The design's "before" picture (a proof file) the mockup draws, and the commit whose code it shows (BUG-5). */
+  mockupBefore?: string;
+  beforeFrom?: string;
   chat?: AgentChat;
   planReview?: { before?: PlanSnapshot; sent?: PlanComment[]; edits?: (PlanPart & { text?: string; criterion?: Criterion })[] };
   /** In a multi-repo workspace: the code repo this ticket changes. */
