@@ -1639,7 +1639,8 @@ show the change: open the screen, state or data where the "done when" can be see
 change, do the steps that lead to its result (the message, the saved item, the refused booking), and let it finish
 loading (a wait step). Only pictures you take from now on count, so name only those in your answer, and only for the
 "done when" listed here. If what is missing truly cannot be shown, because the app has no such data and no way to make
-it on a screen, put that "done when" in offScreen with which part and why; your pictures of it stay."
+it on a screen, put that "done when" in offScreen with which part and why; your pictures of it stay. If it cannot be
+shown because the app itself is at fault, name the fault in appFaults instead."
 `;
 
 exports[`prompt texts > proofCheckPrompt 1`] = `
@@ -1769,6 +1770,12 @@ When a part of a "done when" truly cannot be shown (it needs an old record, the 
 make one), hand in the pictures of the parts that can be shown, and also put it in offScreen, saying which part and
 why. squad-kit's check reads your reason and looks at the code and the sample data itself. "I did not try" or "it takes
 too long" is no reason: it sends you back to take the picture.
+appFaults: only when the app itself is at fault, so a "done when" cannot be shown or does not work: a text box that
+cannot be typed into, a button that does nothing, a page that does not open. One entry each: criterion (its number),
+what (what is wrong, in one or two plain sentences for a project manager) and fix (the small fix in the code, when you
+know it: it is for the Builder, so it may name the file). Hand in the pictures you could take too, with their
+verdicts. A "done when" named here needs no offScreen line: a fault in the app is never a reason for offScreen. A
+picture that is hard to take, missing sample data or trouble with the tools is no fault in the app.
 Never wait for the clock. Do not sleep or pause to let a booking end, a day pass or a timer run out: when a part needs
 time to pass, it is one of those parts that cannot be shown.
 Never ask the person anything technical. Do not change project files: squad-kit puts back anything changed.
@@ -1891,6 +1898,12 @@ When a part of a "done when" truly cannot be shown (it needs an old record, the 
 make one), hand in the pictures of the parts that can be shown, and also put it in offScreen, saying which part and
 why. squad-kit's check reads your reason and looks at the code and the sample data itself. "I did not try" or "it takes
 too long" is no reason: it sends you back to take the picture.
+appFaults: only when the app itself is at fault, so a "done when" cannot be shown or does not work: a text box that
+cannot be typed into, a button that does nothing, a page that does not open. One entry each: criterion (its number),
+what (what is wrong, in one or two plain sentences for a project manager) and fix (the small fix in the code, when you
+know it: it is for the Builder, so it may name the file). Hand in the pictures you could take too, with their
+verdicts. A "done when" named here needs no offScreen line: a fault in the app is never a reason for offScreen. A
+picture that is hard to take, missing sample data or trouble with the tools is no fault in the app.
 Never wait for the clock. Do not sleep or pause to let a booking end, a day pass or a timer run out: when a part needs
 time to pass, it is one of those parts that cannot be shown.
 Never ask the person anything technical. Do not change project files: squad-kit puts back anything changed.
@@ -1905,6 +1918,37 @@ How to look at the code: use your tools for reading a file, finding files by nam
 (like Read, Glob or Find, and Grep). In the shell only simple read commands work (like cat, ls, grep, head, tail, wc,
 git log, git diff, git show and git status); anything else is refused, so do not try to run tests, builds, installs
 or scripts."
+`;
+
+exports[`prompt texts > proofSentPrompt 1`] = `
+"The Tester could not show every "done when" of your work in its proof, so the person sent it back to you for a small
+fix. The plan stays as it is: do not change it, and do not build the story again.
+
+The Tester says the app itself is at fault here:
+- "Done when" 2 (The note is saved): The note box cannot be typed into. The small fix: Set editable in NoteBox.tsx.
+
+What the proof does not show yet, as the Tester found it:
+- "Done when" 2, The note is saved: The note box is empty.
+
+What the person asks you to fix:
+It worked last week.
+
+Print ">> fix" first. Find the cause in the code and fix it, add or update a test for it where you can, and run the
+tests again. Fix only what is broken in the product. Never change the product just to make a picture clearer. The checks, the review and the screenshots run again after you.
+
+──── next call ────
+
+The Tester could not show every "done when" of your work in its proof, so the person sent it back to you for a small
+fix. The plan stays as it is: do not change it, and do not build the story again.
+
+What the proof does not show yet, as the Tester found it:
+- "Done when" 2, The note is saved: The note box is empty.
+
+What the person asks you to fix:
+The box is read only.
+
+Print ">> fix" first. Find the cause in the code and fix it, and run the
+tests again. Fix only what is broken in the product. Never change the product just to make a picture clearer. The checks, the review and the screenshots run again after you."
 `;
 
 exports[`prompt texts > replyPrompt 1`] = `
@@ -3562,6 +3606,28 @@ exports[`prompt texts > the answer shapes and fixed words 1`] = `
           "required": [
             "criterion",
             "why"
+          ]
+        }
+      },
+      "appFaults": {
+        "type": "array",
+        "maxItems": 20,
+        "items": {
+          "type": "object",
+          "properties": {
+            "criterion": {
+              "type": "integer"
+            },
+            "what": {
+              "type": "string"
+            },
+            "fix": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "criterion",
+            "what"
           ]
         }
       },

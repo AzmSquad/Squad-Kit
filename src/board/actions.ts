@@ -26,6 +26,7 @@ export {
   saveDesignDecision,
 } from './actions/approve.js';
 export type { AnswerInput } from './actions/approve.js';
+export { DESIGN_QUESTION, answerDesign, designAskDue, waitForDesign } from './design-ask.js';
 export { CHECKOUT_WAITS, acceptProof } from './actions/accept.js';
 export {
   HookStopped,
@@ -84,7 +85,7 @@ export {
   sendBack,
   startOver,
 } from './actions/plan-edits.js';
-export { gateCantRunCard, wayOptions, saveTestCommand, decideTestCommand, decideStuck } from './actions/decide.js';
+export { NEEDS_WHAT_TO_FIX, gateCantRunCard, wayOptions, saveTestCommand, decideTestCommand, decideStuck } from './actions/decide.js';
 export {
   ensureDraftRelease,
   composeNotes,

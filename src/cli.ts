@@ -46,7 +46,6 @@ import {
   runReply,
   runChanges,
   runOpen,
-  runDecide,
   runTestCommand,
   runDemo,
   runInbox,
@@ -75,10 +74,12 @@ import { runContribute, runPr } from './commands/contribute.js';
 import { runConnect, runDisconnect } from './commands/connect.js';
 import { runProve } from './commands/prove.js';
 import { wrap, wrapArgs } from './commands/wrap.js';
+import { runDecide } from './commands/decide.js';
 import { runDecided } from './commands/decided.js';
 import { runConfigBudget, runConfigPayment, runCost } from './commands/cost.js';
 import { runAuthLogin, runAuthStatus, runAuthLogout } from './commands/auth/index.js';
 import { requirementsCommand } from './commands/requirements.js';
+import { runStudioSwitch, studioCommand } from './commands/studio.js';
 import { readInstalledPackage } from './core/package-info.js';
 import { chooseProject } from './core/paths.js';
 import { findProject } from './core/projects.js';
@@ -507,7 +508,7 @@ program
 program
   .command('decide <ticket> [choice]')
   .description('Decide for the squad when it is stuck: try again, fix it yourself, continue anyway or back to the plan')
-  .option('--note <text>', 'With "Try again": a note the squad reads first')
+  .option('--note <text>', 'With "Try again": a note the squad reads first. With "Let the Builder try again": what to fix')
   .option('--reason <text>', 'With "Continue anyway": why. It shows on the ticket, the pull request and the release notes')
   .action(wrapArgs(runDecide));
 program
@@ -685,7 +686,7 @@ program
   .description('Start a ticket from an Azure DevOps work item, for example 35 or AB#35')
   .action(wrapArgs(runPull));
 program.addCommand(backlogCommand());
-program.addCommand(requirementsCommand());
+program.addCommand(requirementsCommand()).addCommand(studioCommand());
 
 program
   .command('list')
@@ -786,6 +787,7 @@ set
   .command('new-tests [setting]')
   .description('Show or set whether a new story may be built without new tests: switch (default, each story chooses) or always')
   .action(wrapArgs(runNewTests));
+set.command('studio [setting]').description('Show or set whether the Studio is on in this project: off (default, hidden) or on').action(wrapArgs(runStudioSwitch));
 set
   .command('phone [setting]')
   .description('Show or set the phone an app for both iPhone and Android uses for its pictures, Start and Try it yourself: iphone, android, or auto (default: the iPhone on a Mac when its tools are ready, else Android)')

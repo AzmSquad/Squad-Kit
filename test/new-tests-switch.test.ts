@@ -235,6 +235,8 @@ describe('on the board', () => {
     expect(form).toContain("useDraft(NEW_TICKET, 'new-tests', true)");
     expect(form).toContain('{!testsAlways && (');
     expect(form).toContain("noNewTests ? '--no-new-tests' : ''");
-    expect(read('pages/Pages.tsx')).toContain('squad config set new-tests');
+    // The Settings row, beside the Studio's (components/ProjectSwitches).
+    expect(read('pages/Pages.tsx')).toContain('<NewTestsSetting always={Boolean(meta.alwaysNewTests)} />');
+    expect(read('components/ProjectSwitches.tsx')).toContain('squad config set new-tests');
   });
 });

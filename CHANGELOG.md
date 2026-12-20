@@ -7,8 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.45] — 2026-12-20
+
 ### Added
 
+- **The Design Studio, off until you turn it on.** A new Studio page where a designer sketches screens with the AI
+  Designer, compares options, links them into a clickable prototype, exports a PDF, and hands the chosen screens to a
+  ticket as the design to build. It is off in every project: turn it on in Settings → Studio, or with
+  `squad config set studio on` (`off` hides it again and deletes nothing). While it is off, Studio is not in the
+  sidebar, a saved Studio link shows "The Studio is off" with a button to turn it on, its API answers that it is off,
+  `squad studio` stops with how to turn it on, and tickets do not ask about designs. The whole guide is in
+  [Design screens in the Studio](docs/studio.md).
+  - **Sketches.** Studio sits right after Conversations in the sidebar, with a New badge until you first open it.
+    Each sketch is a card with a picture of its first screen, its screens and its last edit, newest first. "Search
+    sketches and screens" finds a sketch by its name or a screen's name, and the search stays in the page address.
+    The ⋯ menu renames, duplicates and deletes a sketch.
+  - **Talk with the AI Designer.** A new sketch starts from a chat box: describe the screen, add a picture or a
+    screen from your app, pick the frames (Desktop, Mobile) and how many options to draw (1 to 3). In each sketch's
+    chat, a question changes nothing and a change makes a new version. The chat shows the AI Designer's steps as it
+    works, Stop keeps the finished screens, and Arabic reads right to left. Drag the chat wider or narrower, or hide
+    it. Conversations stay on this computer.
+  - **Screens and options.** "+ Add screen" adds a screen to a sketch. Options show side by side as cards A, B and C,
+    and "Use this one" picks the drawing in use; the others stay, so any of them comes back later. There is no
+    approval step: every screen can change again, and each change is a new version.
+  - **Full screen and zoom.** Full screen shows a screen alone on the whole monitor, with Desktop / Mobile, its
+    options and zoom: −, +, Fit (where it starts), 100% (the real size), and ⌘+, ⌘− and ⌘0. Esc goes back to the
+    sketch on the same screen.
+  - **A clickable prototype.** "Screens | Prototype" in a sketch's header shows every screen with a drawing as a map
+    with its links. Pick where each button goes, or press "Generate the prototype" and the AI Designer links them.
+    Tabs show the flow "In use" and per option (A, B, C), and Play clicks through it at full size.
+  - **Export to PDF.** "Export sketch to PDF" in a sketch's ⋯ menu makes one PDF with a page per screen and frame,
+    from squad-kit's own browser, without changing the project. Other formats are marked Future.
+  - **Build a ticket from Studio screens.** A new Full-track ticket in a project with screens first asks "Does this
+    ticket follow a design from the Studio?". The ticket keeps a copy of the picked screens, the Analyst asks only
+    what they do not show, the Architect and the Builder follow them, and the proof shows "Design next to the build".
+  - **Design systems** are marked Future for now: the tab does not open, and the AI Designer draws without one.
+  - **For engineers.** The Designer is a new agent on Harness → Agents (Draw, Change, Design system) with its rules
+    in `.squad/rules/designer.md`; it only reads, and squad-kit checks every answer before it saves. Sketches are
+    files in `.squad/studio/`, shared through git. The board's API answers at `/p/<id>/api/v1/studio`, and every
+    change sends the version it started from, so a save from an old version is refused with "Changed elsewhere,
+    reload". From the terminal: `squad studio sketch` (list, rename, duplicate, delete, pick, screen add and delete)
+    and `squad studio chat`.
 - **Pin notes on the design's mockup.** While the Architect's design waits for review, Comment above the mockup (in the
   Plan tab or the full-size viewer) lets you click places on it to drop numbered pins, each with its own note. Send back
   sends them with your other comments as one change request; the Architect reads each pin's number, its place and the
@@ -18,6 +57,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and marked. "How it will look" has an After and Before switch to compare the mockup with the real page. The proof
   uses the same pictures while the app has not changed; when it changed meanwhile, they are taken again. When no
   picture can be taken, the design goes on as before and the story's activity says why. Fixes #54.
+
+- **Send a small fix from the proof.** A story stopped because a "done when" is not shown yet now offers **Let the
+  Builder try again**. The Tester can name a fault in the app itself, such as a text box that cannot be typed into: the
+  card says it and puts the Builder first. With no fault named, you write what to fix. The plan stays as it is, and the
+  checks, the review and the screenshots run again. **Fix it yourself** is offered at the proof too. Terminal:
+  `squad decide <ticket> <choice> --note "what to fix"`. Fixes #62.
 
 ## [1.3.44] — 2026-12-03
 

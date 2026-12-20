@@ -14,7 +14,8 @@ let bp: BoardPaths;
 beforeEach(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'squad-board-'));
   bp = boardPaths(path.join(tmp, '.squad'));
-  seedDemoBoard(bp, { speed: 50 });
+  // A project with no Studio screens: the design step before the spec is skipped (test/design-ask.test.ts has it).
+  seedDemoBoard(bp, { speed: 50, studio: false });
 });
 
 afterEach(() => {
@@ -43,8 +44,9 @@ describe('board flow', () => {
       'SK-150:stuck',
       'SK-152:depends',
       'SK-155:stuck',
-      'SK-156:plan',
+      'SK-156:stuck',
       'SK-157:plan',
+      'SK-158:plan',
     ]);
   });
 

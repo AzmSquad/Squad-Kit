@@ -18,7 +18,7 @@ export type Role = 'analyst' | 'architect' | 'spec' | 'builder' | 'tester' | 're
 /** Who wrote an activity line or a thread message. */
 export type Actor = Role | 'you' | 'squad';
 
-export type WaitingKind = 'questions' | 'spec' | 'plan' | 'proof' | 'stuck' | 'release' | 'ask' | 'yours' | 'chat' | 'change' | 'depends' | 'split';
+export type WaitingKind = 'questions' | 'spec' | 'plan' | 'proof' | 'stuck' | 'release' | 'ask' | 'yours' | 'chat' | 'change' | 'depends' | 'split' | 'design';
 
 export interface Waiting {
   kind: WaitingKind;
@@ -188,7 +188,7 @@ export interface Gates {
 // The proof's rows are with the proof kinds (api/proof-kind.ts), as on the server.
 export type { OffScreen, ProofPicture, ProofShot } from './proof-kind';
 
-export type WayOut = 'retry' | 'yourself' | 'continue' | 'plan' | 'skip-pr' | 'more' | 'stop' | 'add-test' | 'no-tests' | 'save-again' | 'skip-hooks' | 'engineer' | 'owner-fix' | 'owner-leave' | 'leave-closed';
+export type WayOut = 'retry' | 'send-fix' | 'yourself' | 'continue' | 'plan' | 'skip-pr' | 'more' | 'stop' | 'add-test' | 'no-tests' | 'save-again' | 'skip-hooks' | 'engineer' | 'owner-fix' | 'owner-leave' | 'leave-closed';
 
 /** GET /api/v1/sandbox: whether the Builder's and Tester's commands run in a sandbox here, and what they may reach. */
 export interface SandboxInfo {
@@ -242,7 +242,7 @@ export interface DatabaseInfo {
 export interface StuckChoice {
   /** What happened, in plain words. */
   question: string;
-  options: (DecisionOption & { do?: WayOut })[];
+  options: (DecisionOption & { do?: WayOut; needsNote?: true })[];
   /** 'cap': the step reached its turn or spend cap; Give it more or Stop. */
   gate?: 'checks' | 'review' | 'proof' | 'merge' | 'cap';
   /** Why the gate stopped, when it is not a plain failure. 'guard': a project command needed a file squad-kit's guard blocked; 'push': a test tried to push outside a temp folder. */
@@ -866,7 +866,7 @@ export interface DecisionsResponse {
 export type { BacklogGroup, BacklogResponse, BacklogTree, Sprint, TrackerStatus, WorkItemRow } from './tracker-types';
 
 export interface AgentInfo {
-  role: 'analyst' | 'architect' | 'builder' | 'reviewer' | 'tester';
+  role: 'analyst' | 'architect' | 'builder' | 'reviewer' | 'tester' | 'designer';
   name: string;
   job: string;
   tool: 'claude' | 'codex';

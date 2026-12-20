@@ -7,7 +7,8 @@ import type { Ticket } from '../../board/types.js';
 import { ownWords } from '../plain-stop.js';
 import * as P from '../prompts.js';
 import type { ListNo } from '../../board/additions.js';
-import { workFolder } from '../copies.js';
+import { faultLines, faultPoints, faultStop } from '../app-fault.js';
+import { hasCopy, workFolder } from '../copies.js';
 import { explainError } from '../../board/problem.js';
 import {
   CHECK_FAILED,
@@ -86,8 +87,8 @@ export const pictureCheckPart = {
   /**
    * The screenshots show a "done when" does not work. The first round goes back to the Builder with what they show,
    * like review notes, and the checks, the review and the proof run again; after the last round it is a plain stop
-   * with its ways out (Let the Builder try again, Continue anyway, Send it back to the plan). Builds by itself never
-   * accepts it: the proof did not pass. What is only not shown never reaches the Builder.
+   * with its ways out (Let the Builder try again, Fix it yourself, Continue anyway, Send it back to the plan). Builds by
+   * itself never accepts it: the proof did not pass. What is only not shown never reaches the Builder by itself.
    */
   async notWorking(this: LiveSquad, id: string, rows: OpenRow[], notShown: OpenRow[]): Promise<void> {
     const t0 = this.update(id, (x) => {
@@ -107,7 +108,7 @@ export const pictureCheckPart = {
         x.retryPhase = 'proof-fix';
         x.status = 'The screenshots show it is not working yet';
         addActivity(x, 'tester', `Still not working after ${round} rounds: ${rows.map((r) => `"done when" ${r.criterion}`).join(', ')}`);
-        x.stuck = { gate: 'proof', kind: 'broken', question: stop.question, points: [...stop.points, ...notShown.map((r) => `"Done when" ${r.criterion}, ${r.text}: ${r.why}`)], options: wayOptions({ gate: 'proof', kind: 'broken' }) };
+        x.stuck = { gate: 'proof', kind: 'broken', question: stop.question, points: [...stop.points, ...faultPoints(x), ...notShown.map((r) => `"Done when" ${r.criterion}, ${r.text}: ${r.why}`)], options: wayOptions({ gate: 'proof', kind: 'broken', copy: hasCopy(x) }) };
         x.waiting = { kind: 'stuck', summary: 'The screenshots show it is not working yet: needs one decision' };
       });
       return;
@@ -125,11 +126,12 @@ export const pictureCheckPart = {
 
   /**
    * The Tester could not show a "done when" on a screen, after the retakes it had (`retook`, how many), or none of them
-   * can be shown (`retook` false): a plain stop, and the product is not touched. The ways out are Take the screenshots
-   * again, Continue anyway and Send it back to the plan.
+   * can be shown (`retook` false): a plain stop, and the product is not touched. A fault the Tester named in the app is
+   * said first. The ways out are Let the Builder try again (first only with a fault named), Take the screenshots again,
+   * Fix it yourself, Continue anyway and Send it back to the plan: only the person sends it to the Builder.
    */
   cannotShow(this: LiveSquad, id: string, rows: OpenRow[], retook: number | false = MAX_RETAKES, noes: ListNo[] = []): void {
-    const stop = rows.length ? notShownStop(rows) : { question: "The Tester still answers no on your team's checklist.", points: [] };
+    const stop = faultStop(readTicket(this.bp, id)!, rows) ?? (rows.length ? notShownStop(rows) : { question: "The Tester still answers no on your team's checklist.", points: [] });
     const listWords = noes.map((n) => `Your team's checklist "${n.list}": ${n.question}${n.why ? ` (${n.why})` : ''}`);
     this.update(id, (x) => {
       x.live = false;
@@ -141,30 +143,37 @@ export const pictureCheckPart = {
       const listOnly = !rows.length;
       x.status = listOnly ? "A no on your team's checklist" : 'The screenshots do not show it yet';
       addActivity(x, 'tester', listOnly ? `The Tester still answers no on your team's checklist after ${MAX_RETAKES} more tries` : retook !== false ? `Could not show ${rows.map((r) => `"done when" ${r.criterion}`).join(', ')} ${retook ? `on a screen after ${retook} more ${retook === 1 ? 'try' : 'tries'}` : 'on a screen'}` : 'Every "done when" ended as not on a screen, so the screenshots do not show the work');
-      x.stuck = { gate: 'proof', kind: 'not-shown', question: stop.question, points: [...stop.points, ...listWords], options: wayOptions({ gate: 'proof', kind: 'not-shown' }) };
+      x.stuck = { gate: 'proof', kind: 'not-shown', question: stop.question, points: [...stop.points, ...listWords], options: wayOptions({ gate: 'proof', kind: 'not-shown', copy: hasCopy(x), fault: Boolean(x.appFaults?.length) }) };
       x.waiting = { kind: 'stuck', summary: `${x.status}: needs one decision` };
     });
   },
 
-  /** "Let the Builder try again" after the screenshots still showed a "done when" not working: it fixes them, two more rounds. */
+  /**
+   * "Let the Builder try again" at the proof: it fixes the "done when" the screenshots showed not working, or what the
+   * person sent it from one that is not shown yet (proofSent). Two more rounds of screenshots come after.
+   */
   async proofFix(this: LiveSquad, id: string): Promise<void> {
     const t = await this.workspace(id);
     const rows = brokenRows(t);
-    // Nothing is broken, only not shown (a stop from before the three verdicts): the Tester takes the pictures again.
-    if (!rows.length) return this.proof(id);
+    const sent = t.proofSent;
+    // Nothing is broken or sent, only not shown (a stop from before the three verdicts): the Tester takes the pictures again.
+    if (!rows.length && !sent) return this.proof(id);
     this.update(id, (x) => {
       x.stage = 'implement';
       x.live = true;
-      x.status = 'Builder is fixing what the screenshots show';
+      x.status = sent ? 'Builder is fixing what the proof found' : 'Builder is fixing what the screenshots show';
     });
-    await this.runBuilder(id, P.proofFixPrompt(rows.map(fixLine), !t.noNewTests), Boolean(t.sessions?.build));
+    // A fault the Tester named goes to the Builder only when the person sent it (BUG-6.1), never with its own fix.
+    const prompt = sent ? P.proofSentPrompt({ faults: faultLines(t), ...sent }, !t.noNewTests) : P.proofFixPrompt(rows.map(fixLine), !t.noNewTests);
+    await this.runBuilder(id, prompt, Boolean(t.sessions?.build));
     this.afterProofFix(id);
   },
 
   /** After the Builder's fix for the proof: the checks, a fresh review and the proof run again. */
   afterProofFix(this: LiveSquad, id: string): void {
     this.update(id, (x) => {
-      addActivity(x, 'builder', 'Fixed what the screenshots showed');
+      addActivity(x, 'builder', x.proofSent ? 'Fixed what you sent from the proof' : 'Fixed what the screenshots showed');
+      delete x.proofSent;
       // The review starts again: a fresh Reviewer reads the whole change, with its own rounds.
       x.reviewRound = 0;
       x.stage = 'test';

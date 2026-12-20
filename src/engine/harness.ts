@@ -130,6 +130,7 @@ function lineStages(): HarnessStage[] {
     stage('story', 'Story', 'The Analyst reads your story and asks only what it leaves open.', on(you('You answer'), skip('No questions'), skip('Approved before')), [
       y('split', 'A story too big for one', `squad-kit counts it first, with no AI, leaving out code, tables and logs: ${FEW_STORIES_WORDS} words or ${FEW_STORIES_IDS} requirement numbers is never one story, and ${BRD_WORDS} words, ${BRD_PAGES} pages or ${BRD_REQUIREMENT_IDS} requirement numbers is a whole requirements document. The Analyst judges the rest and suggests a split, or Requirements. Bugs and stories from a tracker are never split. Nothing is split or sent until you press.`, 'Keep it as one, or say how to split it.', { skip: ON_ITS_OWN }),
       g('questions', 'Only business questions reach you', 'The Analyst asks about gaps and clashes. Asks about settings, secrets or code history are refused before you see them.', undefined, { skip: ON_ITS_OWN }),
+      y('design', 'A design from the Studio', 'When the project has approved Studio screens, the story asks whether it follows one, before the questions. The screens you tick are the design the squad builds.', 'No design: the questions and the spec are as before.', { skip: ON_ITS_OWN }),
       y('spec', 'You approve what gets built', 'The story and its "done when" list wait for you.', 'You ask for a change and it is rewritten.', { skip: ON_ITS_OWN, note: { auto: 'Approved with the breakdown.' } }),
       y('ask', 'An agent can stop and ask you', 'The Architect, Builder or Reviewer can ask one plain question. It passes the same filter.', undefined, { note: { auto: 'Only for a critical gap or a clash. Small choices go under Decided for you.' } }),
       y('chat', 'Talk it through', 'With any agent that worked on the story. It waits while you talk.'),
@@ -172,7 +173,7 @@ function lineStages(): HarnessStage[] {
     stage('proof', 'Proof', 'The Tester runs your real app and shows each "done when" working.', on(squad('Tester')), [
       g('proof', 'Pictures of the real app', `Up to ${MAX_PICTURES_PER_DONE_WHEN} for each "done when".`, 'None: a card, and you decide.'),
       g('bad-proof', 'squad-kit checks each picture', `Real, at least ${MIN_SIZE.width} by ${MIN_SIZE.height}, not blank, taken in this step.`, 'Back to the Tester once. Then a card.'),
-      g('not-shown', 'A second look at every "done when"', 'A separate run judges its pictures: met, not working, not shown, or not on a screen.', `Not shown: up to ${MAX_RETAKES} retakes. Then a card.`),
+      g('not-shown', 'A second look at every "done when"', 'A separate run judges its pictures: met, not working, not shown, or not on a screen. The Tester can also name a fault in the app itself.', `Not shown: up to ${MAX_RETAKES} retakes. Then a card: you can send it to the Builder, which comes first when the app is at fault. It never goes by itself.`),
       g('broken', 'Not working yet', 'Pictures that show it does not work never pass.', `Back to the Builder ${MAX_PROOF_ROUNDS - 1 === 1 ? 'once' : `${MAX_PROOF_ROUNDS - 1} times`}. Then a card.`),
       g('off-screen', 'Not on a screen', 'Takes two voices: the Tester and the check. If every "done when" ends that way, you decide.'),
       g('api-proof', 'Answers from your API', "Work with no screen can show a saved answer from this story's own API."),
@@ -315,7 +316,7 @@ function limitRows(meta?: BoardMeta): HarnessLimit[] {
 }
 
 /** Each step's most, in the order of the page's table. */
-const HARNESS_CAP_NAME: Record<string, string> = { analyst: 'Analyst', architect: 'Architect', builder: 'Builder', 'builder.fix': 'Builder, fixes', reviewer: 'Reviewer', tester: 'Tester', chat: 'Talking a story through', lead: 'The Squad lead, one question' };
+const HARNESS_CAP_NAME: Record<string, string> = { analyst: 'Analyst', architect: 'Architect', builder: 'Builder', 'builder.fix': 'Builder, fixes', reviewer: 'Reviewer', tester: 'Tester', chat: 'Talking a story through', lead: 'The Squad lead, one question', designer: 'Designer, one Studio run' };
 
 /** What the Squad lead may read and look at: its window (engine/lead/window.ts) and its own read tools. */
 export const LEAD_MAY_READ: string[] = [
@@ -369,6 +370,8 @@ function agentPowers(): Record<AgentRole, { can: [string, boolean][] }> {
     builder: { can: [yes('Read your project'), yes('Change code'), yes('Run commands'), yes('The websites your network level allows'), yes("squad-kit's tools: pictures, checks, the app")] },
     reviewer: { can: [...reads, yes("Look at a page of this story's app")] },
     tester: { can: [...reads, yes("squad-kit's tools: pictures, the app, your API")] },
+    // Read files only: no shell at all, so it cannot even run a read command. squad-kit saves the screens it hands in.
+    designer: { can: [yes('Read your project'), yes('Read the Studio and the pictures you add'), ...reads.slice(1)] },
   };
 }
 
@@ -439,6 +442,7 @@ function rowDetails(meta: BoardMeta | undefined, root: string | undefined): Reco
     window: code('engine/window.ts', ['Limit', `${REFUSALS_TO_STOP} refusals, ${MISTAKES_TO_STOP} calls in the wrong shape`]),
     'looks-right': code('board/actions/accept.ts', ['See it in', 'The proof page']),
     'take-over': code('board/actions/agent-talk.ts'),
+    design: code('board/design-ask.ts', ['See it in', "The ticket's Now tab"]),
     outside: code('board/outside.ts', ['File', '.squad/how-to-work-here.md']),
     'accept-order': code('board/depends.ts'),
     hook: code('engine/git.ts', ['Limit', min(HOOK_MS)]),

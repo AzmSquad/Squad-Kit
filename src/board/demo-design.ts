@@ -107,7 +107,7 @@ function writeMockup(bp: BoardPaths, id: string, html: string): string {
 
 /** Writes both stories, with their mockups. The "before" picture is the sample's own picture of the case list. */
 export function seedDesignStories(bp: BoardPaths, owner: string): void {
-  const filter = designStory('SK-156', 'Filter the case list by status', {
+  const filter = designStory('SK-157', 'Filter the case list by status', {
     ask: 'Clerks only want to see open cases most of the day. Let them filter the case list by status.',
     story: 'As a clerk, I want to filter the case list by status, so I see only the cases I work on now.',
     criteria: [
@@ -138,7 +138,7 @@ export function seedDesignStories(bp: BoardPaths, owner: string): void {
       [29, 'you', 'Approved the spec'],
     ]),
   });
-  const reminders = designStory('SK-157', 'Choose when hearing reminders go out', {
+  const reminders = designStory('SK-158', 'Choose when hearing reminders go out', {
     ask: 'Some lawyers want the hearing reminder a week before, not a day before.',
     story: 'As a lawyer, I want to choose when my hearing reminder goes out, so I have time to prepare.',
     criteria: [{ given: 'I am on my reminder settings', when: 'I pick "1 week before"', then: 'my next reminder goes out a week before the hearing' }],

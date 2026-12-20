@@ -243,9 +243,17 @@ real image taken in this step. Then its own check, a separate short Reviewer run
 | Verdict | What it means | What happens next |
 | --- | --- | --- |
 | **Met** | The pictures show it works as written, and squad-kit's check agrees with the Tester. | Nothing more. |
-| **Not working yet** | A picture shows it does not work. | It goes back to the Builder once, and the checks, the review and the screenshots run again. If it still does not work, a plain stop: **Let the Builder try again**, **Continue anyway** or **Send it back to the plan**. |
-| **Not shown yet** | The pictures do not show it clearly: it is out of view, still loading, or the same as before the change. | The Tester takes what is missing, up to 2 more times, told exactly what to show. Its good pictures stay. Then a plain stop: **Take the screenshots again**, **Continue anyway** or **Send it back to the plan**. A picture problem never goes to the Builder. |
+| **Not working yet** | A picture shows it does not work. | It goes back to the Builder once, and the checks, the review and the screenshots run again. If it still does not work, a plain stop: **Let the Builder try again**, **Fix it yourself**, **Continue anyway** or **Send it back to the plan**. |
+| **Not shown yet** | The pictures do not show it clearly: it is out of view, still loading, or the same as before the change. | The Tester takes what is missing, up to 2 more times, told exactly what to show. Its good pictures stay. Then a plain stop: **Take the screenshots again**, **Let the Builder try again**, **Fix it yourself**, **Continue anyway** or **Send it back to the plan**. It never goes to the Builder by itself: only you send it. |
 | **Not on a screen** | It, or a part of it, can't be shown at all: an email, what happens after a restart, an old record the app cannot make. | The Tester and the check agree on this. After the last retake, a "done when" whose pictures show a part of it also ends here, with the Tester's reason. It keeps its pictures and its reason, and does not stop the ticket, unless every "done when" ends this way. The Reviewer checks these in the code and the tests. |
+
+**When the app itself is at fault** (a text box that cannot be typed into, a button that does nothing), the Tester names
+the fault, and the small fix when it knows it. The card of a "done when" not shown yet then says the fault first, and
+**Let the Builder try again** is its first way out. The Builder gets what the Tester found and your note, if you write
+one. With no fault named, **Take the screenshots again** comes first, and the card asks you to write what to fix before
+anything goes to the Builder. Either way the plan stays as it is, and the checks, the review and the screenshots run
+again after the fix. **Fix it yourself** does the same with your own fix, made in the story's copy of the code. Terminal:
+`squad decide <ticket>` lists the choices, and `squad decide <ticket> <choice> --note "what to fix"` sends it.
 
 A "done when" that says the screen stays as it was may have the same picture as before. Any other "after" that is the
 same as its "before" is Not shown yet.
@@ -656,6 +664,13 @@ as a **tree** (the main view, with a side panel to edit each part) or a **map** 
 approve it, send it to your tracker (Azure DevOps, GitHub or Jira) if you like, and press **Build continuously**. A breakdown
 waiting for your answers shows in **Waiting for you** and in the sidebar's count. The whole flow is in
 [From a BRD to a built product](requirements.md).
+
+## Studio
+
+Sketch screens with the AI Designer before a ticket is built: compare options, pick the one you like, link the screens
+into a clickable prototype, export a PDF, and let a ticket follow the screens you picked. The Studio is off in every
+project until someone turns it on in **Settings** (or `squad config set studio on`); while it is off, it is not in
+the sidebar. The whole flow is in [Design screens in the Studio](studio.md).
 
 ## Other pages
 
@@ -1222,6 +1237,9 @@ Terminal: `squad config set quality best`, `squad agent builder`, `squad agent b
   **New tests**: each story chooses (the **Write new tests** switch on the new story form, on by default), or always,
   for a project that must always have tests. Shared by the team in the project's settings, and shown on the Harness
   page as the **New tests** gate. Terminal: `squad config set new-tests always`, `squad config set new-tests switch`.
+  **Studio**: off in every project until someone turns it on (**Off: turn it on**). Shared by the team in the
+  project's settings; turning it off again hides the Studio and deletes nothing. Terminal: `squad config set studio on`,
+  `squad config set studio off`. See [Design screens in the Studio](studio.md).
   - **Env file**, for engineers, beside the commands: the file a part's app reads its settings from, like `.env.dev`
     (several with commas), for an app whose daily stack runs in Docker Compose (`env_file: .env.dev` or
     `--env-file .env.dev`) and has no loader of its own. Run on this computer without it, such an app falls back to its

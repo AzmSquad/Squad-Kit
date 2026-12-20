@@ -1,9 +1,10 @@
 import type { Decided, StorySize } from './requirements-types.js';
 import type { SetupState } from './setup-state.js';
 import type { CriterionProof } from './proof-kind.js';
-import type { OffScreen, ProofShot } from './proof-rows.js';
+import type { TicketProof } from './proof-rows.js';
 import type { TicketReview } from './review-types.js';
 import type { TicketContribution } from './contribution-types.js';
+import type { TicketDesigns } from './ticket-designs-types.js';
 import type { PrCheck } from './pr-check-types.js';
 import type { PlanComment, PlanPart } from './plan-comment-types.js';
 export type { MockupPin, PinElement, PlanComment, PlanPart } from './plan-comment-types.js';
@@ -11,15 +12,7 @@ export type { MockupPin, PinElement, PlanComment, PlanPart } from './plan-commen
 /** The 7 stages a ticket moves through. `done` means released and off the board. */
 export type Stage = 'tickets' | 'specs' | 'implement' | 'test' | 'review' | 'release' | 'bugs' | 'done';
 
-export const BOARD_STAGES: Exclude<Stage, 'done'>[] = [
-  'tickets',
-  'specs',
-  'implement',
-  'test',
-  'review',
-  'release',
-  'bugs',
-];
+export const BOARD_STAGES: Exclude<Stage, 'done'>[] = ['tickets', 'specs', 'implement', 'test', 'review', 'release', 'bugs'];
 
 export type Role = 'analyst' | 'architect' | 'spec' | 'builder' | 'tester' | 'reviewer' | 'release' | 'triage';
 
@@ -30,9 +23,10 @@ export type Actor = Role | 'you' | 'squad';
  * 'spec' waits for you to approve the what (story, done when); 'plan' the how (decision, steps). 'change': the
  * Builder paused for a big change, and the Architect's design update waits for you. 'depends': the design needs a
  * ticket that is not merged yet, and you choose how to build. 'split': the Analyst found the story too big and
- * suggests splitting it, or sending it to Requirements; you decide (board/split.ts).
+ * suggests splitting it, or sending it to Requirements; you decide (board/split.ts). 'design': does it follow a
+ * design from the Studio? Asked before the questions when the project has Studio screens with a drawing (board/design-ask.ts).
  */
-export type WaitingKind = 'questions' | 'spec' | 'plan' | 'proof' | 'stuck' | 'release' | 'ask' | 'yours' | 'chat' | 'change' | 'depends' | 'split';
+export type WaitingKind = 'questions' | 'spec' | 'plan' | 'proof' | 'stuck' | 'release' | 'ask' | 'yours' | 'chat' | 'change' | 'depends' | 'split' | 'design';
 
 export interface Waiting {
   kind: WaitingKind;
@@ -140,14 +134,16 @@ export interface Gates {
 }
 
 // The proof's rows live with the proof kinds (board/proof-rows.ts): their types are used from here, as before.
-export type { OffScreen, ProofPicture, ProofShot } from './proof-rows.js';
+export type { AppFault, OffScreen, ProofPicture, ProofShot } from './proof-rows.js';
 
 /** The ways out of a stop. Every stop has at least Try again and one more; a step paused on a cap has Give it more and Stop. */
-export type WayOut = 'retry' | 'yourself' | 'continue' | 'plan' | 'skip-pr' | 'more' | 'stop' | 'add-test' | 'no-tests' | 'save-again' | 'skip-hooks' | 'engineer' | 'owner-fix' | 'owner-leave' | 'leave-closed';
+export type WayOut = 'retry' | 'send-fix' | 'yourself' | 'continue' | 'plan' | 'skip-pr' | 'more' | 'stop' | 'add-test' | 'no-tests' | 'save-again' | 'skip-hooks' | 'engineer' | 'owner-fix' | 'owner-leave' | 'leave-closed';
 
 export interface StuckOption extends DecisionOption {
   /** What the choice does. Older boards have no `do`: their first choice tries again, the second goes to the plan. */
   do?: WayOut;
+  /** It goes only with a note: the Builder gets a proof with no fault named, so the person writes what to fix. */
+  needsNote?: true;
 }
 
 export interface StuckChoice {
@@ -459,8 +455,8 @@ export interface UsageTotal {
  * runs the squad on their own AI account, and it changes with every run.
  */
 export interface UsageLine extends UsageTotal {
-  /** The role, or the Squad lead, whose questions count on the project's own line. */
-  role: AgentName | 'lead';
+  /** The role, or the Squad lead or the Studio's Designer, whose runs count on the project's own line. */
+  role: AgentName | 'lead' | 'designer';
   step: string;
   level: 'strongest' | 'balanced' | 'fast';
   /** The model in words, as the AI tool names it for the level ("Opus"), or the model someone pinned. */
@@ -496,7 +492,7 @@ export interface LocalSetup {
   output?: string;
 }
 
-export interface Ticket extends TicketReview, TicketContribution {
+export interface Ticket extends TicketReview, TicketContribution, TicketProof, TicketDesigns {
   id: string;
   title: string;
   ask: string;
@@ -528,20 +524,6 @@ export interface Ticket extends TicketReview, TicketContribution {
   work?: { steps: number; tests: number; screens: number; asks?: number };
   steps?: Step[];
   gates?: Gates;
-  proof?: ProofShot[];
-  /**
-   * The "done when" items that show on no screen, with why. While the proof runs: what the Tester says, a part of one
-   * with pictures too, for squad-kit's check to judge. After it: those with no picture that the check agreed with. They
-   * do not fail the proof, unless every "done when" ends that way.
-   */
-  offScreen?: OffScreen[];
-  /**
-   * The pictures are of the app's web version, as its phone tools are missing: the one plain line that says so, and the
-   * line of the Tools page with what is needed. Gone once the pictures are taken on the phone again.
-   */
-  picturesNote?: { text: string; link: string };
-  /** Rounds of screenshots that showed a "done when" does not work, since the last met proof (2 at most, then a stop). */
-  proofRound?: number;
   stuck?: StuckChoice;
   release?: string;
   /** One line for the release notes, written by the squad. */
@@ -1119,6 +1101,11 @@ export interface BoardMeta {
   noTests?: { by: string; at: string; ticket: string };
   /** An engineer chose that every story writes new tests: the "Write new tests" switch is not offered on a new story. */
   alwaysNewTests?: boolean;
+  /**
+   * The Studio is on in this project: its page in the sidebar, its routes and `squad studio`, and the design question a
+   * new story asks. Left out: off, so a project that never chose sees no Studio (board/studio-switch.ts).
+   */
+  studio?: boolean;
   /**
    * The phone an app for both phones uses for its pictures, Start and Try it yourself: the iPhone or Android. Left out:
    * automatic, the iPhone on a Mac when its tools are ready, else Android (engine/tools/which-phone.ts).

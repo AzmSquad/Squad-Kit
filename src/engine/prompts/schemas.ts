@@ -307,11 +307,18 @@ export const REVIEW_SCHEMA = {
   required: ['approved', 'summary'],
 };
 
+/** A fault in the app itself that the Tester names: which "done when", what is wrong, and the small fix if it knows it. */
+const APP_FAULTS = {
+  type: 'array',
+  maxItems: 20,
+  items: { type: 'object', properties: { criterion: { type: 'integer' }, what: STR, fix: STR }, required: ['criterion', 'what'] },
+} as const;
+
 /**
  * The Tester's answer: the pictures squad-kit took for each "done when" that shows on a screen (by file name, one per
  * part or case, several naming the same "done when"), what each shows (met, broken or not shown), and one plain note;
- * and every "done when" that shows on no screen, or has a part that cannot be shown, with why. The shape cannot count
- * per "done when": the live squad does.
+ * and every "done when" that shows on no screen, or has a part that cannot be shown, with why; and any fault in the app
+ * itself, with the small fix when it knows it. The shape cannot count per "done when": the live squad does.
  */
 export const PROOF_SCHEMA = {
   type: 'object',
@@ -330,6 +337,7 @@ export const PROOF_SCHEMA = {
       maxItems: 20,
       items: { type: 'object', properties: { criterion: { type: 'integer' }, why: STR }, required: ['criterion', 'why'] },
     },
+    appFaults: APP_FAULTS,
     checklist: CHECKLIST,
   },
   required: ['shots', 'offScreen'],

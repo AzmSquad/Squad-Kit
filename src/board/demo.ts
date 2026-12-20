@@ -1,59 +1,24 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { squadHome } from '../core/home.js';
-import { gitEnv } from '../engine/git.js';
+import { gitFirstName } from '../engine/git-name.js';
 import { scriptFor } from './scripts.js';
 import { scheduleSquad } from './schedule.js';
 import { writeDecision, writeMeta, writeRelease, writeTicket, type BoardPaths } from './store.js';
-import type { Activity, AgentName, BoardMeta, Decision, Release, StepRun, Ticket, TimedStep } from './types.js';
+import type { AgentName, BoardMeta, Decision, Release, StepRun, Ticket, TimedStep } from './types.js';
 import { countSampleHistory } from './demo-cost.js';
 import { clearBoard } from './store.js';
+import { demoProofStops } from './demo-proof.js';
+import { ago, base, log } from './demo-ticket.js';
 import { seedDoneSetup, seedFreshSetup } from './demo-setup.js';
 import { clearDemoRequirements, seedDemoRequirements } from './demo-requirements.js';
 import { seedDesignStories } from './demo-design.js';
-
-/** Minutes before now, as an ISO time, so the seeded board always looks fresh. */
-function ago(minutes: number): string {
-  return new Date(Date.now() - minutes * 60_000).toISOString();
-}
+import { seedDemoStudio, type DemoStudioOptions } from './demo-studio.js';
 
 function daysAgo(days: number): string {
   return new Date(Date.now() - days * 86_400_000).toISOString();
 }
-
-function gitUserName(): string {
-  try {
-    const name = execSync('git config user.name', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: gitEnv() }).trim();
-    return name.split(/\s+/)[0] || 'You';
-  } catch {
-    return 'You';
-  }
-}
-
-function base(id: string, title: string, over: Partial<Ticket>): Ticket {
-  return {
-    id,
-    title,
-    ask: title,
-    kind: 'feature',
-    source: { type: 'manual' },
-    priority: 'normal',
-    stage: 'tickets',
-    status: '',
-    waiting: null,
-    createdAt: ago(600),
-    createdBy: 'Momen',
-    builder: 'Codex',
-    reviewer: 'Claude',
-    activity: [],
-    ...over,
-  };
-}
-
-const log = (entries: [number, Activity['who'], string][]): Activity[] =>
-  entries.map(([m, who, text]) => ({ at: ago(m), who, text }));
 
 /** Steps that ended well, from and to in minutes before now, oldest first. */
 const ran = (entries: [AgentName | 'squad', TimedStep, number, number][]): StepRun[] =>
@@ -386,142 +351,7 @@ function demoTickets(user: string): Ticket[] {
         [4, 'builder', 'Finished all steps'],
       ]),
     }),
-    // The screenshots still show a "done when" not working after the Builder's second round: a plain stop with ways out.
-    // Each row shows its own verdict: met, not working yet, not shown yet.
-    base('SK-135', 'Case search on a phone', {
-      ask: 'Clerks in court use their phones. The case search must work on a phone screen.',
-      stage: 'review',
-      status: 'The screenshots show it is not working yet',
-      waiting: { kind: 'stuck', summary: 'The screenshots show it is not working yet: needs one decision' },
-      retryPhase: 'proof-fix',
-      proofRound: 2,
-      story: 'As a clerk in court, I want to search cases on my phone, so I find a case without a laptop.',
-      criteria: [
-        { given: "I'm on the case list on a phone", when: 'I open it', then: 'the search box shows above the list' },
-        { given: "I'm on the case list on a phone", when: 'I scroll the results', then: 'the page fits the screen and does not scroll sideways' },
-        { given: 'I searched on a phone', when: 'I open a case', then: 'the back button returns to my results' },
-      ],
-      specApproved: { by: 'Momen', at: ago(90) },
-      steps: [
-        { title: 'Search box on small screens', status: 'done', minutes: 4 },
-        { title: 'Results list on small screens', status: 'done', minutes: 5 },
-        { title: 'Tests for every "done when"', status: 'done', minutes: 3 },
-      ],
-      work: { steps: 3, tests: 6, screens: 3 },
-      gates: { checks: 'pass', checksText: '14 of 14 checks pass', review: 'pass', reviewBy: 'Claude', proof: 'fail' },
-      proof: [
-        {
-          criterion: 'The search box shows above the list',
-          before: 'sk139-before.png',
-          after: 'sk139-after.png',
-          beforeLabel: 'Before',
-          afterLabel: 'After',
-          note: 'The search box sits above the case list on a phone screen.',
-          page: '/cases',
-          shows: 'met',
-        },
-        {
-          criterion: 'The page fits the screen and does not scroll sideways',
-          before: 'sk139-before.png',
-          after: 'sk139-after.png',
-          beforeLabel: 'Before',
-          afterLabel: 'After',
-          note: 'The results list is wider than the phone screen.',
-          page: '/cases',
-          shows: 'broken',
-          why: 'At phone width the results list runs off the right edge, so the page scrolls sideways.',
-        },
-        {
-          criterion: 'The back button returns to my results',
-          before: 'sk139-before.png',
-          after: 'sk139-after.png',
-          beforeLabel: 'Before',
-          afterLabel: 'After',
-          note: 'The case page is open.',
-          page: '/cases/4417',
-          more: [{ after: 'sk148-light.png', page: '/cases', note: 'The results before opening the case.' }],
-          shows: 'not-shown',
-          why: 'The pictures show the case page and the results before it, but not the results after pressing the back button.',
-        },
-      ],
-      stuck: {
-        gate: 'proof',
-        kind: 'broken',
-        question: 'The screenshots show "done when" 2 is not working yet: at phone width the results list runs off the right edge, so the page scrolls sideways.',
-        points: ['"Done when" 2: The page fits the screen and does not scroll sideways', '"Done when" 3, The back button returns to my results: The pictures show the case page and the results before it, but not the results after pressing the back button.'],
-        options: [
-          { do: 'retry', name: 'Let the Builder try again', note: 'It gets what the screenshots show. Then the checks, the review and the screenshots run again.' },
-          { do: 'continue', name: 'Continue anyway', note: 'Go on with a "done when" not working yet. Write why: it shows on the ticket, the pull request and the release notes.' },
-          { do: 'plan', name: 'Send it back to the plan', note: 'The Spec writer rewrites the plan with what went wrong.' },
-        ],
-      },
-      activity: log([
-        [3, 'tester', 'Still not working after 2 rounds: "done when" 2'],
-        [4, 'reviewer', 'Looked at the pictures of each "done when": 1 shown working, 1 not working yet, 1 not shown yet'],
-        [12, 'builder', 'Fixed what the screenshots showed'],
-        [20, 'tester', 'The screenshots show one "done when" not working yet, so the Builder fixes it: "done when" 2: At phone width the results list runs off the right edge.'],
-      ]),
-    }),
-    // The Tester could not get a "done when" into a picture, even with squad-kit's advice: a plain stop, and the product is not touched.
-    base('SK-155', 'Hearing room on the case page', {
-      ask: 'Clerks want to see the hearing room on the case page, with the room number.',
-      stage: 'review',
-      status: 'The screenshots do not show it yet',
-      waiting: { kind: 'stuck', summary: 'The screenshots do not show it yet: needs one decision' },
-      retryPhase: 'proof',
-      story: 'As a clerk, I want to see the hearing room on the case page, so I know where to go.',
-      criteria: [
-        { given: 'a case with a hearing', when: 'I open the case page', then: 'the hearing room shows with its number' },
-        { given: 'a case with no hearing yet', when: 'I open the case page', then: 'it says no room yet' },
-      ],
-      specApproved: { by: 'Momen', at: ago(70) },
-      steps: [
-        { title: 'Add the hearing room to the case page', status: 'done', minutes: 3 },
-        { title: 'Tests for every "done when"', status: 'done', minutes: 2 },
-      ],
-      work: { steps: 2, tests: 3, screens: 2 },
-      gates: { checks: 'pass', checksText: '9 of 9 checks pass', review: 'pass', reviewBy: 'Claude', proof: 'fail' },
-      proof: [
-        {
-          criterion: 'The hearing room shows with its number',
-          before: 'sk139-before.png',
-          after: 'sk139-after.png',
-          beforeLabel: 'Before',
-          afterLabel: 'After',
-          note: 'Room 4 shows under the hearing date.',
-          page: '/cases/4417',
-          shows: 'met',
-        },
-        {
-          criterion: 'It says no room yet',
-          before: 'sk139-before.png',
-          after: 'sk139-after.png',
-          beforeLabel: 'Before',
-          afterLabel: 'After',
-          note: 'The case page is open.',
-          page: '/cases/4502',
-          shows: 'not-shown',
-          why: 'The picture shows a case with a hearing, so the words for a case with no hearing are not in it.',
-        },
-      ],
-      stuck: {
-        gate: 'proof',
-        kind: 'not-shown',
-        question: 'The squad could not show "done when" 2 on a screen. Try it yourself, or ask a question.',
-        points: ['"Done when" 2, It says no room yet: The picture shows a case with a hearing, so the words for a case with no hearing are not in it.'],
-        options: [
-          { do: 'retry', name: 'Take the screenshots again', note: 'Only the proof runs again. Nothing is rebuilt. You can add a note for the Tester.' },
-          { do: 'continue', name: 'Continue anyway', note: 'Go on with a "done when" not shown yet. Write why: it shows on the ticket, the pull request and the release notes.' },
-          { do: 'plan', name: 'Send it back to the plan', note: 'The Spec writer rewrites the plan with what went wrong.' },
-        ],
-      },
-      activity: log([
-        [3, 'tester', 'Could not show "done when" 2 on a screen after 2 more tries'],
-        [4, 'reviewer', 'Looked at the pictures of each "done when": 1 shown working, 1 not shown yet'],
-        [8, 'tester', 'The screenshots do not show "done when" 2 clearly yet, so the Tester takes it again (try 2 of 2)'],
-        [11, 'tester', 'The screenshots do not show "done when" 2 clearly yet, so the Tester takes it again (try 1 of 2)'],
-      ]),
-    }),
+    ...demoProofStops(),
     // Its design needs SK-146, which is not merged yet: the build waits for the person to choose how to build.
     base('SK-152', 'Court filter on the hearing calendar', {
       ask: 'Clerks want the court filter from the case list on the hearing calendar too.',
@@ -701,6 +531,8 @@ function demoMeta(user: string, speed: number, project: string): BoardMeta {
     key: 'SK',
     nextNumber: 154,
     engine: 'demo',
+    // The sample board shows everything, the Studio included.
+    studio: true,
     user: { name: user, role: 'Project manager' },
     roles: { analyst: 'Claude', architect: 'Claude', builder: 'Codex', tester: 'Codex', reviewer: 'Claude' },
     tools: [
@@ -732,7 +564,7 @@ function demoAssetsDir(): string {
   return candidates.find((c) => fs.existsSync(c)) ?? candidates[0]!;
 }
 
-export interface SeedOptions {
+export interface SeedOptions extends DemoStudioOptions {
   speed?: number;
   project?: string;
   /** The sample project at its first open: no tickets yet, the setup about to start, then the Overview to approve. */
@@ -742,7 +574,6 @@ export interface SeedOptions {
 /** How big each seeded sample ticket's work was, against a usual one. */
 const SAMPLE_SIZE: Record<string, number> = { 'SK-138': 0.8, 'SK-141': 0.45, 'SK-147': 1.3 };
 
-/** Writes a full demo board: tickets in every stage, past releases, decisions and proof images. */
 /**
  * The sample board lives in its own folder on this computer, never in a project: seeding it replaces a board's tickets,
  * decisions and files.
@@ -751,10 +582,12 @@ export function demoFolder(): string {
   return path.join(squadHome(), 'demo');
 }
 
+/** Writes a full demo board: tickets in every stage, past releases, decisions, the Studio's sketches and proof images. */
 export function seedDemoBoard(bp: BoardPaths, opts: SeedOptions = {}): void {
   clearBoard(bp);
   clearDemoRequirements(bp);
-  const user = gitUserName();
+  // As git sees it in the sample project's own folder.
+  const user = gitFirstName(bp.root);
   const speed = opts.speed ?? 1;
   const meta = demoMeta(user, speed, opts.project ?? 'Case portal');
   if (opts.firstRun) {
@@ -774,6 +607,7 @@ export function seedDemoBoard(bp: BoardPaths, opts: SeedOptions = {}): void {
   for (const d of demoDecisions(user)) writeDecision(bp, d);
   // The court portal's BRD, broken down and ready to approve, for the Requirements page.
   seedDemoRequirements(bp, user);
+  seedDemoStudio(bp, opts);
   const assets = demoAssetsDir();
   fs.mkdirSync(bp.proofDir, { recursive: true });
   if (fs.existsSync(assets)) for (const f of fs.readdirSync(assets)) fs.copyFileSync(path.join(assets, f), path.join(bp.proofDir, f));

@@ -6,7 +6,7 @@ import { boardPaths, readTicket } from '../../src/board/store.js';
 import { seedDemoBoard } from '../../src/board/demo.js';
 
 /**
- * The sample board's design with a picture (SK-156, BUG-5): its mockup is the whole page of that picture, nothing
+ * The sample board's design with a picture (SK-157, BUG-5): its mockup is the whole page of that picture, nothing
  * missing, with only the new filter added and marked. The lists below are read off templates/demo/proof/sk139-before.png.
  */
 
@@ -56,7 +56,7 @@ beforeEach(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'squad-demo-mockup-'));
   const bp = boardPaths(path.join(tmp, '.squad'));
   seedDemoBoard(bp, { speed: 50 });
-  const t = readTicket(bp, 'SK-156')!;
+  const t = readTicket(bp, 'SK-157')!;
   expect(t.mockupBefore).toBe('sk139-before.png');
   dom = new JSDOM(fs.readFileSync(t.mockup!, 'utf8'), { runScripts: 'dangerously' });
   page = dom.window.document;
