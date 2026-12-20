@@ -127,8 +127,6 @@ const HEADER_KEYS = [
   'setsUp',
   'brief',
   'mockup',
-  'mockupBefore',
-  'beforeFrom',
   'designs',
   'designAsked',
   'changeOf',

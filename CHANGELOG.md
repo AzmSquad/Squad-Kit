@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The design's mockup is drawn on a picture of the real page.** The design step now takes the "before" pictures
+  first (up to 8 minutes) and gives them to the Architect, who draws the whole page as it is with the change in place
+  and marked. "How it will look" has an After and Before switch to compare the mockup with the real page. The proof
+  uses the same pictures while the app has not changed; when it changed meanwhile, they are taken again. When no
+  picture can be taken, the design goes on as before and the story's activity says why. Fixes #54.
+
 ## [1.3.45] — 2026-12-20
 
 ### Added
@@ -52,11 +60,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Plan tab or the full-size viewer) lets you click places on it to drop numbered pins, each with its own note. Send back
   sends them with your other comments as one change request; the Architect reads each pin's number, its place and the
   element under it. The new mockup shows the old pins again in grey, marked "sent", until you approve the design.
-- **The design's mockup is drawn on a picture of the real page.** The design step now takes the "before" pictures
-  first (up to 8 minutes) and gives them to the Architect, who draws the whole page as it is with the change in place
-  and marked. "How it will look" has an After and Before switch to compare the mockup with the real page. The proof
-  uses the same pictures while the app has not changed; when it changed meanwhile, they are taken again. When no
-  picture can be taken, the design goes on as before and the story's activity says why. Fixes #54.
 
 - **Send a small fix from the proof.** A story stopped because a "done when" is not shown yet now offers **Let the
   Builder try again**. The Tester can name a fault in the app itself, such as a text box that cannot be typed into: the

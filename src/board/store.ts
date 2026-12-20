@@ -287,8 +287,8 @@ export const TICKET_HOME = {
   notes: 'project',
   ...PROOF_HOME,
   mockup: 'project',
-  mockupBefore: 'project',
-  beforeFrom: 'project',
+  mockupBefore: 'local', // Its "before" picture is in this computer's proof folder only.
+  beforeFrom: 'local',
   ...DESIGNS_HOME,
   changes: 'project',
   changeOf: 'project',
