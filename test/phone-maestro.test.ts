@@ -13,7 +13,7 @@ import type { BrowserStep } from '../src/modules/browser/types.js';
  * Maestro command, said back in the same plain words as the browser's when it does not work.
  */
 
-const { openMaestro, screenWords, partsOf, exactly, failureOf, stopChild } = await import('../src/modules/maestro/index.js');
+const { openMaestro, screenWords, partsOf, exactly, failureOf, stopChild, DRIVER_START_MS } = await import('../src/modules/maestro/index.js');
 const { spawn } = await import('node:child_process');
 const { failureWords } = await import('../src/engine/shots.js');
 
@@ -253,6 +253,25 @@ describe('Maestro on Android', () => {
     expect(f.env.MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED).toBe('true');
     expect(f.env.ANDROID_HOME).toBe('/sk/sdk');
     expect(f.env.HOME).toBe('/sk/phones/android');
+  });
+
+  it("Maestro's helper on the phone gets time to start on a busy computer, and a value the person set wins (#61)", async () => {
+    const was = process.env.MAESTRO_DRIVER_STARTUP_TIMEOUT;
+    try {
+      delete process.env.MAESTRO_DRIVER_STARTUP_TIMEOUT;
+      await open();
+      expect(f.env.MAESTRO_DRIVER_STARTUP_TIMEOUT).toBe(String(DRIVER_START_MS));
+      // It starts within the first screen read (180 s plus slack), so Maestro's own words come first.
+      expect(DRIVER_START_MS).toBeLessThanOrEqual(180_000);
+      expect(DRIVER_START_MS).toBeGreaterThanOrEqual(60_000);
+
+      process.env.MAESTRO_DRIVER_STARTUP_TIMEOUT = '300000';
+      await open();
+      expect(f.env.MAESTRO_DRIVER_STARTUP_TIMEOUT).toBe('300000');
+    } finally {
+      if (was === undefined) delete process.env.MAESTRO_DRIVER_STARTUP_TIMEOUT;
+      else process.env.MAESTRO_DRIVER_STARTUP_TIMEOUT = was;
+    }
   });
 });
 
