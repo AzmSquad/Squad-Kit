@@ -330,7 +330,7 @@ function catchUp(repo: string, t: Ticket, ref: string): string | null {
 }
 
 /** What this computer knew of a ticket's running work: it belongs to the computer that did it. */
-const RUN_STATE = ['sessions', 'stuck', 'agentQuestion', 'chat', 'takenOver', 'retryPhase', 'reviewNotes', 'replanFor', 'interrupted', 'quiet', 'quietSnoozedUntil', 'stopRequested', 'retryOnStop', 'clock', 'notesSeen', 'planReview', 'changeRequest', 'tries', 'fails', 'reviewRound'] as const;
+const RUN_STATE = ['sessions', 'stuck', 'agentQuestion', 'chat', 'takenOver', 'retryPhase', 'reviewNotes', 'replanFor', 'interrupted', 'quiet', 'quietSnoozedUntil', 'stopRequested', 'retryOnStop', 'clock', 'notesSeen', 'planReview', 'changeRequest', 'tries', 'fails', 'reviewRound', 'appFaults', 'proofSent'] as const;
 
 /** The ticket just came from a branch: yours carries on from its documents; someone else's waits for its owner. */
 /**

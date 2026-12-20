@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Check, Copy, ExternalLink, PenLine, RotateCcw } from 'lucide-react';
+import { Check, Copy, ExternalLink, PenLine, RotateCcw, Wrench } from 'lucide-react';
 import type { Ticket } from '../api/types';
 import { useAct } from '../lib/data';
 import { usePrefs } from '../lib/prefs';
@@ -81,13 +81,16 @@ export function ErrorCard({
   );
 }
 
+const SENT_FIX = 'Sent to the Builder. The checks, the review and the screenshots run again after the fix.';
+
 /**
  * A stopped ticket. Try again and Send it back to the plan go at once (one call each); Continue anyway asks why first,
- * and Fix it yourself opens the ticket's copy first. Nothing is lost whatever the person picks.
+ * Fix it yourself opens the ticket's copy first, and Let the Builder try again asks what to fix when the Tester named no
+ * fault in the app. Nothing is lost whatever the person picks.
  */
 export function StuckCard({ t, extra }: { t: Ticket; extra?: ReactNode }) {
   const act = useAct();
-  const [open, setOpen, clearOpen] = useDraft<'reason' | 'fix' | 'note' | null>(t.id, 'stuck-open', null);
+  const [open, setOpen, clearOpen] = useDraft<'reason' | 'what' | 'fix' | 'note' | null>(t.id, 'stuck-open', null);
   const [text, setText, clearText] = useDraft(t.id, 'stuck-text', '');
   const buttons = wayButtons(t.stuck);
   const decide = (index: number, body: { note?: string; reason?: string }, done: string) =>
@@ -100,22 +103,23 @@ export function StuckCard({ t, extra }: { t: Ticket; extra?: ReactNode }) {
         },
       },
     );
-  const retry = buttons.find((b) => b.way === 'retry');
-  const pending = open === 'reason' || open === 'fix' ? buttons.find((b) => b.needs === open) : undefined;
+  const noted = buttons.filter((b) => b.takesNote);
+  const pending = open && open !== 'note' ? buttons.find((b) => b.needs === open) : undefined;
   const note = open === 'note' && text.trim() ? text.trim() : '';
   const ways: Way[] = buttons.map((b) => ({
     label: b.label,
     title: b.note,
     primary: b.primary,
     disabled: act.isPending,
-    icon: b.way === 'retry' ? <RotateCcw size={14} /> : b.way === 'yourself' ? <PenLine size={14} /> : undefined,
+    icon: b.way === 'retry' ? <RotateCcw size={14} /> : b.way === 'send-fix' ? <Wrench size={14} /> : b.way === 'yourself' ? <PenLine size={14} /> : undefined,
     onClick: () => {
-      if (b.needs) {
+      // What to fix is written already, in the note for the squad: it goes with it.
+      if (b.needs && !(b.needs === 'what' && note)) {
         setOpen(open === b.needs ? null : b.needs);
         setText('');
         return;
       }
-      decide(b.index, b.way === 'retry' && note ? { note } : {}, b.way === 'retry' ? 'Trying again. The squad carries on.' : 'Decided. The squad carries on.');
+      decide(b.index, b.takesNote && note ? { note } : {}, b.way === 'retry' ? 'Trying again. The squad carries on.' : b.way === 'send-fix' ? SENT_FIX : 'Decided. The squad carries on.');
     },
   }));
   // The Squad lead reads the stop, its checks and its log, and says what happened and the way out it recommends.
@@ -127,8 +131,8 @@ export function StuckCard({ t, extra }: { t: Ticket; extra?: ReactNode }) {
     onClick: () => leadAsk.open({ text: problemQuestion('error', t.id), context: { from: 'problem', problem: 'error', story: t.id, ...(why ? { error: why.slice(0, 400) } : {}) } }),
   });
   const cmd = pending
-    ? `squad decide ${t.id} ${pending.index + 1}${pending.needs === 'reason' ? ` --reason ${shellQuote(text.trim() || '…')}` : ''}`
-    : `squad decide ${t.id}${retry && note ? ` ${retry.index + 1} --note ${shellQuote(note)}` : ''}`;
+    ? `squad decide ${t.id} ${pending.index + 1}${pending.needs === 'reason' ? ` --reason ${shellQuote(text.trim() || '…')}` : pending.needs === 'what' ? ` --note ${shellQuote(text.trim() || '…')}` : ''}`
+    : `squad decide ${t.id}${noted[0] && note ? ` ${noted[0].index + 1} --note ${shellQuote(note)}` : ''}`;
   return (
     <div className="db">
       <ErrorCard
@@ -157,7 +161,7 @@ export function StuckCard({ t, extra }: { t: Ticket; extra?: ReactNode }) {
         report={{ ticket: t.id }}
         hint={
           <>
-            {retry && open !== 'note' && (
+            {noted.length > 0 && open !== 'note' && open !== 'what' && (
               <button className="linkbtn" onClick={() => setOpen('note')}>
                 Add a note for the squad first
               </button>
@@ -171,7 +175,7 @@ export function StuckCard({ t, extra }: { t: Ticket; extra?: ReactNode }) {
           <div className="lbl">A note for the squad (optional)</div>
           <textarea className="waynote" rows={2} dir={typedDir(text)} value={text} onChange={(e) => setText(e.target.value)} placeholder="For example: the test server needs the VPN, it is on now" />
           <p className="note" style={{ fontSize: 12.5 }}>
-            The squad reads it first when you press {retry?.label ?? 'Try again'}.
+            The squad reads it first when you press {noted.map((b) => b.label).join(' or ') || 'Try again'}.
           </p>
         </>
       )}
@@ -183,6 +187,20 @@ export function StuckCard({ t, extra }: { t: Ticket; extra?: ReactNode }) {
           <div className="errcard-confirm">
             <button className="btn pri" disabled={!text.trim() || act.isPending} onClick={() => decide(pending.index, { reason: text }, 'Decided. The squad carries on.')}>
               <Check size={15} strokeWidth={2.5} /> {pending.label}
+            </button>
+          </div>
+        </>
+      )}
+      {open === 'what' && pending && (
+        <>
+          <div className="lbl" id={`${t.id}-what`}>
+            What should the Builder fix?
+          </div>
+          <textarea className="waynote" rows={2} aria-labelledby={`${t.id}-what`} autoFocus dir={typedDir(text)} value={text} onChange={(e) => setText(e.target.value)} placeholder="For example: the name box cannot be typed into on a phone" />
+          <p className="note" style={{ fontSize: 12.5 }}>The Tester did not say the app is at fault, so the Builder needs your words. The plan stays as it is.</p>
+          <div className="errcard-confirm">
+            <button className="btn pri" disabled={!text.trim() || act.isPending} onClick={() => decide(pending.index, { note: text.trim() }, SENT_FIX)}>
+              <Check size={15} strokeWidth={2.5} /> Send it to the Builder
             </button>
           </div>
         </>

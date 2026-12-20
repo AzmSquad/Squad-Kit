@@ -53,7 +53,7 @@ export {
   changeFixPrompt,
 } from './prompts/build.js';
 export { reviewPrompt } from './prompts/review.js';
-export { proofPrompt, proofAgainPrompt, proofCheckPrompt, proofFixPrompt } from './prompts/proof.js';
+export { proofPrompt, proofAgainPrompt, proofCheckPrompt, proofFixPrompt, proofSentPrompt } from './prompts/proof.js';
 export type { PhoneForPictures, PictureFile, PictureToCheck } from './prompts/proof.js';
 export {
   overviewTalkPrompt,

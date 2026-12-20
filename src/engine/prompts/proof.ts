@@ -100,7 +100,7 @@ When a part of a "done when" truly cannot be shown (it needs an old record, the 
 make one), hand in the pictures of the parts that can be shown, and also put it in offScreen, saying which part and
 why. squad-kit's check reads your reason and looks at the code and the sample data itself. "I did not try" or "it takes
 too long" is no reason: it sends you back to take the picture.
-${apiParts.length ? `A "done when" about what the API answers: when a page of the app shows it, a picture comes first. When no page shows it, call
+${when === 'after' ? APP_FAULTS_ASK : ''}${apiParts.length ? `A "done when" about what the API answers: when a page of the app shows it, a picture comes first. When no page shows it, call
 ask_api with part (${apiParts.join(', ')}), path, and method and body when it needs them. squad-kit makes the call and saves it as
 a file in your list, with exactly what was asked and answered. Name that file in shots like a picture, with shows judged
 by the answer, and a note for a project manager like "Asked for the sale price of an item of 200 cents. It answered 150."
@@ -110,6 +110,15 @@ time to pass, it is one of those parts that cannot be shown.
 Never ask the person anything technical. Do not change project files: squad-kit puts back anything changed.${when === 'after' ? designsForTester(t) : ''}${theirLanguage(t)}${notesText((t.notes ?? []).filter((n) => n.kind !== 'criterion'))}${rulesText(ctx)}
 ${LOOK}`;
 }
+
+/** What the Tester names when the app itself is at fault. It only changes the person's card: they send the fix, or not. */
+export const APP_FAULTS_ASK = `appFaults: only when the app itself is at fault, so a "done when" cannot be shown or does not work: a text box that
+cannot be typed into, a button that does nothing, a page that does not open. One entry each: criterion (its number),
+what (what is wrong, in one or two plain sentences for a project manager) and fix (the small fix in the code, when you
+know it: it is for the Builder, so it may name the file). Hand in the pictures you could take too, with their
+verdicts. A "done when" named here needs no offScreen line: a fault in the app is never a reason for offScreen. A
+picture that is hard to take, missing sample data or trouble with the tools is no fault in the app.
+`;
 
 /** squad-kit's own phone for the pictures: its real devices by size, and the app's own link names. */
 export interface PhoneForPictures {
@@ -148,7 +157,8 @@ show the change: open the screen, state or data where the "done when" can be see
 change, do the steps that lead to its result (the message, the saved item, the refused booking), and let it finish
 loading (a wait step). Only pictures you take from now on count, so name only those in your answer, and only for the
 "done when" listed here. If what is missing truly cannot be shown, because the app has no such data and no way to make
-it on a screen, put that "done when" in offScreen with which part and why; your pictures of it stay.`;
+it on a screen, put that "done when" in offScreen with which part and why; your pictures of it stay. If it cannot be
+shown because the app itself is at fault, name the fault in appFaults instead.`;
 }
 
 /** A picture of the proof for squad-kit's own check: the file and where it was taken. */
@@ -260,4 +270,17 @@ ${notes.map((n) => `- ${n}`).join('\n')}
 
 Print ">> fix" first. Fix the code so each one works as written, ${newTests ? 'add or update a test for it where you can, ' : ''}and run
 the tests again. ${FIX_ONLY_BROKEN} The checks, the review and the screenshots run again after you.`;
+}
+
+/**
+ * The proof could not show a "done when", and the person sent it to the Builder: the faults the Tester named in the app,
+ * what it found, and the person's note. A small fix, with the plan as it is.
+ */
+export function proofSentPrompt(sent: { faults: string[]; findings: string[]; note?: string }, newTests = true): string {
+  const part = (title: string, lines: string[]) => (lines.length ? `${title}\n${lines.map((l) => `- ${l}`).join('\n')}\n\n` : '');
+  return `The Tester could not show every "done when" of your work in its proof, so the person sent it back to you for a small
+fix. The plan stays as it is: do not change it, and do not build the story again.
+
+${part('The Tester says the app itself is at fault here:', sent.faults)}${part('What the proof does not show yet, as the Tester found it:', sent.findings)}${sent.note ? `What the person asks you to fix:\n${sent.note}\n\n` : ''}Print ">> fix" first. Find the cause in the code and fix it, ${newTests ? 'add or update a test for it where you can, ' : ''}and run the
+tests again. ${FIX_ONLY_BROKEN} The checks, the review and the screenshots run again after you.`;
 }

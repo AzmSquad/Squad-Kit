@@ -319,6 +319,7 @@ command that does the same.
 | **You have this ticket** | You took the ticket over. | **Give back** when you are done. The checks, review and proof run again. |
 | **A chat is open** | You were talking a waiting ticket through with an agent. | **Open chat**, and finish the talk. |
 | **No tests** | The project has no tests, so the checks can't prove the work. Asked once per project. | Use the Architect's suggested test command, go on without tests (the gate shows **Not checked**), or add one in Settings. |
+| **A "done when" is not shown yet** | The screenshots do not show it. When the app itself is at fault, the card says what is wrong. | **Let the Builder try again** (a small fix, the plan stays), **Take the screenshots again**, **Fix it yourself**, **Continue anyway** with a reason, or send it back to the plan. |
 | **Tests weakened** | The change deleted tests, has fewer tests, changed the test setup, or skips tests. | **Send it back to the Builder**, **Fix it yourself**, or **Continue anyway** with a reason. |
 | **Needs another ticket** | The design depends on a ticket that is not merged yet. | **Build on its branch**, **Build anyway**, or **Wait**. |
 | **A choice about the tests** | The Architect's design changes how the tests run. squad-kit tries the new way itself and keeps it only when it passes and runs at least as many tests. This card shows only when it cannot tell. | **Keep the current way**, or **Use the new way** (`squad test-command <ticket> --keep \| --use`). |

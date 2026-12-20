@@ -146,6 +146,10 @@ const calls: Record<string, () => string[]> = {
   ],
   proofAgainPrompt: () => [P.proofAgainPrompt(['The picture of "done when" 2 is empty'])],
   proofCheckPrompt: () => [P.proofCheckPrompt(ticket, pictures)],
+  proofSentPrompt: () => [
+    P.proofSentPrompt({ faults: ['"Done when" 2 (The note is saved): The note box cannot be typed into. The small fix: Set editable in NoteBox.tsx.'], findings: ['"Done when" 2, The note is saved: The note box is empty.'], note: 'It worked last week.' }),
+    P.proofSentPrompt({ faults: [], findings: ['"Done when" 2, The note is saved: The note box is empty.'], note: 'The box is read only.' }, false),
+  ],
   proofFixPrompt: () => [P.proofFixPrompt(['The error shows no count']), P.proofFixPrompt(['The error shows no count'], false)],
   windowRule: () => [P.windowRule(['take_screenshots', 'run_checks']), P.windowRule([])],
   networkRule: () => [P.networkRule('standard'), P.networkRule('strict'), P.networkRule('off')],

@@ -5,7 +5,8 @@ import { KIND_NAMES, isScreenFile, lockForScreens } from '../../board/proof-lock
 import { hasKinds } from '../../board/proof-rows.js';
 import { addActivity, readMeta, readTicket, updateTicket, type BoardPaths } from '../../board/store.js';
 import type { BoardMeta, ProofShot, Ticket } from '../../board/types.js';
-import { copiesOf } from '../copies.js';
+import { faultStop } from '../app-fault.js';
+import { copiesOf, hasCopy } from '../copies.js';
 import { hasAppToStart } from '../../board/apps.js';
 import type { CommandResult } from '../checks.js';
 import { criterionText, doneWhenCount, type OpenRow } from '../proof-verdict.js';
@@ -233,12 +234,10 @@ export function kindsStop(x: Ticket, rows: OpenRow[]): void {
   x.gates = { ...(x.gates ?? { checks: 'pass', review: 'pass' }), proof: 'fail' } as Ticket['gates'];
   x.status = 'The proof is not made yet';
   addActivity(x, 'tester', `Could not make the proof of "done when" ${which}`);
-  x.stuck = {
-    gate: 'proof',
-    kind: 'not-shown',
+  const stop = faultStop(x, rows) ?? {
     question: `squad-kit could not make the proof of "done when" ${which}. Try again, or continue with a reason.`,
     points: rows.map((r) => `"Done when" ${r.criterion}, ${r.text}: ${r.why}`),
-    options: wayOptions({ gate: 'proof', kind: 'not-shown' }),
   };
+  x.stuck = { gate: 'proof', kind: 'not-shown', ...stop, options: wayOptions({ gate: 'proof', kind: 'not-shown', copy: hasCopy(x), fault: Boolean(x.appFaults?.length) }) };
   x.waiting = { kind: 'stuck', summary: 'The proof is not made yet: needs one decision' };
 }

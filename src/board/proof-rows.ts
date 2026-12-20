@@ -74,6 +74,58 @@ export interface OffScreen {
   why: string;
 }
 
+/** A fault in the app itself that the Tester named in its proof: why a "done when" is not shown or does not work. */
+export interface AppFault {
+  criterion: string;
+  /** What is wrong, in plain words for the person. */
+  what: string;
+  /** The small fix the Tester suggests, when its words are plain enough for the person. */
+  fix?: string;
+  /** The Tester's own words in full, for the Builder, when some were too technical for the card. */
+  said?: string;
+}
+
+/** What the person sent to the Builder from a proof that does not show a "done when" yet. */
+export interface ProofSent {
+  /** The Tester's findings, as the card listed them. */
+  findings: string[];
+  note?: string;
+}
+
+/** The proof's part of a ticket: board/types.ts Ticket extends it. */
+export interface TicketProof {
+  proof?: ProofShot[];
+  /**
+   * The "done when" items that show on no screen, with why. While the proof runs: what the Tester says, a part of one
+   * with pictures too, for squad-kit's check to judge. After it: those with no picture that the check agreed with. They
+   * do not fail the proof, unless every "done when" ends that way.
+   */
+  offScreen?: OffScreen[];
+  /**
+   * The pictures are of the app's web version, as its phone tools are missing: the one plain line that says so, and the
+   * line of the Tools page with what is needed. Gone once the pictures are taken on the phone again.
+   */
+  picturesNote?: { text: string; link: string };
+  /** Rounds of screenshots that showed a "done when" does not work, since the last met proof (2 at most, then a stop). */
+  proofRound?: number;
+  /** The faults in the app the Tester named in this proof. They only change the card: nothing is sent by itself. */
+  appFaults?: AppFault[];
+  /** Until the next proof starts: what the Builder fixes, as the person sent it. */
+  proofSent?: ProofSent;
+}
+
+/** Where each lives (board/store.ts, ADR-001). */
+export const PROOF_HOME = {
+  proof: 'project',
+  offScreen: 'project',
+  // Which tools this computer has: another computer may take the pictures on the phone.
+  picturesNote: 'local',
+  proofRound: 'local',
+  // With the stop's card, which stays on this computer too.
+  appFaults: 'local',
+  proofSent: 'local',
+} as const satisfies Record<keyof TicketProof, 'project' | 'local'>;
+
 /** True when any "done when" of the spec says how it is proved. Old specs have none, and are proved as before. */
 export function hasKinds(t: { criteria?: Criterion[] }): boolean {
   return Boolean(t.criteria?.some((c) => c.proof));

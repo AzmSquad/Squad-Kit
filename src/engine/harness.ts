@@ -173,7 +173,7 @@ function lineStages(): HarnessStage[] {
     stage('proof', 'Proof', 'The Tester runs your real app and shows each "done when" working.', on(squad('Tester')), [
       g('proof', 'Pictures of the real app', `Up to ${MAX_PICTURES_PER_DONE_WHEN} for each "done when".`, 'None: a card, and you decide.'),
       g('bad-proof', 'squad-kit checks each picture', `Real, at least ${MIN_SIZE.width} by ${MIN_SIZE.height}, not blank, taken in this step.`, 'Back to the Tester once. Then a card.'),
-      g('not-shown', 'A second look at every "done when"', 'A separate run judges its pictures: met, not working, not shown, or not on a screen.', `Not shown: up to ${MAX_RETAKES} retakes. Then a card.`),
+      g('not-shown', 'A second look at every "done when"', 'A separate run judges its pictures: met, not working, not shown, or not on a screen. The Tester can also name a fault in the app itself.', `Not shown: up to ${MAX_RETAKES} retakes. Then a card: you can send it to the Builder, which comes first when the app is at fault. It never goes by itself.`),
       g('broken', 'Not working yet', 'Pictures that show it does not work never pass.', `Back to the Builder ${MAX_PROOF_ROUNDS - 1 === 1 ? 'once' : `${MAX_PROOF_ROUNDS - 1} times`}. Then a card.`),
       g('off-screen', 'Not on a screen', 'Takes two voices: the Tester and the check. If every "done when" ends that way, you decide.'),
       g('api-proof', 'Answers from your API', "Work with no screen can show a saved answer from this story's own API."),

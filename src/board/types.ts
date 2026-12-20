@@ -1,7 +1,7 @@
 import type { Decided, StorySize } from './requirements-types.js';
 import type { SetupState } from './setup-state.js';
 import type { CriterionProof } from './proof-kind.js';
-import type { OffScreen, ProofShot } from './proof-rows.js';
+import type { TicketProof } from './proof-rows.js';
 import type { TicketReview } from './review-types.js';
 import type { TicketContribution } from './contribution-types.js';
 import type { TicketDesigns } from './ticket-designs-types.js';
@@ -134,14 +134,16 @@ export interface Gates {
 }
 
 // The proof's rows live with the proof kinds (board/proof-rows.ts): their types are used from here, as before.
-export type { OffScreen, ProofPicture, ProofShot } from './proof-rows.js';
+export type { AppFault, OffScreen, ProofPicture, ProofShot } from './proof-rows.js';
 
 /** The ways out of a stop. Every stop has at least Try again and one more; a step paused on a cap has Give it more and Stop. */
-export type WayOut = 'retry' | 'yourself' | 'continue' | 'plan' | 'skip-pr' | 'more' | 'stop' | 'add-test' | 'no-tests' | 'save-again' | 'skip-hooks' | 'engineer' | 'owner-fix' | 'owner-leave' | 'leave-closed';
+export type WayOut = 'retry' | 'send-fix' | 'yourself' | 'continue' | 'plan' | 'skip-pr' | 'more' | 'stop' | 'add-test' | 'no-tests' | 'save-again' | 'skip-hooks' | 'engineer' | 'owner-fix' | 'owner-leave' | 'leave-closed';
 
 export interface StuckOption extends DecisionOption {
   /** What the choice does. Older boards have no `do`: their first choice tries again, the second goes to the plan. */
   do?: WayOut;
+  /** It goes only with a note: the Builder gets a proof with no fault named, so the person writes what to fix. */
+  needsNote?: true;
 }
 
 export interface StuckChoice {
@@ -490,7 +492,7 @@ export interface LocalSetup {
   output?: string;
 }
 
-export interface Ticket extends TicketReview, TicketContribution, TicketDesigns {
+export interface Ticket extends TicketReview, TicketContribution, TicketProof, TicketDesigns {
   id: string;
   title: string;
   ask: string;
@@ -522,20 +524,6 @@ export interface Ticket extends TicketReview, TicketContribution, TicketDesigns 
   work?: { steps: number; tests: number; screens: number; asks?: number };
   steps?: Step[];
   gates?: Gates;
-  proof?: ProofShot[];
-  /**
-   * The "done when" items that show on no screen, with why. While the proof runs: what the Tester says, a part of one
-   * with pictures too, for squad-kit's check to judge. After it: those with no picture that the check agreed with. They
-   * do not fail the proof, unless every "done when" ends that way.
-   */
-  offScreen?: OffScreen[];
-  /**
-   * The pictures are of the app's web version, as its phone tools are missing: the one plain line that says so, and the
-   * line of the Tools page with what is needed. Gone once the pictures are taken on the phone again.
-   */
-  picturesNote?: { text: string; link: string };
-  /** Rounds of screenshots that showed a "done when" does not work, since the last met proof (2 at most, then a stop). */
-  proofRound?: number;
   stuck?: StuckChoice;
   release?: string;
   /** One line for the release notes, written by the squad. */
