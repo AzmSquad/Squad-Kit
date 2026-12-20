@@ -131,7 +131,7 @@ describe('the name rule (AB-138.1)', () => {
 });
 
 describe('Duplicate', () => {
-  it('copies all screens at their drawing in use, with no conversation, twice: "Booking copy", then "Booking copy 2"', () => {
+  it('copies all screens with every variant and the same drawing in use, with no conversation, twice: "Booking copy", then "Booking copy 2"', () => {
     const b = booking();
     const before = snapshot();
     const one = actions.duplicateSketch(bp, 'booking', b.stamp);
@@ -146,9 +146,17 @@ describe('Duplicate', () => {
         ['form', 'Form', 1, 'draft', 1],
         ['confirmation', 'Confirmation', 2, 'draft', 1],
       ]);
-      // Each shows the drawing Booking shows now (Form's v1, picked again over v2), saved as its version 1.
-      expect(copy.screens[0]!.variants.map((v) => [v.version, v.frames])).toEqual([[1, { desktop: page('Form v1'), mobile: page('Form v1 mobile') }]]);
+      // Every variant is kept (SCRUM-42): Form's v1 and v2, with v1 still the one in use, as Booking has them.
+      expect(copy.screens[0]!.variants.map((v) => [v.version, v.frames])).toEqual([
+        [1, { desktop: page('Form v1'), mobile: page('Form v1 mobile') }],
+        [2, { desktop: page('Form v2') }],
+      ]);
       expect(copy.screens[1]!.variants.map((v) => [v.version, v.frames])).toEqual([[1, { desktop: page('Done') }]]);
+      // Each version's files are the source's, byte for byte.
+      const src = studio.readSketch(bp, 'booking')!;
+      expect(copy.screens.map((s) => s.variants.map(({ version, madeAt, madeBy, frames }) => ({ version, madeAt, madeBy, frames })))).toEqual(
+        src.screens.map((s) => s.variants.map(({ version, madeAt, madeBy, frames }) => ({ version, madeAt, madeBy, frames }))),
+      );
       // No conversation and no thumbnails on this computer.
       expect(studio.readChat(bp, copy.id, 'main')).toBeNull();
       expect(fs.existsSync(paths.sketchChatsDir(bp, copy.id))).toBe(false);
@@ -284,11 +292,11 @@ describe('squad studio sketch …', () => {
     expect(() => cli.studioSketchRename(bp, 'nope', ['X'], {})).toThrow(/^This project has no sketch "nope"\. Its sketches: booking, login\./);
   });
 
-  it('duplicate makes "… copy" with every screen at its drawing in use', () => {
+  it('duplicate makes "… copy" with every screen, all its variants and the same drawing in use', () => {
     booking();
     cli.studioSketchDuplicate(bp, 'Booking', {});
     cli.studioSketchDuplicate(bp, 'booking', {});
-    expect(said.join('')).toContain('Made "Booking copy" (booking-copy) from "Booking": 2 screens, each at the drawing in use.');
+    expect(said.join('')).toContain('Made "Booking copy" (booking-copy) from "Booking": 2 screens, each with all its variants and the same drawing in use.');
     expect(said.join('')).toContain('Made "Booking copy 2" (booking-copy-2)');
     expect(actions.getSketch(bp, 'booking-copy-2').screens.every((s) => s.status === 'draft')).toBe(true);
   });
@@ -384,7 +392,7 @@ describe('the AI Designer (AB-177.1)', () => {
     expect(actions.getSketch(bp, 'booking').lastEdit).toMatchObject({ by: 'AI Designer', for: 'Alaa' });
 
     const copied = await sendChatMessage(bp, { owner, text: 'Duplicate this sketch' });
-    expect(copied.reply.text).toBe('Done. I made "Book a visit copy" with 2 screens, each at the drawing in use, and no conversation. "Book a visit" is unchanged.');
+    expect(copied.reply.text).toBe('Done. I made "Book a visit copy" with 2 screens, each with all its variants and the same drawing in use, and no conversation. "Book a visit" is unchanged.');
     expect(actions.getSketch(bp, 'book-a-visit-copy').screens.map((s) => s.status)).toEqual(['draft', 'draft']);
 
     const del = await sendChatMessage(bp, { owner, text: 'Delete this sketch' });
