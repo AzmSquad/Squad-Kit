@@ -61,7 +61,8 @@ function cleanElement(raw: unknown): PinElement {
 export function cleanPin(raw: unknown): MockupPin {
   if (!raw || typeof raw !== 'object') throw new BoardActionError(BAD_PIN);
   const p = raw as Record<string, unknown>;
-  if (typeof p.n !== 'number' || !Number.isInteger(p.n) || p.n < 1 || p.n > MAX_PINS) throw new BoardActionError(BAD_PIN);
+  // The number goes on after the pins sent last time (pin 3 after pins 1 and 2), so it can pass MAX_PINS; the count cannot.
+  if (typeof p.n !== 'number' || !Number.isSafeInteger(p.n) || p.n < 1) throw new BoardActionError(BAD_PIN);
   return { n: p.n, x: percent(p.x), y: percent(p.y), dx: percent(p.dx), dy: percent(p.dy), el: cleanElement(p.el) };
 }
 
