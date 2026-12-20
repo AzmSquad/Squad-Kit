@@ -186,6 +186,29 @@ describe('pins on the mockup in the Plan tab', () => {
     expect(button('Approve design')).toBeTruthy();
   });
 
+  it('after pins 1 and 2 were sent, new pins are 3 and 4, never a second pin 1 beside the grey one', async () => {
+    await show(
+      ticket({
+        planReview: {
+          before: { steps: ['Add the chat header'] },
+          sent: [
+            { part: 'mockup', text: 'Make it bigger', pin: { n: 1, x: 62, y: 8, dx: 40, dy: 50, el: YOUR_TURN } },
+            { part: 'mockup', text: 'Drop the banner', pin: { n: 2, x: 50, y: 2, dx: 0, dy: 0, el: { tag: 'div', text: 'Old banner' } } },
+          ],
+        },
+      }),
+    );
+    await press(button('Comment'));
+    await fromFrame({ squadKit: 'mockup-pin', x: 62, y: 8, dx: 40, dy: 50, el: YOUR_TURN });
+    await fromFrame({ squadKit: 'mockup-pin', x: 20, y: 55, dx: 10, dy: 90, el: { tag: 'main' } });
+    const fresh = () => [...page.querySelectorAll('.pinnote:not(.sent) .pinnum')].map((n: any) => n.textContent);
+    expect(fresh()).toEqual(['3', '4']);
+    expect(page.querySelector('.pinnote:not(.sent) input')!.getAttribute('aria-label')).toBe('Note for pin 3');
+    // Removing pin 3 numbers the rest on from the sent ones too.
+    await press(page.querySelector('[aria-label="Remove pin 3"]'));
+    expect(fresh()).toEqual(['3']);
+  });
+
   it('no Comment button when the design is not waiting for review', async () => {
     await show(ticket({ waiting: { kind: 'proof', summary: '' } }));
     expect(button('Comment')).toBeFalsy();

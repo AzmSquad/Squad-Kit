@@ -24,6 +24,7 @@ vi.mock('../src/modules/claude/direct.js', async (orig) => ({
 const { boardPaths, readMeta, readTicket, updateTicket, writeMeta } = await import('../src/board/store.js');
 const { seedDemoBoard } = await import('../src/board/demo.js');
 const actions = await import('../src/board/actions.js');
+const { MAX_PINS } = await import('../src/board/mockup-pins.js');
 const { LiveSquad } = await import('../src/engine/live.js');
 const { cleanPin, pinText, pinElementText } = await import('../src/board/mockup-pins.js');
 
@@ -142,6 +143,13 @@ describe('pins on the mockup', () => {
     expect(() => actions.sendBack(bp, designWaiting(false).id, [pin1])).toThrow('This design has no mockup to pin notes on.');
     // Nothing was sent: the design still waits for review.
     expect(readTicket(bp, t.id)!.waiting?.kind).toBe('plan');
+  });
+
+  it('takes a pin numbered past MAX_PINS: a later round counts on from the pins sent last time; only the count is capped', () => {
+    const t = designWaiting();
+    const later = actions.sendBack(bp, t.id, [{ ...pin1, pin: { ...pin1.pin!, n: MAX_PINS + 3 } }]);
+    expect(later.planReview?.sent?.[0]?.pin?.n).toBe(MAX_PINS + 3);
+    expect(later.changeRequest).toContain(`Pin ${MAX_PINS + 3} on the mockup`);
   });
 
   it('keeps only checked, short fields: words are cut, control characters go', () => {

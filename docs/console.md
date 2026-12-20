@@ -665,6 +665,13 @@ approve it, send it to your tracker (Azure DevOps, GitHub or Jira) if you like, 
 waiting for your answers shows in **Waiting for you** and in the sidebar's count. The whole flow is in
 [From a BRD to a built product](requirements.md).
 
+## Studio
+
+Sketch screens with the AI Designer before a ticket is built: compare options, pick the one you like, link the screens
+into a clickable prototype, export a PDF, and let a ticket follow the screens you picked. The Studio is off in every
+project until someone turns it on in **Settings** (or `squad config set studio on`); while it is off, it is not in
+the sidebar. The whole flow is in [Design screens in the Studio](studio.md).
+
 ## Other pages
 
 - **Backlog**: your tracker's sprint, in backlog order (Jira's own order, a GitHub Project's own order, or the newest
@@ -1230,6 +1237,9 @@ Terminal: `squad config set quality best`, `squad agent builder`, `squad agent b
   **New tests**: each story chooses (the **Write new tests** switch on the new story form, on by default), or always,
   for a project that must always have tests. Shared by the team in the project's settings, and shown on the Harness
   page as the **New tests** gate. Terminal: `squad config set new-tests always`, `squad config set new-tests switch`.
+  **Studio**: off in every project until someone turns it on (**Off: turn it on**). Shared by the team in the
+  project's settings; turning it off again hides the Studio and deletes nothing. Terminal: `squad config set studio on`,
+  `squad config set studio off`. See [Design screens in the Studio](studio.md).
   - **Env file**, for engineers, beside the commands: the file a part's app reads its settings from, like `.env.dev`
     (several with commas), for an app whose daily stack runs in Docker Compose (`env_file: .env.dev` or
     `--env-file .env.dev`) and has no loader of its own. Run on this computer without it, such an app falls back to its

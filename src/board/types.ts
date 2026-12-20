@@ -4,6 +4,7 @@ import type { CriterionProof } from './proof-kind.js';
 import type { TicketProof } from './proof-rows.js';
 import type { TicketReview } from './review-types.js';
 import type { TicketContribution } from './contribution-types.js';
+import type { TicketDesigns } from './ticket-designs-types.js';
 import type { PrCheck } from './pr-check-types.js';
 import type { PlanComment, PlanPart } from './plan-comment-types.js';
 export type { MockupPin, PinElement, PlanComment, PlanPart } from './plan-comment-types.js';
@@ -11,15 +12,7 @@ export type { MockupPin, PinElement, PlanComment, PlanPart } from './plan-commen
 /** The 7 stages a ticket moves through. `done` means released and off the board. */
 export type Stage = 'tickets' | 'specs' | 'implement' | 'test' | 'review' | 'release' | 'bugs' | 'done';
 
-export const BOARD_STAGES: Exclude<Stage, 'done'>[] = [
-  'tickets',
-  'specs',
-  'implement',
-  'test',
-  'review',
-  'release',
-  'bugs',
-];
+export const BOARD_STAGES: Exclude<Stage, 'done'>[] = ['tickets', 'specs', 'implement', 'test', 'review', 'release', 'bugs'];
 
 export type Role = 'analyst' | 'architect' | 'spec' | 'builder' | 'tester' | 'reviewer' | 'release' | 'triage';
 
@@ -30,9 +23,10 @@ export type Actor = Role | 'you' | 'squad';
  * 'spec' waits for you to approve the what (story, done when); 'plan' the how (decision, steps). 'change': the
  * Builder paused for a big change, and the Architect's design update waits for you. 'depends': the design needs a
  * ticket that is not merged yet, and you choose how to build. 'split': the Analyst found the story too big and
- * suggests splitting it, or sending it to Requirements; you decide (board/split.ts).
+ * suggests splitting it, or sending it to Requirements; you decide (board/split.ts). 'design': does it follow a
+ * design from the Studio? Asked before the questions when the project has Studio screens with a drawing (board/design-ask.ts).
  */
-export type WaitingKind = 'questions' | 'spec' | 'plan' | 'proof' | 'stuck' | 'release' | 'ask' | 'yours' | 'chat' | 'change' | 'depends' | 'split';
+export type WaitingKind = 'questions' | 'spec' | 'plan' | 'proof' | 'stuck' | 'release' | 'ask' | 'yours' | 'chat' | 'change' | 'depends' | 'split' | 'design';
 
 export interface Waiting {
   kind: WaitingKind;
@@ -461,8 +455,8 @@ export interface UsageTotal {
  * runs the squad on their own AI account, and it changes with every run.
  */
 export interface UsageLine extends UsageTotal {
-  /** The role, or the Squad lead, whose questions count on the project's own line. */
-  role: AgentName | 'lead';
+  /** The role, or the Squad lead or the Studio's Designer, whose runs count on the project's own line. */
+  role: AgentName | 'lead' | 'designer';
   step: string;
   level: 'strongest' | 'balanced' | 'fast';
   /** The model in words, as the AI tool names it for the level ("Opus"), or the model someone pinned. */
@@ -498,7 +492,7 @@ export interface LocalSetup {
   output?: string;
 }
 
-export interface Ticket extends TicketReview, TicketContribution, TicketProof {
+export interface Ticket extends TicketReview, TicketContribution, TicketProof, TicketDesigns {
   id: string;
   title: string;
   ask: string;
@@ -1107,6 +1101,11 @@ export interface BoardMeta {
   noTests?: { by: string; at: string; ticket: string };
   /** An engineer chose that every story writes new tests: the "Write new tests" switch is not offered on a new story. */
   alwaysNewTests?: boolean;
+  /**
+   * The Studio is on in this project: its page in the sidebar, its routes and `squad studio`, and the design question a
+   * new story asks. Left out: off, so a project that never chose sees no Studio (board/studio-switch.ts).
+   */
+  studio?: boolean;
   /**
    * The phone an app for both phones uses for its pictures, Start and Try it yourself: the iPhone or Android. Left out:
    * automatic, the iPhone on a Mac when its tools are ready, else Android (engine/tools/which-phone.ts).

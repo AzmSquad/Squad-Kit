@@ -22,7 +22,7 @@ export interface PinsCtl {
   canComment: boolean;
   commenting: boolean;
   setCommenting(on: boolean): void;
-  /** Pins not sent yet, numbered 1, 2, 3 in order. */
+  /** Pins not sent yet, numbered in order after the pins sent last time: 3, 4 when pins 1 and 2 were sent. */
   drafts: Pinned[];
   /** The pins sent last time, shown again on the new mockup. */
   sent: Pinned[];
@@ -36,8 +36,9 @@ export interface PinsCtl {
   remove(n: number): void;
 }
 
-const renumber = (cs: PlanComment[]): PlanComment[] => {
-  let k = 0;
+/** Numbers the pins in order after `from`, the last number sent, so a new pin never shares a number with a grey sent one. */
+const renumber = (cs: PlanComment[], from: number): PlanComment[] => {
+  let k = from;
   return cs.map((c) => (isPin(c) ? { ...c, pin: { ...c.pin, n: ++k } } : c));
 };
 
@@ -47,22 +48,24 @@ export function usePins(t: Ticket, review?: Review): PinsCtl {
   const [fresh, setFresh] = useState<number | null>(null);
   const canComment = Boolean(review && t.waiting?.kind === 'plan');
   const drafts = (review?.comments ?? []).filter(isPin);
+  const sent = (t.planReview?.sent ?? []).filter(isPin);
+  const after = sent.reduce((most, c) => Math.max(most, c.pin.n), 0);
   return {
     canComment,
     commenting: canComment && commenting,
     setCommenting,
     drafts,
-    sent: (t.planReview?.sent ?? []).filter(isPin),
+    sent,
     missing,
     setMissing: (ns) => setMissing((was) => (was.join() === ns.join() ? was : ns)),
     fresh,
     add: (pin) => {
       if (!review) return;
-      setFresh(drafts.length + 1);
-      review.update((cs) => renumber([...cs, { part: 'mockup', text: '', pin: { ...pin, n: 0 } }]));
+      setFresh(after + drafts.length + 1);
+      review.update((cs) => renumber([...cs, { part: 'mockup', text: '', pin: { ...pin, n: 0 } }], after));
     },
     setNote: (n, text) => review?.update((cs) => cs.map((c) => (isPin(c) && c.pin.n === n ? { ...c, text } : c))),
-    remove: (n) => review?.update((cs) => renumber(cs.filter((c) => !(isPin(c) && c.pin.n === n)))),
+    remove: (n) => review?.update((cs) => renumber(cs.filter((c) => !(isPin(c) && c.pin.n === n)), after)),
   };
 }
 
