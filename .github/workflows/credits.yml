@@ -1,0 +1,44 @@
+name: credits
+
+# Keeps coding-assistant credit lines out of git and pull requests (AGENTS.md, Working rules): no assistant co-author,
+# author or committer, no "Generated with …" footer, no branch named after an assistant. The check is
+# scripts/check-credits.ts, run with plain Node, nothing installed. Pull request text reaches it only through env.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  credits:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+
+      - name: No assistant credits in this pull request
+        if: github.event_name == 'pull_request'
+        env:
+          RANGE: ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: node scripts/check-credits.ts
+
+      - name: No assistant credits in what reached main
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: |
+          if [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then RANGE="$AFTER"; else RANGE="$BEFORE..$AFTER"; fi
+          RANGE="$RANGE" node scripts/check-credits.ts
