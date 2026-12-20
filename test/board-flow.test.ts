@@ -45,6 +45,8 @@ describe('board flow', () => {
       'SK-152:depends',
       'SK-155:stuck',
       'SK-156:stuck',
+      'SK-157:plan',
+      'SK-158:plan',
     ]);
   });
 

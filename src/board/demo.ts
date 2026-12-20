@@ -13,6 +13,7 @@ import { demoProofStops } from './demo-proof.js';
 import { ago, base, log } from './demo-ticket.js';
 import { seedDoneSetup, seedFreshSetup } from './demo-setup.js';
 import { clearDemoRequirements, seedDemoRequirements } from './demo-requirements.js';
+import { seedDesignStories } from './demo-design.js';
 import { seedDemoStudio, type DemoStudioOptions } from './demo-studio.js';
 
 function daysAgo(days: number): string {
@@ -610,6 +611,7 @@ export function seedDemoBoard(bp: BoardPaths, opts: SeedOptions = {}): void {
   const assets = demoAssetsDir();
   fs.mkdirSync(bp.proofDir, { recursive: true });
   if (fs.existsSync(assets)) for (const f of fs.readdirSync(assets)) fs.copyFileSync(path.join(assets, f), path.join(bp.proofDir, f));
+  seedDesignStories(bp, user); // Two designs waiting for you, one drawn on a picture of the real page (BUG-5).
   // Its first run long ago: every setup step done, and the Overview approved, kept up to date since.
   seedDoneSetup(bp, user, daysAgo(60));
 }

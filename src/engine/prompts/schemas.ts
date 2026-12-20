@@ -290,7 +290,7 @@ const DECIDED = { type: 'array', maxItems: 6, items: STR } as const;
 /** Full track, step two: the how, written from the approved spec. */
 export const DESIGN_SCHEMA = {
   type: 'object',
-  properties: { ...Object.fromEntries(Object.entries(PLAN_SCHEMA.properties).filter(([k]) => !['story', 'criteria', 'releaseNote'].includes(k))), question: QUESTION, decided: DECIDED },
+  properties: { ...Object.fromEntries(Object.entries(PLAN_SCHEMA.properties).filter(([k]) => !['story', 'criteria', 'releaseNote'].includes(k))), question: QUESTION, decided: DECIDED, mockupScreen: STR },
   required: ['steps', 'tests', 'screens'],
 };
 

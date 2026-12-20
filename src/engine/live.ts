@@ -19,3 +19,4 @@ export {
 export { planStepOf, projectRoot, secretFiles, BLIP_WAITS_MIN, attachmentDirs } from './live/shared.js';
 export { designProof, designPictureFile, designsAnswerProblem, designsWithoutAfter, drawDesigns, keepDesignShots, type DesignProofHost } from './live/design-proof.js';
 export { ticketsRunning, holdNewRuns, newRunsHeld, agentRuns, queuedText, LiveSquad } from './live/squad.js';
+export { NO_PICTURE, sameCode } from './live/before.js';

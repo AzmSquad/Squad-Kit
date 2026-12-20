@@ -287,6 +287,8 @@ export const TICKET_HOME = {
   notes: 'project',
   ...PROOF_HOME,
   mockup: 'project',
+  mockupBefore: 'local', // Its "before" picture is in this computer's proof folder only.
+  beforeFrom: 'local',
   ...DESIGNS_HOME,
   changes: 'project',
   changeOf: 'project',
@@ -536,10 +538,7 @@ function docProblem(docs: Record<string, string>, t: Partial<Ticket>): { file: s
 
 /** Why one of a ticket's files could not be read, with the file it was. */
 class TicketFileProblem extends Error {
-  constructor(
-    readonly file: string,
-    detail: string,
-  ) {
+  constructor(readonly file: string, detail: string) {
     super(detail);
   }
 }
