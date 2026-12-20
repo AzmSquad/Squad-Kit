@@ -967,7 +967,10 @@ Done when:
   Draw the mockup from the picture of the main screen: the WHOLE page as it looks in that picture (its header, menus,
   layout, colors and the content around), redrawn in HTML and CSS, with this ticket's change in place, never the new
   part alone on an empty page. Mark the change clearly (an outline and a short label such as "New"), so the person sees
-  at once what is new and where it sits in the page they know.
+  at once what is new and where it sits in the page they know. Keep everything else the picture shows, with the same
+  words and numbers: every menu entry, button, switch, badge and row of a list. Where this ticket takes something away
+  or changes it, mark that too. When the change hides part of the page after a click, like a filter, open the mockup
+  before that click and let the click work. Compare the mockup with the picture before you answer.
 - mockupScreen: the file name of the picture the mockup draws, one of: ma-12-before-1.png, ma-12-before-2.png. Leave
   it out when there is no mockup.
 - Ask the person only when something important is unclear and a wrong guess would waste the work or break a business rule:

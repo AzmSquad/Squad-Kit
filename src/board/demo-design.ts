@@ -12,33 +12,59 @@ import type { Activity, Ticket } from './types.js';
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const log = (entries: [number, Activity['who'], string][]): Activity[] => entries.map(([m, who, text]) => ({ at: ago(m), who, text }));
 
-/** The case list as the picture shows it, with the new status filter in place and marked. */
-const STATUS_FILTER_MOCKUP = `<!doctype html><html><head><meta charset="utf-8"><title>Cases: status filter</title><style>
-body{margin:0;font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#f3f4f6;color:#1f2937}
-header{display:flex;align-items:center;gap:22px;padding:14px 24px;background:#fff;border-bottom:1px solid #e5e7eb}
-.logo{width:26px;height:26px;border-radius:7px;background:#1f6f5c}.brand{font-weight:700;font-size:17px}
-nav a{margin-right:20px;color:#4b5563;font-size:14px}nav a.on{color:#111;font-weight:700;border-bottom:2px solid #1f6f5c;padding-bottom:12px}
-.who{margin-left:auto;font-size:14px;font-weight:600}main{padding:20px 24px}h1{font-size:21px;margin:8px 0 16px}
-.btn{display:inline-block;background:#1f6f5c;color:#fff;font-weight:700;font-size:14px;padding:10px 16px;border-radius:9px}
-.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}
-.tile{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px 16px;font-size:13px;color:#4b5563}.tile b{display:block;font-size:22px;color:#111;margin-top:6px}
-.new{position:relative;outline:2px dashed #2f6feb;outline-offset:4px;border-radius:10px;margin:18px 0 14px;padding:6px 0;display:flex;gap:8px;align-items:center;font-size:13px}
-.new .tag{position:absolute;top:-16px;right:0;background:#2f6feb;color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:5px}
-.chip{border:1px solid #d1d5db;background:#fff;border-radius:16px;padding:5px 12px}.chip.on{background:#1f6f5c;color:#fff;border-color:#1f6f5c}
-table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;font-size:14px}
-th{text-align:left;font-size:12px;color:#6b7280;background:#f9fafb;padding:10px 16px}td{padding:11px 16px;border-top:1px solid #eef0f2}
-.st{background:#e7f3ee;color:#1f6f5c;font-weight:700;font-size:12px;padding:2px 7px;border-radius:5px}
+/** The cases in the sample's picture of the case list (templates/demo/proof/sk139-before.png), row by row. */
+const CASES: [number: string, title: string, court: string, hearing: string, status: 'Open' | 'Waiting'][] = [
+  ['1446/2375', 'Contract dispute, Al-Noor Trading', 'Riyadh Commercial', '03/11/2026', 'Open'],
+  ['1446/2376', 'Lease termination, Building 14', 'Jeddah General', '04/11/2026', 'Open'],
+  ['1446/2377', 'Labor claim, unpaid wages', 'Riyadh Labor', '04/11/2026', 'Waiting'],
+  ['1446/2378', 'Inheritance division', 'Dammam Personal', '05/11/2026', 'Open'],
+  ['1446/2379', 'Vehicle damage claim', 'Riyadh General', '06/11/2026', 'Open'],
+  ['1446/2380', 'Partnership exit', 'Jeddah Commercial', '06/11/2026', 'Waiting'],
+  ['1446/2381', 'Unpaid invoice, Gulf Supplies', 'Riyadh Commercial', '07/11/2026', 'Open'],
+  ['1446/2382', 'Custody arrangement', 'Makkah Personal', '09/11/2026', 'Open'],
+];
+
+const caseRow = ([number, title, court, hearing, status]: (typeof CASES)[number]) =>
+  `<tr data-status="${status}"><td class="no">${number}</td><td>${title}</td><td>${court}</td><td>${hearing}</td><td><span class="st">${status}</span></td></tr>`;
+
+/**
+ * The case list as the picture shows it, everything on it kept, with the new status filter in place and marked. It opens
+ * on "All", so nothing from the picture is missing until the person picks a status.
+ */
+const STATUS_FILTER_MOCKUP = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cases: status filter</title><style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 -apple-system,"Helvetica Neue",Arial,sans-serif;background:#f4f6f8;color:#1b2733}
+header{display:flex;flex-wrap:wrap;align-items:center;column-gap:28px;min-height:58px;padding:0 24px;background:#fff;border-bottom:1px solid #e3e7eb}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px}.logo{width:26px;height:26px;border-radius:7px;background:#1f6f5c}
+nav{display:flex;gap:22px}nav a{line-height:55px;border-bottom:2px solid transparent;color:#66727f}nav a.on{color:#1b2733;font-weight:700;border-color:#1f6f5c}
+.right{display:flex;align-items:center;gap:28px;margin-left:auto;padding:8px 0}.dark{display:flex;align-items:center;gap:8px;font-size:13px;color:#66727f}
+.switch{width:38px;height:22px;padding:3px;border-radius:11px;background:#e3e7eb}.switch i{display:block;width:16px;height:16px;border-radius:50%;background:#fff}
+.who{display:flex;align-items:center;gap:8px;font-weight:700}.badge{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#e8f2ef;color:#1f6f5c;font-size:12px}
+main{padding:24px}h1{font-size:22px;line-height:30px;margin:0 0 17px}.btn{display:inline-block;padding:10px 16px;border-radius:9px;background:#1f6f5c;color:#fff;font-weight:700}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}.tile{padding:16px;background:#fff;border:1px solid #e3e7eb;border-radius:12px;font-size:12.5px;color:#66727f}.tile b{display:block;margin-top:4px;font-size:24px;color:#1b2733}
+.new{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:30px 0 20px;padding:8px 10px;border-radius:10px;outline:2px dashed #2f6feb}
+.tag{position:absolute;top:-20px;right:10px;padding:2px 8px;border-radius:5px;background:#2f6feb;color:#fff;font-size:11px;font-weight:700}
+.chip{padding:5px 13px;border:1px solid #e3e7eb;border-radius:16px;background:#fff;color:#1b2733;font:inherit;cursor:pointer}.chip[aria-pressed=true]{border-color:#1f6f5c;background:#1f6f5c;color:#fff}
+table{width:100%;border-spacing:0;background:#fff;border:1px solid #e3e7eb;border-radius:12px;overflow:hidden}th{padding:11px 16px;text-align:left;font-size:12px;color:#66727f;background:#fafbfc}
+td{padding:11px 16px;border-top:1px solid #e3e7eb}.no{font-family:ui-monospace,Menlo,monospace;font-size:13px}.st{padding:3px 8px;border-radius:6px;background:#e8f2ef;color:#1f6f5c;font-size:12px;font-weight:700}
+[hidden]{display:none}
 </style></head><body>
-<header><span class="logo"></span><span class="brand">Case portal</span><nav><a class="on">Cases</a><a>Hearings</a><a>Documents</a><a>Reports</a></nav><span class="who">Sara Al-Harbi</span></header>
+<header><span class="brand"><span class="logo"></span>Case portal</span><nav><a class="on">Cases</a><a>Hearings</a><a>Documents</a><a>Reports</a></nav>
+<span class="right"><span class="dark">Dark mode <span class="switch"><i></i></span></span><span class="who"><span class="badge">SA</span>Sara Al-Harbi</span></span></header>
 <main><h1>Cases</h1><span class="btn">New case</span>
 <div class="tiles"><div class="tile">Open cases<b>1,284</b></div><div class="tile">Hearings today<b>36</b></div><div class="tile">Waiting for documents<b>112</b></div><div class="tile">Closed this week<b>214</b></div></div>
-<div class="new"><span class="tag">New</span>Show <span class="chip">All</span><span class="chip on">Open</span><span class="chip">Waiting</span><span class="chip">Closed</span></div>
-<table><tr><th>Case number</th><th>Title</th><th>Court</th><th>Next hearing</th><th>Status</th></tr>
-<tr><td>1446/2375</td><td>Contract dispute, Al-Noor Trading</td><td>Riyadh Commercial</td><td>03/11/2026</td><td><span class="st">Open</span></td></tr>
-<tr><td>1446/2376</td><td>Lease termination, Building 14</td><td>Jeddah General</td><td>04/11/2026</td><td><span class="st">Open</span></td></tr>
-<tr><td>1446/2378</td><td>Inheritance division</td><td>Dammam Personal</td><td>05/11/2026</td><td><span class="st">Open</span></td></tr>
-<tr><td>1446/2379</td><td>Vehicle damage claim</td><td>Riyadh General</td><td>06/11/2026</td><td><span class="st">Open</span></td></tr>
-</table></main></body></html>`;
+<div class="new" role="group" aria-label="Show cases by status"><span class="tag">New</span>Show ${['All', 'Open', 'Waiting', 'Closed'].map((s) => `<button type="button" class="chip" aria-pressed="${s === 'All'}">${s}</button>`).join('')}</div>
+<table><thead><tr><th>Case number</th><th>Title</th><th>Court</th><th>Next hearing</th><th>Status</th></tr></thead><tbody>
+${CASES.map(caseRow).join('\n')}
+<tr id="none" hidden><td colspan="5">No cases with this status.</td></tr></tbody></table></main>
+<script>
+var chips=[].slice.call(document.querySelectorAll('.chip')),rows=[].slice.call(document.querySelectorAll('tr[data-status]'));
+chips.forEach(function(chip){chip.addEventListener('click',function(){
+var pick=chip.textContent,shown=0;
+chips.forEach(function(c){c.setAttribute('aria-pressed',String(c===chip))});
+rows.forEach(function(r){r.hidden=pick!=='All'&&r.dataset.status!==pick;if(!r.hidden)shown++});
+document.getElementById('none').hidden=shown>0;
+})});
+</script></body></html>`;
 
 /** A small settings card, drawn with no picture to start from. */
 const REMINDER_MOCKUP = `<!doctype html><html><head><meta charset="utf-8"><title>Hearing reminders</title><style>

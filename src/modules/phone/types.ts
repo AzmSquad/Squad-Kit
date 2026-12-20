@@ -107,6 +107,12 @@ export interface PhoneModule {
   foreignAdb?(): Promise<boolean>;
   /** Starts a device hidden, with no window, and waits until it is up. */
   boot(id: string, o?: { timeoutMs?: number; signal?: AbortSignal }): Promise<void>;
+  /**
+   * Lets the app on the device reach the project's own server on this computer at `localhost`, port by port (#58).
+   * Android: `localhost` is the phone itself, so each port leads back to the computer (adb reverse). The iPhone
+   * simulator shares the computer's network and leaves it out.
+   */
+  reachComputer?(id: string, ports: number[]): Promise<void>;
   /** Puts a built app on a device, in place of the one there. */
   install(id: string, app: string, o?: { signal?: AbortSignal }): Promise<void>;
   /** What a built app says about itself. */

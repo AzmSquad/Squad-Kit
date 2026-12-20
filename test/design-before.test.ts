@@ -167,6 +167,9 @@ describe('the design step takes the "before" pictures first', () => {
     expect(architect!.opts.prompt).toContain(`${path.join(bp.proofDir, file)} (shows "It says new")`);
     expect(architect!.opts.prompt).toContain('the WHOLE page as it looks in that picture');
     expect(architect!.opts.prompt).toContain('never the new\n  part alone on an empty page. Mark the change clearly');
+    // Nothing the picture shows may go missing without a mark.
+    expect(architect!.opts.prompt).toContain('Keep everything else the picture shows, with the same\n  words and numbers: every menu entry, button, switch, badge and row of a list.');
+    expect(architect!.opts.prompt).toContain('Where this ticket takes something away\n  or changes it, mark that too.');
     expect(architect!.opts.prompt).toContain(`- mockupScreen: the file name of the picture the mockup draws, one of: ${file}.`);
     expect(architect!.opts.addDirs).toContain(bp.proofDir);
 

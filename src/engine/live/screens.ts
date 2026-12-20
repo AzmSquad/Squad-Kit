@@ -16,7 +16,9 @@ import { WEB_VERSION, picturesWay, untilGot, type PicturesWay } from '../phone/p
 import { PhoneSession, PhoneUnavailable } from '../phone/session.js';
 import { bothPhones } from '../phone/both.js';
 import { StepError } from '../../board/problem.js';
-import { folderOf, projectCopies } from '../leftovers.js';
+import { folderOf, portsListened, projectCopies } from '../leftovers.js';
+import { serverPorts } from '../phone/server-ports.js';
+import type { WindowPhone } from '../window.js';
 import type { LiveSquad } from './squad.js';
 import type { ShotRound } from './proof.js';
 import { picturesNeeded, testerTools } from '../proof-kinds/lines.js';
@@ -166,7 +168,23 @@ export const screensPart = {
     } finally {
       clearInterval(beat);
     }
-    if (!beside) this.update(id, (x) => (x.status = when === 'before' ? 'Tester is taking before screenshots' : again.length ? 'Tester is taking the screenshots again' : 'Tester is taking after screenshots'));
+    // The project's own server, once the app is built for the phone: started now, so the phone's build and a web dev
+    // server never share the copy's Flutter at once. Stopped with the window.
+    const server = await this.serverForPhone(id, t, meta, cwd, signal, beside);
+    if (server) {
+      session.reach(server.ports);
+      other?.reach(server.ports);
+    }
+    try {
+      if (!beside) this.update(id, (x) => (x.status = when === 'before' ? 'Tester is taking before screenshots' : again.length ? 'Tester is taking the screenshots again' : 'Tester is taking after screenshots'));
+      return await this.phoneWindow(id, t, when, meta, cwd, session, other ? bothPhones(session, other, way.also!) : session, signal, beside, again);
+    } finally {
+      server?.app.stop();
+    }
+  },
+
+  /** The Tester's window on the phone, open while the pictures are taken. */
+  async phoneWindow(this: LiveSquad, id: string, t: Ticket, when: 'before' | 'after', meta: BoardMeta, cwd: string, session: PhoneSession, phone: WindowPhone, signal: AbortSignal | undefined, beside?: { cwd: string; job: string; signal: AbortSignal }, again: string[] = []): Promise<ShotRound> {
     const win = new AgentWindow({
       ...this.windowBase(id, 'tester', cwd, beside?.job ?? id),
       step: 'proof',
@@ -174,7 +192,7 @@ export const screensPart = {
       // No app to start for a browser: the phone itself. A copy of the code as it was has nothing to check.
       tools: beside ? ['take_screenshots', 'look_at_page', 'i_am_stuck'] : ['take_screenshots', 'look_at_page', 'run_checks', 'i_am_stuck'],
       ...(beside ? {} : { checks: this.windowChecks(id, cwd) }),
-      phone: other ? bothPhones(session, other, way.also!) : session,
+      phone,
       prefix: `${id.toLowerCase()}-${when}`,
       ...(signal ? { signal } : {}),
     });
@@ -187,11 +205,38 @@ export const screensPart = {
   },
 
   /**
+   * The project's own server for the phone's pictures (#58): an app that talks to it at localhost finds nothing there
+   * unless squad-kit starts it. So squad-kit starts the project's run command, as for the browser's pictures, and gives
+   * the phone each port that opened meanwhile: the app's address, and the server behind it (a Node API beside a web
+   * app). No run command starts nothing; one that does not start leaves the pictures to go on without it, said in a line.
+   */
+  async serverForPhone(this: LiveSquad, id: string, t: Ticket, meta: BoardMeta, cwd: string, signal: AbortSignal | undefined, beside?: { cwd: string }): Promise<{ app: RunningApp; ports: number[] } | null> {
+    const product = !beside && runsAsProduct(meta);
+    const rc = (this.appOf(t)?.repo ?? repoFor(meta, t)).commands;
+    const start = rc.start?.trim() ?? '';
+    if (!start && !product) return null;
+    // What listens once squad-kit's old servers stopped, just before the start: what opens after is the project's server.
+    let before = new Set<number>();
+    try {
+      const app = await this.startForPictures(id, cwd, start, rc.url?.trim() ?? '', signal, product, Boolean(beside), () => (before = portsListened()));
+      const ports = serverPorts(before, portsListened(), app.url);
+      this.log('info', `squad-kit started the project's server at ${app.url} for the phone's pictures; the phone reaches ports ${ports.join(', ') || 'none'} at localhost`, id);
+      this.update(id, (x) => addActivity(x, 'tester', "squad-kit started the project's server, so the app on the phone can reach it"));
+      return { app, ports };
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      this.log('warn', `squad-kit could not start the project's server for the phone's pictures: ${err instanceof StepError ? err.detail : (err as Error).message}`, id);
+      this.update(id, (x) => addActivity(x, 'tester', "squad-kit could not start the project's server, so screens that need it may show an error"));
+      return null;
+    }
+  },
+
+  /**
    * Starts the app for the Tester in its copy's turn (copy-turn.ts): the tests running there finish first, and the card
    * says so. Then what squad-kit's copies left running stops, and when the app's framework names another dev server of
    * this copy that squad-kit may stop, it stops and the app starts once more. An app that does not start is a plain stop.
    */
-  async startForPictures(this: LiveSquad, id: string, cwd: string, start: string, url: string, signal: AbortSignal | undefined, product: boolean, beside: boolean): Promise<RunningApp> {
+  async startForPictures(this: LiveSquad, id: string, cwd: string, start: string, url: string, signal: AbortSignal | undefined, product: boolean, beside: boolean, starting?: () => void): Promise<RunningApp> {
     const onWait = (holder: TurnKind) => {
       if (!beside) this.update(id, (x) => (x.status = holder === 'checks' ? "Waiting for the tests in this story's copy, then starting the app" : "Waiting for the app starting in this story's copy"));
     };
@@ -203,6 +248,7 @@ export const screensPart = {
           // No old server of squad-kit's own copies may hold the app's port.
           if (!beside) await this.clearBeforeApp(id);
           if (!beside) this.update(id, (x) => (x.status = 'Starting the app'));
+          starting?.();
           if (product) return this.startProductFor(id);
           return startPastOther(
             () => startApp(cwd, start, url, undefined, signal, this.guardFor(cwd, id), { onHealed: (detail) => this.healed(id, detail) }),
