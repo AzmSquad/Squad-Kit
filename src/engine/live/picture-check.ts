@@ -163,7 +163,8 @@ export const pictureCheckPart = {
       x.live = true;
       x.status = sent ? 'Builder is fixing what the proof found' : 'Builder is fixing what the screenshots show';
     });
-    const prompt = sent ? P.proofSentPrompt({ faults: faultLines(t), ...sent }, !t.noNewTests) : P.proofFixPrompt([...rows.map(fixLine), ...faultLines(t)], !t.noNewTests);
+    // A fault the Tester named goes to the Builder only when the person sent it (BUG-6.1), never with its own fix.
+    const prompt = sent ? P.proofSentPrompt({ faults: faultLines(t), ...sent }, !t.noNewTests) : P.proofFixPrompt(rows.map(fixLine), !t.noNewTests);
     await this.runBuilder(id, prompt, Boolean(t.sessions?.build));
     this.afterProofFix(id);
   },

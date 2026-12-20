@@ -284,6 +284,20 @@ describe('sending it to the Builder', () => {
     expect(ticket(id).proofSent).toBeUndefined();
   });
 
+  it("the Builder's own fix for what the screenshots show leaves out a fault nobody sent", async () => {
+    const id = story();
+    updateTicket(bp, id, (x) => {
+      x.proof = [{ criterion: 'The new name shows', before: 'before-2.png', after: 'after-2.png', beforeLabel: 'Before', afterLabel: 'After', shows: 'broken', note: 'An error shows in place of the name.' }];
+      x.appFaults = [{ criterion: 'The name box shows', what: 'The name box cannot be typed into.', fix: 'Let people type in the name box.' }];
+    });
+    const before = calls.length;
+    await squad.step(id, 'proof-fix');
+    const [run] = calls.slice(before);
+    expect(run!.prompt).toContain('"Done when" 2 (The new name shows): An error shows in place of the name.');
+    expect(run!.prompt).not.toContain('The name box cannot be typed into');
+    expect(run!.prompt).not.toContain('Let people type in the name box');
+  });
+
   it('Take the screenshots again still runs only the proof', async () => {
     const id = story();
     tester.faults = [FAULT];
