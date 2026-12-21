@@ -226,11 +226,11 @@ export function studioSketchRename(bp: BoardPaths, word: string, newName: string
   ui.success(`Renamed "${sketch.name}" to "${renamed.name}".`);
 }
 
-/** `squad studio sketch duplicate <sketch>`: "… copy" with every screen at the drawing in use now. */
+/** `squad studio sketch duplicate <sketch>`: "… copy" with every screen, all its variants and the same drawing in use. */
 export function studioSketchDuplicate(bp: BoardPaths, word: string, opts: SketchOpts): void {
   const sketch = sketchNamed(bp, word);
   const copy = duplicateSketch(bp, sketch.id, stampFor(sketch, opts));
-  ui.success(`Made "${copy.name}" (${copy.id}) from "${sketch.name}": ${screensWord(copy.screens.length)}, each at the drawing in use.`);
+  ui.success(`Made "${copy.name}" (${copy.id}) from "${sketch.name}": ${screensWord(copy.screens.length)}, each with all its variants and the same drawing in use.`);
 }
 
 /**
@@ -354,7 +354,7 @@ function sketchCommand(): Command {
     .option(...stamp)
     .action(wrapArgs(async (word: string, name: string[], opts: SketchOpts) => studioSketchRename(board(), word, name, opts)));
   k.command('duplicate <sketch>')
-    .description('Copy a sketch as "… copy", every screen at the drawing in use now, with no conversation')
+    .description('Copy a sketch as "… copy", every screen with all its variants and the same drawing in use, with no conversation')
     .option(...stamp)
     .action(wrapArgs(async (word: string, opts: SketchOpts) => studioSketchDuplicate(board(), word, opts)));
   k.command('delete <sketch>')

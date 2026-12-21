@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import type { BoardPaths } from './store.js';
 import { isPlain } from './shape.js';
 import {
@@ -9,7 +10,6 @@ import {
   designSystemFile,
   designSystemVersionDir,
   designSystemsDir,
-  frameFile,
   STUDIO_ID,
   screenFile,
   screensDir,
@@ -20,7 +20,6 @@ import {
   sketchesDir,
   tokensFile,
   variantDir,
-  variantMetaFile,
   type ChatOwner,
 } from './studio-paths.js';
 import { dumpYaml, folders, idsIn, plainFile, writeNewVersion, writeShared } from './studio-files.js';
@@ -44,7 +43,6 @@ import {
   type SketchScreen,
   type SystemFile,
   type VariantAskMarks,
-  type VariantMetaFile,
   VARIANT_LETTER,
 } from './studio-read.js';
 import {
@@ -535,8 +533,9 @@ export function deleteSketch(bp: BoardPaths, id: string, stamp: string): { scree
 /**
  * Duplicates a sketch (US-13, AB-138), with the stamp of the source the caller read: a new sketch named "Booking copy"
  * (then "Booking copy 2" …, AB-138.1) with the same design system and frames, and each screen with the same name and
- * order, with the drawing in use now saved as its version 1. Older variants, thumbnails and the
- * conversation are not copied. The copy is marked as made by `who` (AB-131.1); the source is not touched.
+ * order, every variant and older version it has (A, B, C, with their asks and marks, SCRUM-42), and the same drawing in
+ * use. Thumbnails and the conversation are not copied. The copy is marked as made by `who` (AB-131.1); the source is
+ * not touched.
  */
 export function duplicateSketch(bp: BoardPaths, source: string, stamp: string, who: EditBy = {}): Sketch {
   checkedStudioId(source);
@@ -548,18 +547,26 @@ export function duplicateSketch(bp: BoardPaths, source: string, stamp: string, w
     const id = freeSketchId(bp, name);
     // The screens first and the sketch file last: a copy cut short is never read as a sketch.
     for (const s of from.screens) {
-      const drawn = s.variants.find((v) => v.version === s.chosen);
-      if (drawn) {
-        const meta: VariantMetaFile = { madeAt: drawn.madeAt, ...(drawn.madeBy ? { madeBy: drawn.madeBy } : {}), ...(drawn.madeFor ? { madeFor: drawn.madeFor } : {}), ...(drawn.note ? { note: drawn.note } : {}) };
-        const files: Record<string, string> = { [variantMetaFile(bp, id, s.id, 1)]: dumpYaml(meta) };
-        for (const [f, html] of Object.entries(drawn.frames)) files[frameFile(bp, id, s.id, 1, f)] = html;
-        writeNewVersion(variantDir(bp, id, s.id, 1), files);
+      // Each version is copied as its files are, byte for byte: same number, meta.yaml and pages.
+      for (const v of s.variants) {
+        const dir = variantDir(bp, source, s.id, v.version);
+        const files: Record<string, string> = {};
+        for (const f of filesUnder(dir)) files[path.join(variantDir(bp, id, s.id, v.version), f)] = fs.readFileSync(path.join(dir, f), 'utf8');
+        writeNewVersion(variantDir(bp, id, s.id, v.version), files);
       }
-      writeMarked<ScreenFile>(screenFile(bp, id, s.id), null, { name: s.name, order: s.order, status: 'draft', chosen: drawn ? 1 : null, ...(s.unnamed ? { unnamed: true } : {}) }, who);
+      const chosen = s.variants.some((v) => v.version === s.chosen) ? s.chosen : null;
+      writeMarked<ScreenFile>(screenFile(bp, id, s.id), null, { name: s.name, order: s.order, status: 'draft', chosen, ...(s.unnamed ? { unnamed: true } : {}) }, who);
     }
     writeMarked<SketchFile>(sketchFile(bp, id), null, { name, designSystem: from.designSystem, frames: from.frames }, who);
     return readSketch(bp, id)!;
   });
+}
+
+/** Every plain file under a folder, as paths relative to it. */
+function filesUnder(dir: string): string[] {
+  return fs
+    .readdirSync(dir, { recursive: true, encoding: 'utf8' })
+    .filter((f) => plainFile(path.join(dir, f)));
 }
 
 /* ── This computer's part: thumbnails and AI Designer chats (studio-local.ts) ── */

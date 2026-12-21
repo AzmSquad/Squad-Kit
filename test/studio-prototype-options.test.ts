@@ -331,11 +331,12 @@ describe('done when 5: the start can be any screen, and Play changes nothing in 
 describe('US-59: a screen with one drawing counts as Option A', () => {
   const ids = (m: ReturnType<typeof map>, id: string) => m.tabs.find((t) => t.id === id)?.screens.map((x) => x.id);
 
-  it('done when 1: a copy of the sketch, every screen with one drawing, has "In use" and "Option A", each screen at its one drawing', () => {
-    const copy = studio.duplicateSketch(bp, 'booking', sketch().stamp, { by: 'Alaa' });
-    expect(copy.name).toBe('Booking copy');
-    expect(copy.screens.every((s) => s.variants.every((v) => !v.letter))).toBe(true);
-    const m = studio.prototypeMap(studio.readSketch(bp, copy.id)!, studio.readPrototypeFile(bp, copy.id));
+  it('done when 1: a sketch with every screen at one drawing has "In use" and "Option A", each screen at its one drawing', () => {
+    let one = studio.saveSketch(bp, { name: 'Plain', frames: ['desktop', 'mobile'], screens: [{ name: 'Form' }, { name: 'Confirm' }] });
+    one = studio.addVariant(bp, one.id, 'form', { frames: both('<h1>Book</h1><button>Continue</button>'), choose: true }, one.stamp);
+    one = studio.addVariant(bp, one.id, 'confirm', { frames: both('<h1>Confirm</h1>'), choose: true }, one.stamp);
+    expect(one.screens.every((s) => s.variants.length === 1 && s.variants.every((v) => !v.letter))).toBe(true);
+    const m = studio.prototypeMap(studio.readSketch(bp, one.id)!, studio.readPrototypeFile(bp, one.id));
     expect(m.tabs.map((t) => [t.id, t.label])).toEqual([
       ['in-use', 'In use'],
       ['A', 'Option A'],
@@ -345,6 +346,16 @@ describe('US-59: a screen with one drawing counts as Option A', () => {
     for (const s of m.screens) expect(studio.tabDrawing(s, 'A')!.version).toBe(s.version);
     // The map's screens show no Options buttons: each still has its one drawing, with no letter.
     expect(m.screens.map((s) => s.drawings.map((d) => d.letter ?? null))).toEqual([[null], [null]]);
+  });
+
+  it('a copy of the sketch keeps every option (SCRUM-42): the same letters, the same one in use, and the same tabs', () => {
+    const from = sketch();
+    const copy = studio.duplicateSketch(bp, 'booking', from.stamp, { by: 'Alaa' });
+    expect(copy.name).toBe('Booking copy');
+    const shape = (x: typeof from) => x.screens.map((s) => [s.id, s.chosen, s.variants.map((v) => [v.version, v.ask ?? null, v.letter ?? null, v.name ?? null, v.idea ?? null, v.frames])]);
+    expect(shape(copy)).toEqual(shape(from));
+    const tabsOf = (id: string) => studio.prototypeMap(studio.readSketch(bp, id)!, studio.readPrototypeFile(bp, id)).tabs.map((t) => [t.id, t.screens.map((x) => [x.id, x.version])]);
+    expect(tabsOf(copy.id)).toEqual(tabsOf('booking'));
   });
 
   it('done when 2: a one-drawing screen is in "In use" and "Option A", and in neither Option B nor Option C', () => {
