@@ -370,6 +370,11 @@ export interface AskScreen {
   id?: string;
   name: string;
   variants: AskVariant[];
+  /**
+   * The ask mark of the screen's set these variants join (BUG-7.1): they take it in place of the new ask's, so the
+   * cards show C next to A and B, and the variant in use stays as it was.
+   */
+  join?: string;
 }
 
 /**
@@ -399,7 +404,8 @@ const oneLine = (x: unknown, max: number, what: string): string => {
  * version of its screen, with the ask, its letter, its short name and its idea on its own meta.yaml, and the token
  * check of its pages against the sketch's design system made now (or the "no design system" mark). Each screen's first
  * variant listed (A, or the letter picked on the other screens) is chosen; the others stay, pickable with "Use this one". Every earlier variant stays as it was. An old
- * stamp writes nothing: "Changed elsewhere, reload".
+ * stamp writes nothing: "Changed elsewhere, reload". A screen's variants that join its set (BUG-7.1) take that set's ask
+ * mark and none is chosen: the one in use stays.
  */
 export function saveAskVariants(
   bp: BoardPaths,
@@ -417,6 +423,7 @@ export function saveAskVariants(
     .map((s) => ({
       id: s.id,
       name: checkedName(s.name, 'screen'),
+      join: s.join === undefined ? null : oneLine(s.join, 80, 'an ask'),
       variants: s.variants.map((v) => {
         if (typeof v.letter !== 'string' || !VARIANT_LETTER.test(v.letter)) throw new Error('A variant\'s letter is one capital letter: A, B or C.');
         const frames = checkedHtml(v.frames, 'frame');
@@ -435,7 +442,7 @@ export function saveAskVariants(
       if (found) nameOnDrawing(bp, sketch, found.id, s.name, { by: by.madeBy, for: by.madeFor });
       const id = found?.id ?? writeNewScreen(bp, sketch, current, s.name, { by: by.madeBy, for: by.madeFor });
       s.variants.forEach((v, i) => {
-        const version = writeVariant(bp, sketch, id, v.frames, { ...by, choose: i === 0, ask: { ask: askId, ...(asked ? { asked } : {}), letter: v.letter, name: v.name, idea: v.idea } });
+        const version = writeVariant(bp, sketch, id, v.frames, { ...by, choose: i === 0 && !s.join, ask: { ask: s.join ?? askId, ...(asked ? { asked } : {}), letter: v.letter, name: v.name, idea: v.idea } });
         saved.push({ screen: id, version, letter: v.letter, name: v.name });
       });
     }

@@ -10,6 +10,7 @@ import { addAsk } from '../engine/first-look.js';
 import { startConsoleServer, startedToOutlive, type ConsoleServer } from '../console/server.js';
 import { printErrors } from '../core/app-log.js';
 import { installCrashNet } from '../core/crash-net.js';
+import { bestEffortTypeOfService } from '../core/socket-tos.js';
 import { boardPaths } from '../board/store.js';
 import { isOwnFolder, prepareProject } from '../engine/setup.js';
 import { setupView } from '../board/first-run.js';
@@ -215,6 +216,8 @@ async function serveApp(a: { first?: SquadPaths; follow?: ReturnType<typeof boar
 
   // Errors also print here, in the terminal that runs the app, as they reach the app log.
   printErrors(true);
+  // Before the board checks any app: a connection an app closes as it stops never stalls a check (core/socket-tos.ts).
+  bestEffortTypeOfService();
   const server: ConsoleServer = await startConsoleServer({ paths: a.first, app: !a.demo, requestedPort, token, build, keepOnHangup: startedToOutlive() });
   // From here on, one error nobody caught no longer ends every project's squad.
   installCrashNet();

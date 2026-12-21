@@ -24,6 +24,7 @@ export const CHAT_WORDS: Record<
     screenNamed: (screen: string) => string;
     drewVariants: (n: number, screen: string | null, list: string, using: string | null) => string;
     stoppedVariants: (list: string) => string;
+    fullScreens: (screens: string[]) => string;
     offTokens: (variant: string, system: string, values: string) => string;
     plainStyles: string;
     needsDesignSystem: (sketch: string) => string;
@@ -41,6 +42,8 @@ export const CHAT_WORDS: Record<
         ? `Done. ${n === 1 ? `1 variant of ${screen} is drawn` : `${n} variants of ${screen} are drawn`}: ${list}. Variant ${using ?? 'A'} is in use; pick another with "Use this one".`
         : `Done. ${n} variants are drawn: ${list}. ${using ? `Each screen uses its variant ${using}` : 'Each screen uses its best variant'}; pick another with "Use this one".`,
     stoppedVariants: (list) => `Stopped. The finished variants are kept: ${list}. Nothing half drawn was saved.`,
+    fullScreens: (s) =>
+      `${s.length === 1 ? `${s[0]} already has 3 variants (A, B and C), so I drew no new one for it` : `${s.slice(0, -1).join(', ')} and ${s[s.length - 1]} already have 3 variants each (A, B and C), so I drew no new one for them`}. I can replace one: pick it with "Use this one", then tell me what to change.`,
     offTokens: (variant, system, values) => `${variant} uses what "${system}" does not have: ${values}.`,
     plainStyles: 'Drawn in plain styles: the sketch has no design system.',
     needsDesignSystem: (sketch) => `"${sketch}" has no design system selected, so I drew nothing. Select one, then ask again, so the variants use its colors, fonts and sizes. Or skip to draw them in plain styles this once.`,
@@ -67,6 +70,8 @@ export const CHAT_WORDS: Record<
         ? `تم. رسمت ${n} من نسخ "${screen}": ${list}. النسخة ${using ?? 'A'} هي المستخدمة؛ اختر غيرها بزر «Use this one».`
         : `تم. رسمت ${n} من النسخ: ${list}. ${using ? `كل شاشة تستخدم نسختها ${using}` : 'كل شاشة تستخدم أفضل نسخها'}؛ اختر غيرها بزر «Use this one».`,
     stoppedVariants: (list) => `توقفت. النسخ التي انتهت محفوظة: ${list}. لم يُحفظ شيء نصف مرسوم.`,
+    fullScreens: (s) =>
+      `في ${s.map((x) => `"${x}"`).join(' و')} ثلاث نسخ (A وB وC) بالفعل، فلم أرسم نسخة جديدة. يمكنني استبدال واحدة منها: اخترها بزر «Use this one»، ثم أخبرني بما تريد تغييره.`,
     offTokens: (variant, system, values) => `النسخة ${variant} تستخدم ما ليس في "${system}": ${values}.`,
     plainStyles: 'رسمتها بأنماط بسيطة: لا نظام تصميم لهذا المخطط.',
     needsDesignSystem: (sketch) => `لم يُختر نظام تصميم للمخطط "${sketch}"، فلم أرسم شيئًا. اختر نظامًا ثم اطلب مرة أخرى لتستخدم النسخ ألوانه وخطوطه وأحجامه، أو تخطَّ لأرسمها بأنماط بسيطة هذه المرة.`,

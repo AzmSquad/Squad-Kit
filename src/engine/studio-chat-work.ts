@@ -94,6 +94,37 @@ export function letterFlow(bp: BoardPaths, sketch: Sketch, letter: string, excep
     });
 }
 
+/** The set of variants a screen shows (its cards), and the letters still free in it. */
+export interface ScreenSet {
+  /** The set's ask mark, shared by its variants; null when the screen shows no set, so new variants start one at A. */
+  ask: string | null;
+  /** The letter in use, when the screen shows a set. */
+  using: string | null;
+  /** The set's letters already drawn, in order, each with its newest drawing's pages. */
+  taken: { letter: string; files: Record<string, string> }[];
+  /** The letters still free, in order: A, B, C for a screen with no set. */
+  free: string[];
+}
+
+/**
+ * The set a screen shows (BUG-7.1): the ask of the variant in use, as the cards find it. A new variant joins it with the
+ * next free letter, so C shows next to A and B. A screen not drawn yet, or whose drawing came from no ask, has no set.
+ */
+export function screenSet(bp: BoardPaths, sketch: Sketch, screen: string | undefined, letters: readonly string[]): ScreenSet {
+  const s = screen ? sketch.screens.find((x) => x.id === screen) : undefined;
+  const chosen = s?.variants.find((v) => v.version === s.chosen);
+  if (!s || !chosen?.ask || !chosen.letter) return { ask: null, using: null, taken: [], free: [...letters] };
+  const newest = new Map<string, number>();
+  for (const v of s.variants) if (v.ask === chosen.ask && v.letter && v.version > (newest.get(v.letter) ?? 0)) newest.set(v.letter, v.version);
+  const taken = [...newest.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([letter, version]) => {
+      const v = s.variants.find((x) => x.version === version)!;
+      return { letter, files: Object.fromEntries(Object.keys(v.frames).map((f) => [f, relative(bp, frameFile(bp, sketch.id, s.id, version, f))])) };
+    });
+  return { ask: chosen.ask, using: chosen.letter, taken, free: letters.filter((l) => !newest.has(l)) };
+}
+
 /**
  * The letter put in use on a new ask: the one used most on the sketch's other screens, the first screen's on a tie, so
  * the screens keep to the look the person picks most. None when no other screen came from variants.

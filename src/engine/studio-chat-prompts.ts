@@ -233,7 +233,7 @@ export function chatSortPrompt(b: ChatBrief): string {
 - unavailable: it asks for something the list above marks "not available yet". Say plainly in "reply" that this is not available yet, naming it, and put its id in "action". A delete is never done here: put "delete" in "action".
 - change: it clearly asks for a change you can make, or says yes to a change you asked about. ${
       b.target.kind === 'sketch'
-        ? `To rename or duplicate the sketch, put "rename-sketch" (with the new name in "name") or "duplicate-sketch" in "action" and list no screens. To use another variant of a screen ("Use B"), put "pick-variant" in "action", list that one screen in "screens", and put the variant's letter (A, B, C) in "letter". Otherwise list in "screens" each screen to change or draw, one per item, in order: "id" for a screen the sketch has, a short "name", and in "change" what to do on it. When the person asks for variants (alternatives, options) of those screens, put how many of each in "variants": the number they asked for, at most ${MAX_ASK_VARIANTS}, or ${DEFAULT_ASK_VARIANTS} when they give no number. Leave "variants" out when they do not ask for variants. `
+        ? `To rename or duplicate the sketch, put "rename-sketch" (with the new name in "name") or "duplicate-sketch" in "action" and list no screens. To use another variant of a screen ("Use B"), put "pick-variant" in "action", list that one screen in "screens", and put the variant's letter (A, B, C) in "letter". Otherwise list in "screens" each screen to change or draw, one per item, in order: "id" for a screen the sketch has, a short "name", and in "change" what to do on it. When the person asks for variants (alternatives, options) of those screens, put how many of each in "variants": the number they asked for, at most ${MAX_ASK_VARIANTS}, or ${DEFAULT_ASK_VARIANTS} when they give no number. "Another", "one more" or "a third variant" means 1 new drawing: put 1 in "variants". New variants join the ones a screen already shows, with the next letters, up to C. Leave "variants" out when they do not ask for variants. `
         : ''
     }Put one short sentence on what you will do in "reply".`,
     `Write "reply" in ${b.language}, the language the person wrote in, in plain words.`,
@@ -267,6 +267,21 @@ export interface VariantWork {
   tokensDir?: string;
   /** The drawings of this same letter on the other screens: each letter is one look across the sketch. */
   follows?: ScreenPages[];
+  /** It joins the screen's set (BUG-7.1): the set's letters already drawn, each with its pages. */
+  joins?: { letter: string; files: Record<string, string> }[];
+}
+
+/**
+ * What the Designer reads about a variant joining a screen's set (BUG-7.1): its letter next to the others. With no other
+ * screen to follow, it is told to make a look that differs from the screen's other letters.
+ */
+export function joinText(letter: string, joins: { letter: string; files: Record<string, string> }[], follows: boolean): string {
+  const letters = joins.map((j) => j.letter);
+  const named = letters.length > 1 ? `${letters.slice(0, -1).join(', ')} and ${letters[letters.length - 1]}` : (letters[0] ?? '');
+  const head = `This screen already has variant${letters.length === 1 ? '' : 's'} ${named}: draw variant ${letter}, to show next to ${letters.length === 1 ? 'it' : 'them'}.`;
+  if (follows) return head;
+  const list = joins.map((j) => `- Variant ${j.letter}: ${pagesText(j.files)}`).join('\n');
+  return `${head} No other screen has a variant ${letter}, so give it a look of its own that differs from ${named} (another layout, colors or idea), not a copy of ${letters.length === 1 ? 'it' : 'them'}. Read ${letters.length === 1 ? 'it' : 'them'} first:\n${list}`;
 }
 
 /** The answer for one variant: the screens shape, with the variant's short name and its idea (US-17). */
@@ -343,7 +358,8 @@ export function chatScreenPrompt(o: ScreenAsk): string {
   const flow = flowText(o.flow);
   return [
     `Now screen ${o.n} of ${o.of}: "${o.work.name}"${o.work.id ? ` (id ${o.work.id})` : ', a new screen'}.`,
-    ...(v && v.of > 1 ? [`Draw it as variant ${v.n} of ${v.of} (variant ${v.letter}): ${v.n === 1 ? 'your best answer.' : 'a real alternative to the variants before it (another layout or flow), not a copy of them.'}`] : []),
+    ...(v && v.of > 1 && !v.joins?.length ? [`Draw it as variant ${v.n} of ${v.of} (variant ${v.letter}): ${v.n === 1 ? 'your best answer.' : 'a real alternative to the variants before it (another layout or flow), not a copy of them.'}`] : []),
+    ...(v?.joins?.length ? [joinText(v.letter, v.joins, Boolean(v.follows?.length))] : []),
     ...(v?.follows?.length ? [letterText(v.letter, v.follows)] : []),
     start
       ? `Start from a copy of the screen "${start.name}": its pages are ${pagesText(start.files)}. Read them first, keep what fits and change what the message asks.`
@@ -352,7 +368,8 @@ export function chatScreenPrompt(o: ScreenAsk): string {
           ? `Its current pages, as a reference for its content: ${current}. Read them first.`
           : `Its current pages: ${current}. Read them first and keep what was not asked to change.`
         : 'It has no pages yet: draw it.',
-    ...(flow && !v?.follows?.length ? [flow] : []),
+    // A joining letter with a look of its own is not told to match the look in use.
+    ...(flow && !v?.follows?.length && !v?.joins?.length ? [flow] : []),
     ...(v ? [v.tokensDir ? `Use only the colors, fonts and sizes in the design system's tokens (${v.tokensDir}/tokens.json): nothing else.` : 'The sketch has no design system: use plain, neutral styles.'] : []),
     `What to do: ${o.work.change.trim()}`,
     `Hand in exactly this one screen${o.work.id ? `, with its id "${o.work.id}"` : ''}, with one page for each frame (${o.frames.join(', ')}), named as the frame, and a note of one sentence in ${o.language}.`,
