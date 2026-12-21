@@ -172,8 +172,8 @@ export const screensPart = {
     // server never share the copy's Flutter at once. Stopped with the window.
     const server = await this.serverForPhone(id, t, meta, cwd, signal, beside);
     if (server) {
-      session.reach(server.ports);
-      other?.reach(server.ports);
+      session.reach(server.ports, server.app.url);
+      other?.reach(server.ports, server.app.url);
     }
     try {
       if (!beside) this.update(id, (x) => (x.status = when === 'before' ? 'Tester is taking before screenshots' : again.length ? 'Tester is taking the screenshots again' : 'Tester is taking after screenshots'));
