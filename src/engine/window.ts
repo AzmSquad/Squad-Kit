@@ -274,7 +274,7 @@ const TARGET = {
 const STEPS = {
   type: 'array',
   maxItems: MAX_STEPS,
-  description: `What to do on the page first, in order. Each step has an "action" and names its part of the page inside "target". goto (path), click, fill (value, at most 500 characters), select (value), check, uncheck, press (key: one letter or digit, or Enter, Tab, Escape, Backspace, Delete, Space, an arrow like ArrowDown, Home, End, PageUp, PageDown; Shift+ before it for shift), hover, wait (target, or ms up to 5000). Example: [${EXAMPLES.step}, { "action": "click", "target": ${EXAMPLES.target} }].`,
+  description: `What to do on the page first, in order. Each step has an "action" and names its part of the page inside "target". goto (path), click, fill (value, at most 500 characters; or from, for text only the app's own server knows when the step runs, like a one-time sign-in code in its test outbox: "from": { "get": "/api/dev/outbox", "find": "\\\\b(\\\\d{6})\\\\b" } reads that path on the app's own address and types the first match's first group; add "last": true for the last match. Use it in the same shot, right where the code is asked for), select (value), check, uncheck, press (key: one letter or digit, or Enter, Tab, Escape, Backspace, Delete, Space, an arrow like ArrowDown, Home, End, PageUp, PageDown; Shift+ before it for shift), hover, wait (target, or ms up to 5000). Example: [${EXAMPLES.step}, { "action": "click", "target": ${EXAMPLES.target} }].`,
   items: {
     type: 'object',
     properties: {
@@ -282,8 +282,8 @@ const STEPS = {
       target: TARGET,
       value: { type: 'string', maxLength: MAX_VALUE },
       path: { type: 'string', maxLength: MAX_PAGE, description: 'For goto only: a path in the app, like "/rooms".' },
-      key: STR,
-      ms: { type: 'integer', minimum: 0, maximum: 5000 },
+      key: STR, ms: { type: 'integer', minimum: 0, maximum: 5000 },
+      from: { type: 'object', description: 'For fill only, instead of value: get is a path on the app\'s own address; find is a pattern whose first group (or whole match) is typed; last takes the last match.', properties: { get: { type: 'string', maxLength: 500 }, find: { type: 'string', maxLength: 200 }, last: { type: 'boolean' } }, required: ['get'], additionalProperties: false },
     },
     required: ['action'],
     additionalProperties: false,
@@ -415,7 +415,7 @@ function phoneDefs(sizes: PhoneSize[], labels: Partial<Record<PhoneSize, string>
   const language = { type: 'string', pattern: '^[a-z]{2}$', description: 'The language the app opens in: "en" (the default) or "ar", or another two-letter code.' };
   const steps = {
     ...STEPS,
-    description: `What to do on the screen first, in order, by the words on it. Each step has an "action" and names its part of the screen inside "target", by its words: role and name (like a button's words), label, text or placeholder; or testId, its id. A phone screen has no css. click (taps), fill (value; it replaces the field's text), select (value: the choice to tap after it), press (key: Enter, Backspace, Escape to put the keyboard away, a letter or digit; or the phone's own: Home shows the home screen with the app's icon and name, SwipeLeft and SwipeRight turn its pages, Landscape turns the phone sideways for the picture), hover (scrolls down until the part shows), wait (target, or ms up to 5000). Example: [{ "action": "fill", "target": { "label": "Name" }, "value": "Sara" }, { "action": "click", "target": { "role": "button", "name": "Sign up" } }].`,
+    description: `What to do on the screen first, in order, by the words on it. Each step has an "action" and names its part of the screen inside "target", by its words: role and name (like a button's words), label, text or placeholder; or testId, its id. A phone screen has no css. click (taps), fill (value; it replaces the field's text; or from, for text only the app's own server knows when the step runs, like a one-time sign-in code in its test outbox: "from": { "get": "/api/dev/outbox", "find": "\\\\b(\\\\d{6})\\\\b" } reads that path on the app's own address and types the first match's first group; add "last": true for the last match. Use it in the same shot, right where the code is asked for), select (value: the choice to tap after it), press (key: Enter, Backspace, Escape to put the keyboard away, a letter or digit; or the phone's own: Home shows the home screen with the app's icon and name, SwipeLeft and SwipeRight turn its pages, Landscape turns the phone sideways for the picture), hover (scrolls down until the part shows), wait (target, or ms up to 5000). Example: [{ "action": "fill", "target": { "label": "Name" }, "value": "Sara" }, { "action": "click", "target": { "role": "button", "name": "Sign up" } }].`,
   };
   const where = phoneWords(labels);
   return {
@@ -480,7 +480,7 @@ const error = (t: string): ToolResult => ({ content: [text(t)], isError: true })
 
 /** The fields a target takes. A step may name them on itself by mistake: they are moved into its target. */
 const TARGET_KEYS = ['role', 'name', 'label', 'text', 'placeholder', 'testId', 'css'];
-const STEP_KEYS = ['action', 'target', 'value', 'path', 'key', 'ms'];
+const STEP_KEYS = ['action', 'target', 'value', 'path', 'key', 'ms', 'from'];
 const ACTION_KEYS = ['goto', 'click', 'fill', 'select', 'check', 'uncheck', 'press', 'hover', 'wait'];
 /** A call in the wrong shape: what is wrong, and the right shape to use, with an example. */
 export interface WrongShape {

@@ -178,6 +178,42 @@ describe("the phone's tools", () => {
     expect(calls.lastIndexOf('reverse squad-kit-android-phone 8080,8081')).toBeLessThan(calls.lastIndexOf('launch squad-kit-android-phone dev.test.app en'));
   });
 
+  it("types a one-time code the project's server made, read from it in the middle of the picture's steps (#59)", async () => {
+    const http = await import('node:http');
+    let code = 0;
+    const server = http.createServer((_q, res) => res.end(JSON.stringify({ messages: [{ text: `Your code is ${100000 + code}.` }] })));
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const port = (server.address() as import('node:net').AddressInfo).port;
+    try {
+      h.phone = fakeAndroid();
+      const s = new PhoneSession({ cwd: tmp, kind: 'flutter', system: 'android', tools: { maestro: '/sk/maestro' }, app: path.join(tmp, 'app-debug.apk'), say: (t) => lines.push(t) });
+      s.reach([port], `http://127.0.0.1:${port}`);
+      const steps = [
+        { action: 'click' as const, target: { role: 'button', name: 'Send code' } },
+        { action: 'fill' as const, target: { label: '6-digit code' }, from: { get: '/api/dev/outbox', find: '\\b(\\d{6})\\b', last: true } },
+      ];
+      code = 482913 - 100000;
+      const r = await s.shoot({ page: '/', steps }, { deadline: Date.now() + 30_000, stepMs: 5000 });
+      expect(r).toMatchObject({ device: 'Pixel 9' });
+      expect(tapped).toContain('dev.test.app: fill the field labelled "6-digit code" with "482913"');
+    } finally {
+      await new Promise<void>((r) => server.close(() => r()));
+    }
+  });
+
+  it("the phone's tools tell the Tester how to type a code from the server, with an example it can copy (#59)", async () => {
+    const w = windowWith(session());
+    for (const name of ['take_screenshots', 'look_at_page']) {
+      const tool = w.listTools().find((t) => t.name === name)!;
+      const steps = (tool.inputSchema as { properties: Record<string, { items?: { properties: { steps: { description: string; items: { properties: Record<string, unknown> } } } } } & { description?: string; items?: { properties: Record<string, unknown> } }> }).properties;
+      const s = name === 'take_screenshots' ? steps.shots!.items!.properties.steps : (steps.steps as unknown as { description: string; items: { properties: Record<string, unknown> } });
+      expect(s.items.properties.from).toBeDefined();
+      expect(s.description).toContain('"from": { "get": "/api/dev/outbox", "find": "\\\\b(\\\\d{6})\\\\b" }');
+      expect(s.description).toContain('types the first match');
+    }
+    await w.close();
+  });
+
   it("a phone that shares the computer's network (the iPhone simulator) is given no ports (#58)", async () => {
     const s = session();
     s.reach([8080]);

@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { shotBrowser } from '../modules/registry.js';
 import { BrowserSetupError, StepFailure, type Browser, type BrowserPage, type BrowserStep, type BrowserTarget } from '../modules/browser/types.js';
 import { setupFailure } from './browser-setup-words.js';
+import { fillProblem, withValue } from './step-from.js';
 
 /**
  * squad-kit's own headless browser, run outside every agent's sandbox: it opens the app on this computer, does a few
@@ -170,11 +171,10 @@ const ROLES = new Set(
 const ACTIONS = new Set(['goto', 'click', 'fill', 'select', 'check', 'uncheck', 'press', 'hover', 'wait']);
 const NEEDS_TARGET = new Set(['click', 'fill', 'select', 'check', 'uncheck', 'hover']);
 const WAYS = ['role', 'label', 'placeholder', 'text', 'testId', 'css'] as const;
-const STEP_FIELDS = new Set(['action', 'target', 'value', 'path', 'key', 'ms']);
+const STEP_FIELDS = new Set(['action', 'target', 'value', 'path', 'key', 'ms', 'from']);
 const TARGET_FIELDS = new Set(['role', 'name', ...WAYS]);
 /** The keys a step may press: one letter or digit, or a named key, with Shift at most. */
 const KEY = /^(Shift\+)?([A-Za-z0-9]|Enter|Tab|Escape|Backspace|Delete|Space|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Home|End|PageUp|PageDown)$/;
-
 const filled = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
 
 /** The target named the one way squad-kit uses, the best one it gives: role and name, then label, … css. */
@@ -215,7 +215,7 @@ export function stepProblem(s: BrowserStep): string | null {
   if (s.action === 'press' && (!filled(s.key) || !KEY.test(s.key))) return 'press needs key: one letter or digit, or a key like "Enter" or "Tab"';
   if (s.action !== 'press' && s.key !== undefined) return 'only press takes a key';
   if (s.ms !== undefined && (typeof s.ms !== 'number' || !Number.isFinite(s.ms) || s.ms < 0)) return 'ms must be a number of milliseconds';
-  if (s.action === 'fill' && typeof s.value !== 'string') return 'fill needs value';
+  if (s.action === 'fill' || s.from !== undefined) return fillProblem(s) ?? (s.target !== undefined ? targetProblem(s.target) : 'fill needs target');
   if (s.action === 'select' && !filled(s.value)) return 'select needs value: the option to pick';
   if (s.action === 'wait' && !s.target && typeof s.ms !== 'number') return 'wait needs target (what to wait for) or ms';
   if (NEEDS_TARGET.has(s.action) && !s.target) return `${s.action} needs target`;
@@ -254,7 +254,7 @@ export function stepWords(s: BrowserStep): string {
     case 'goto':
       return `open ${s.path}`;
     case 'fill':
-      return `fill the ${t} with "${s.value}"`;
+      return `fill the ${t} with ${s.from ? `the text at ${s.from.get}${s.from.find ? ` matching ${s.from.find}` : ''}` : `"${s.value}"`}`;
     case 'select':
       return `pick "${s.value}" in the ${t}`;
     case 'press':
@@ -520,7 +520,7 @@ async function walk(browser: Browser, ask: ShotAsk, c: PageRun): Promise<{ page:
       if (Date.now() >= c.deadline) throw new StepFailure('timeout', 'The call ran out of time');
       const ms = left();
       if (step.action === 'goto') status = await open(page, c.origin, step.path!, ms);
-      else await within(page.act(step, ms), ms + 2000, stepWords(step));
+      else await within(page.act(await withValue(step, c.origin, ms), ms), ms + 2000, stepWords(step));
       stillInApp(page, c.origin);
     }
     await page.settle(3000);

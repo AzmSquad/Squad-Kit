@@ -3,6 +3,7 @@ import { phoneDriver } from '../../modules/registry.js';
 import { StepFailure, type BrowserStep } from '../../modules/browser/types.js';
 import { PhoneError, type AppOnPhone, type PhoneModule, type PhoneSize } from '../../modules/phone/types.js';
 import { isPhoneMove, type PhoneDriver } from '../../modules/phone-driver/types.js';
+import { withValue } from '../step-from.js';
 import { MAX_PAUSE_MS, failureWords, oneWay, stepWords, trimSnapshot, type FailedShot, type ShotAsk } from '../shots.js';
 import { BuildFailed, buildForPhone, type PhoneKind } from './build.js';
 import { ownDevice, phonesHome, type OwnDevice } from './devices.js';
@@ -178,6 +179,8 @@ export class PhoneSession {
   private closed = false;
   /** The ports of the project's own server on this computer, that the app reaches at localhost (reach). */
   private ports: number[] = [];
+  /** The server's own address, for a fill that reads its text from it (step-from.ts). */
+  private server: string | undefined;
 
   private phone: PhoneModule;
 
@@ -216,7 +219,8 @@ export class PhoneSession {
    * The project's own server runs on this computer at these ports: the app on the phone reaches it at localhost too,
    * from the next picture on (#58). Without it, an Android phone's localhost is the phone itself.
    */
-  reach(ports: number[]): void {
+  reach(ports: number[], url?: string): void {
+    this.server = url;
     this.ports = [...new Set(ports)].filter((p) => Number.isInteger(p) && p > 0 && p < 65536);
   }
 
@@ -384,7 +388,7 @@ export class PhoneSession {
             continue;
           }
           // The keyboard a field brings up goes away only when it covers the part a step needs (maestro/index.ts).
-          driver = await this.tapped(id, appId, driver, step, ms);
+          driver = await this.tapped(id, appId, driver, await withValue(step, this.server, ms), ms);
           typed = step.action === 'fill' || (step.action === 'press' && step.key !== 'Escape' && step.key !== 'Enter' && !isPhoneMove(step.key));
         }
         at = 0;
