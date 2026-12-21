@@ -317,6 +317,8 @@ async function drawVariants(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort
   const todo = work.flatMap((w, i) => (sets[i]!.free.length ? [{ w, set: sets[i]!, letters: sets[i]!.free.slice(0, each) }] : []));
   if (!todo.length) return { kind: 'answer', text: W.fullScreens(full) };
   const fullLines = full.length ? [W.fullScreens(full)] : [];
+  // A set with less room than the ask draws fewer: the reply says why ("Draw 2 variants" on A and B draws C only).
+  const fewerLines = todo.filter((t) => t.letters.length < each).map((t) => W.fewerRoom(t.w.name, t.letters.length, each));
   const total = todo.reduce((n, t) => n + t.letters.length, 0);
   const ds = designSystemToFollow(sketch);
   const tokensDir = ds ? relative(bp, designSystemVersionDir(bp, ds.id, ds.version)) : undefined;
@@ -343,7 +345,7 @@ async function drawVariants(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort
         frames: sketch.frames,
         files: w.screen ? chosenFiles(bp, sketch, w.screen) : {},
         language: turn.language,
-        variant: { n: j + 1, of: letters.length, letter, ...(tokensDir ? { tokensDir } : {}), ...(follows.length ? { follows } : {}), ...(set.ask ? { joins: set.taken } : {}) },
+        variant: { n: j + 1, of: letters.length, letter, ...(tokensDir ? { tokensDir } : {}), ...(follows.length ? { follows } : {}), ...(set.ask ? { joins: set.taken, ...(j ? { drawnNow: letters.slice(0, j) } : {}) } : {}) },
         // A copy of another screen to start from, and the flow to match (US-11).
         ...startOf(bp, sketch, w),
         flow: flowOf(bp, sketch, w.screen),
@@ -394,7 +396,7 @@ async function drawVariants(bp: BoardPaths, turn: ChatTurn, sketch: Sketch, sort
     if (v?.warnings?.length && v.checkedWith) checks.push(W.offTokens(label(s), v.checkedWith.name, v.warnings.map((x) => x.value).join(', ')));
   }
   const rows = saved.saved.map((s) => ({ screen: s.screen, name: nameOf(s.screen), version: s.version }));
-  const found = [...checks, ...(plain ? [W.plainStyles] : []), ...fullLines, ...left.lines];
+  const found = [...checks, ...(plain ? [W.plainStyles] : []), ...fewerLines, ...fullLines, ...left.lines];
   if (stopped) return { kind: left.kind ?? 'stopped', text: [W.stoppedVariants(list), ...found].join('\n\n'), saved: rows, ...keptOf };
   const using = inUseLetter(done.flatMap((s, i) => (s.variants.length && usingOf[i] ? [usingOf[i]!] : [])));
   const text = [sort.reply.trim(), W.drewVariants(rows.length, oneScreen ? nameOf(saved.saved[0]!.screen) : null, list, using), ...found, ...(why ? [W.partly(why)] : [])];

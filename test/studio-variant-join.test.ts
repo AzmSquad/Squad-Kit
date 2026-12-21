@@ -118,6 +118,44 @@ describe('done when 1: one more variant of a screen with A and B is named C and 
   });
 });
 
+describe('one ask that adds two letters to a set, or more than it has room for', () => {
+  it('B and C join A: C is told about the B just drawn, to differ from A and B', async () => {
+    login({ create: ['A'] });
+    answers.push(askFor([CREATE], 2), answer('Create account', 'Step by step'), answer('Create account', 'Big card'));
+    await send('Draw 2 more variants of this screen');
+    expect(cards(CREATE.id)).toEqual(['A', 'B', 'C']);
+    expect(using(CREATE.id)).toBe('A');
+    expect(calls[1]!.prompt).toContain('This screen already has variant A: draw variant B, to show next to it.');
+    expect(calls[1]!.prompt).not.toContain('you just drew');
+    const c = calls[2]!.prompt;
+    expect(c).toContain('This screen already has variant A, and you just drew variant B of it in this conversation: draw variant C, to show next to them.');
+    expect(c).toContain('give it a look of its own that differs from A and B (another layout, colors or idea), not a copy of them. Read the pages of A first:');
+  });
+
+  it('"Draw 2 variants" on a screen with A and B draws C only, and the reply says why', async () => {
+    login({ create: ['A', 'B'] });
+    answers.push(askFor([CREATE], 2), answer('Create account', 'Big card'));
+    const { reply } = await send('Draw 2 variants of this screen');
+    expect(calls).toHaveLength(2);
+    expect(cards(CREATE.id)).toEqual(['A', 'B', 'C']);
+    expect(reply.text).toContain('Create account had room for only 1 more variant, so I drew 1, not 2: a screen shows up to 3 variants (A, B and C).');
+  });
+
+  it('says it in Arabic to a message in Arabic', async () => {
+    login({ create: ['A', 'B'] });
+    answers.push(askFor([CREATE], 2), answer('Create account', 'Big card'));
+    const { reply } = await send('ارسم نسختين لهذه الشاشة');
+    expect(reply.text).toContain('في "Create account" مكان لعدد 1 فقط من النسخ الجديدة، فرسمت 1 بدل 2');
+  });
+
+  it('a screen with room for all it is asked says nothing more', async () => {
+    login({ create: ['A'] });
+    answers.push(askFor([CREATE], 1), answer('Create account', 'Step by step'));
+    const { reply } = await send('Add one more variant of this screen');
+    expect(reply.text).not.toContain('had room for only');
+  });
+});
+
 describe('done when 2: A stays in use; C is used only after "Use this one" on its card', () => {
   it('keeps A in use when C is drawn, and "Use this one" on C puts C in use with all three still shown', async () => {
     login({ create: ['A', 'B'] });

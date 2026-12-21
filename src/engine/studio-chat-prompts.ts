@@ -269,19 +269,25 @@ export interface VariantWork {
   follows?: ScreenPages[];
   /** It joins the screen's set (BUG-7.1): the set's letters already drawn, each with its pages. */
   joins?: { letter: string; files: Record<string, string> }[];
+  /** The letters this same ask drew into that set just before it: B, when B and C join A. */
+  drawnNow?: string[];
 }
 
 /**
  * What the Designer reads about a variant joining a screen's set (BUG-7.1): its letter next to the others. With no other
  * screen to follow, it is told to make a look that differs from the screen's other letters.
  */
-export function joinText(letter: string, joins: { letter: string; files: Record<string, string> }[], follows: boolean): string {
-  const letters = joins.map((j) => j.letter);
-  const named = letters.length > 1 ? `${letters.slice(0, -1).join(', ')} and ${letters[letters.length - 1]}` : (letters[0] ?? '');
-  const head = `This screen already has variant${letters.length === 1 ? '' : 's'} ${named}: draw variant ${letter}, to show next to ${letters.length === 1 ? 'it' : 'them'}.`;
+export function joinText(letter: string, joins: { letter: string; files: Record<string, string> }[], follows: boolean, drawnNow: string[] = []): string {
+  const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : (xs[0] ?? ''));
+  const pronoun = (xs: string[]) => (xs.length === 1 ? 'it' : 'them');
+  const saved = joins.map((j) => j.letter);
+  // The letters drawn just before it in this ask are not saved yet: the Designer drew them in this conversation.
+  const all = [...saved, ...drawnNow];
+  const justDrew = drawnNow.length ? `, and you just drew variant${drawnNow.length === 1 ? '' : 's'} ${and(drawnNow)} of it in this conversation` : '';
+  const head = `This screen already has variant${saved.length === 1 ? '' : 's'} ${and(saved)}${justDrew}: draw variant ${letter}, to show next to ${pronoun(all)}.`;
   if (follows) return head;
   const list = joins.map((j) => `- Variant ${j.letter}: ${pagesText(j.files)}`).join('\n');
-  return `${head} No other screen has a variant ${letter}, so give it a look of its own that differs from ${named} (another layout, colors or idea), not a copy of ${letters.length === 1 ? 'it' : 'them'}. Read ${letters.length === 1 ? 'it' : 'them'} first:\n${list}`;
+  return `${head} No other screen has a variant ${letter}, so give it a look of its own that differs from ${and(all)} (another layout, colors or idea), not a copy of ${pronoun(all)}. Read ${drawnNow.length ? `the pages of ${and(saved)}` : pronoun(saved)} first:\n${list}`;
 }
 
 /** The answer for one variant: the screens shape, with the variant's short name and its idea (US-17). */
@@ -359,7 +365,7 @@ export function chatScreenPrompt(o: ScreenAsk): string {
   return [
     `Now screen ${o.n} of ${o.of}: "${o.work.name}"${o.work.id ? ` (id ${o.work.id})` : ', a new screen'}.`,
     ...(v && v.of > 1 && !v.joins?.length ? [`Draw it as variant ${v.n} of ${v.of} (variant ${v.letter}): ${v.n === 1 ? 'your best answer.' : 'a real alternative to the variants before it (another layout or flow), not a copy of them.'}`] : []),
-    ...(v?.joins?.length ? [joinText(v.letter, v.joins, Boolean(v.follows?.length))] : []),
+    ...(v?.joins?.length ? [joinText(v.letter, v.joins, Boolean(v.follows?.length), v.drawnNow)] : []),
     ...(v?.follows?.length ? [letterText(v.letter, v.follows)] : []),
     start
       ? `Start from a copy of the screen "${start.name}": its pages are ${pagesText(start.files)}. Read them first, keep what fits and change what the message asks.`

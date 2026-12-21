@@ -20,7 +20,10 @@ function refusingSocket(errno: number): { socket: net.Socket; done(): void } {
   return { socket, done: () => void (s._handle = null) };
 }
 
-describe('the type of service of a socket is best effort', () => {
+/** Node 22, the oldest squad-kit runs on, has no such setting: fetch sets nothing there, so there is nothing to guard. */
+const hasTos = typeof (net.Socket.prototype as unknown as { setTypeOfService?: unknown }).setTypeOfService === 'function';
+
+describe.skipIf(!hasTos)('the type of service of a real socket is best effort, on a Node that sets it', () => {
   it("is refused by Node's own setting on a closed connection: it throws EINVAL", () => {
     const own = unguardedTypeOfService();
     expect(own).not.toBeNull();
@@ -49,6 +52,15 @@ describe('the type of service of a socket is best effort', () => {
     } finally {
       done();
     }
+  });
+});
+
+describe('the guard on any Node', () => {
+  it('leaves a socket with no such setting as it is', () => {
+    const proto = {};
+    bestEffortTypeOfService(proto);
+    expect(proto).toEqual({});
+    expect(unguardedTypeOfService(proto)).toBeNull();
   });
 
   it('guards once, however often it is installed', () => {

@@ -25,6 +25,7 @@ export const CHAT_WORDS: Record<
     drewVariants: (n: number, screen: string | null, list: string, using: string | null) => string;
     stoppedVariants: (list: string) => string;
     fullScreens: (screens: string[]) => string;
+    fewerRoom: (screen: string, drew: number, asked: number) => string;
     offTokens: (variant: string, system: string, values: string) => string;
     plainStyles: string;
     needsDesignSystem: (sketch: string) => string;
@@ -44,6 +45,7 @@ export const CHAT_WORDS: Record<
     stoppedVariants: (list) => `Stopped. The finished variants are kept: ${list}. Nothing half drawn was saved.`,
     fullScreens: (s) =>
       `${s.length === 1 ? `${s[0]} already has 3 variants (A, B and C), so I drew no new one for it` : `${s.slice(0, -1).join(', ')} and ${s[s.length - 1]} already have 3 variants each (A, B and C), so I drew no new one for them`}. I can replace one: pick it with "Use this one", then tell me what to change.`,
+    fewerRoom: (screen, drew, asked) => `${screen} had room for only ${drew === 1 ? '1 more variant' : `${drew} more variants`}, so I drew ${drew}, not ${asked}: a screen shows up to 3 variants (A, B and C).`,
     offTokens: (variant, system, values) => `${variant} uses what "${system}" does not have: ${values}.`,
     plainStyles: 'Drawn in plain styles: the sketch has no design system.',
     needsDesignSystem: (sketch) => `"${sketch}" has no design system selected, so I drew nothing. Select one, then ask again, so the variants use its colors, fonts and sizes. Or skip to draw them in plain styles this once.`,
@@ -72,6 +74,7 @@ export const CHAT_WORDS: Record<
     stoppedVariants: (list) => `توقفت. النسخ التي انتهت محفوظة: ${list}. لم يُحفظ شيء نصف مرسوم.`,
     fullScreens: (s) =>
       `في ${s.map((x) => `"${x}"`).join(' و')} ثلاث نسخ (A وB وC) بالفعل، فلم أرسم نسخة جديدة. يمكنني استبدال واحدة منها: اخترها بزر «Use this one»، ثم أخبرني بما تريد تغييره.`,
+    fewerRoom: (screen, drew, asked) => `في "${screen}" مكان لعدد ${drew} فقط من النسخ الجديدة، فرسمت ${drew} بدل ${asked}: تعرض الشاشة ثلاث نسخ على الأكثر (A وB وC).`,
     offTokens: (variant, system, values) => `النسخة ${variant} تستخدم ما ليس في "${system}": ${values}.`,
     plainStyles: 'رسمتها بأنماط بسيطة: لا نظام تصميم لهذا المخطط.',
     needsDesignSystem: (sketch) => `لم يُختر نظام تصميم للمخطط "${sketch}"، فلم أرسم شيئًا. اختر نظامًا ثم اطلب مرة أخرى لتستخدم النسخ ألوانه وخطوطه وأحجامه، أو تخطَّ لأرسمها بأنماط بسيطة هذه المرة.`,
