@@ -10,10 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Asking the AI Designer for one more variant now adds the next letter.** On a screen with variants A and B, the new
-  drawing is named C and shows next to them, and the variant in use stays. A screen that already has A, B and C draws
+  drawing is named C and shows next to them, and the variant in use stays. While C is drawn, A and B stay on the
+  page beside it. A screen that already has A, B and C draws
   nothing new: the Designer says so and offers to replace one.
-- **Stopping an app no longer leaves an error behind on a Mac with Node 24.** A check of the app at the moment it
-  stopped could fail in a way nothing caught: the check never answered and the board's log showed an error.
 
 ## [1.3.45] — 2026-12-20
 

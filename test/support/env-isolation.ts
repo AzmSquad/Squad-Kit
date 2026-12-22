@@ -2,11 +2,6 @@ import { afterAll, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { bestEffortTypeOfService } from '../../src/core/socket-tos.js';
-
-// As the board does when it starts (commands/console.ts): many tests start an app and stop it while a fetch reaches it,
-// and on macOS Node's fetch then throws an error nobody can catch (core/socket-tos.ts).
-bestEffortTypeOfService();
 
 // squad-kit keeps each project's local files in ~/.squad-kit (ADR-001). Tests use a temp folder instead, never the
 // developer's own.

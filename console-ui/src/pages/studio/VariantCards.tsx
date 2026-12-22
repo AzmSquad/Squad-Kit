@@ -1,9 +1,10 @@
-import { useCallback, useRef, useState } from 'react';
+import { Fragment, useCallback, useRef, useState, type ReactNode } from 'react';
 import { AlertTriangle, Check } from 'lucide-react';
 import { send } from '../../api/client';
 import { VIEW_SIZES, frameLabel, isColorValue, pickPath, sealedHtml, warningText, type PickAnswer, type VariantCard } from '../../lib/studio';
 import { useRevealed } from '../../lib/studio-reveal';
 import { designSystemsFuture } from '../../lib/studio-future';
+import { withDrafts } from '../../lib/studio-work';
 
 /* ── Variants side by side (US-17, US-18) ──
    When the screen's chosen variant came from an ask, that ask's variants show as cards side by side: A, B, C, each with
@@ -27,9 +28,11 @@ export interface VariantCardsProps {
   working?: boolean;
   /** A pick was saved: the page reads the sketch again, and the chat shows the conversation it answered with. */
   onPicked: (answer: PickAnswer) => void;
+  /** The variants being drawn into this set (BUG-7.1), as their cards: C shows next to A and B while it draws. */
+  drafts?: { letter: string; node: ReactNode }[];
 }
 
-export function VariantCards({ sketch, screen, frame, cards, stamp, chat, working = false, onPicked }: VariantCardsProps) {
+export function VariantCards({ sketch, screen, frame, cards, stamp, chat, working = false, onPicked, drafts = [] }: VariantCardsProps) {
   const [busy, setBusy] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -53,8 +56,11 @@ export function VariantCards({ sketch, screen, frame, cards, stamp, chat, workin
           {problem}
         </p>
       )}
-      <ul className="vc-cards" aria-label={`Variants of ${screen.name}`} style={{ gridTemplateColumns: `repeat(${cards.length}, minmax(150px, 1fr))` }}>
-        {cards.map((c) => (
+      <ul className="vc-cards" aria-label={`Variants of ${screen.name}`} style={{ gridTemplateColumns: `repeat(${cards.length + drafts.length}, minmax(150px, 1fr))` }}>
+        {withDrafts(cards, drafts).map((x) => {
+          if ('draft' in x) return <Fragment key={`draft:${x.draft.letter}`}>{x.draft.node}</Fragment>;
+          const c = x.card;
+          return (
           <li key={c.letter} className={`vc-card${c.using ? ' using' : ''}`} aria-label={`Variant ${c.letter} · ${c.name}`}>
             <header className="vc-head">
               <span className={`vc-dot${c.using ? ' on' : ''}`} aria-hidden />
@@ -107,7 +113,8 @@ export function VariantCards({ sketch, screen, frame, cards, stamp, chat, workin
             )}
             <FittedFrame html={c.html[frame]} frame={frame} title={`Variant ${c.letter}, ${c.name}, ${frame}`} empty={`No ${frameLabel(frame)} page in this variant.`} />
           </li>
-        ))}
+          );
+        })}
       </ul>
     </div>
   );

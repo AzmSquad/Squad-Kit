@@ -114,6 +114,26 @@ export function draftsFor(view: DraftsView | null, screen: string | undefined, k
   return fresh.filter((d) => (d.screen ?? `new:${d.name}`) === first);
 }
 
+/**
+ * The variants being drawn into the set a screen shows (BUG-7.1): every draft over the screen is a variant of it with a
+ * letter the set does not have yet, as C joining A and B. While they draw, the set's cards stay on the page next to
+ * them. Null when the work is anything else: a new set, a redraw, another screen.
+ */
+export function joiningDrafts(cards: { letter: string }[] | null, drafts: ChatDraftView[], screen: string | undefined): ChatDraftView[] | null {
+  if (!cards?.length || !screen || !drafts.length) return null;
+  const have = new Set(cards.map((c) => c.letter));
+  if (!drafts.every((d) => d.screen === screen && d.letter && !d.redraw)) return null;
+  // The sketch can be read again with C saved before the work ends: C is a card then, not a second "C" frame.
+  if (drafts.some((d) => have.has(d.letter!) && d.state !== 'done')) return null;
+  return drafts.filter((d) => !have.has(d.letter!));
+}
+
+/** The set's cards and the variants drawn into it, in letter order: A and B as they are, then C being drawn. */
+export function withDrafts<C extends { letter: string }, D extends { letter?: string }>(cards: C[], drafts: D[]): ({ card: C } | { draft: D })[] {
+  const all = [...cards.map((card) => ({ letter: card.letter, item: { card } })), ...drafts.map((draft) => ({ letter: draft.letter ?? '', item: { draft } }))];
+  return all.sort((a, b) => a.letter.localeCompare(b.letter)).map((x) => x.item);
+}
+
 /** A stable key for a drafts view, so the page is told only when something changed. */
 export function draftsKey(view: DraftsView | null): string {
   if (!view) return '';

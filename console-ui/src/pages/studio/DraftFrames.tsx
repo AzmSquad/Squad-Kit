@@ -77,6 +77,26 @@ function BlankFrame({ frame, drawing }: { frame: string; drawing: boolean }) {
   );
 }
 
+/** One variant or screen of the work, as a card: "Waiting", "Drawing", then its drawing. Also shown among a set's cards. */
+export function DraftCard({ draft: d, frame, notSaved = false }: { draft: ChatDraftView; frame: string; notSaved?: boolean }) {
+  const html = d.state === 'done' ? d.pages?.[frame] : undefined;
+  const title = d.letter ? `Variant ${d.letter}${d.variantName ? ` · ${d.variantName}` : ''}` : d.name;
+  const mark = notSaved ? 'Not saved' : MARKS[d.state];
+  return (
+    <li className={`vc-card df-card ${d.state}`} aria-label={title}>
+      <header className="vc-head">
+        <strong dir="auto">{title}</strong>
+        {(notSaved || d.state !== 'done') && <span className={`df-mark ${notSaved ? 'not-saved' : d.state}`}>{mark}</span>}
+      </header>
+      {d.state === 'done' ? (
+        <FittedFrame key={`${d.key}:${frame}`} html={html} frame={frame} title={`${title}, ${frame}`} empty={`No ${frameLabel(frame)} page in this drawing.`} />
+      ) : (
+        <BlankFrame frame={frame} drawing={d.state === 'drawing'} />
+      )}
+    </li>
+  );
+}
+
 export function DraftFrames({ view, drafts, frame, sketch, chat, stamp, children, onSaved }: DraftFramesProps) {
   const notSaved = view.state === 'not-saved';
   const bar = notSaved && view.unsaved ? <SaveAnyway sketch={sketch} chat={chat} stamp={stamp} unsaved={view.unsaved} onSaved={onSaved} /> : null;
@@ -111,24 +131,9 @@ export function DraftFrames({ view, drafts, frame, sketch, chat, stamp, children
     <div className="vc dfs">
       {bar}
       <ul className="vc-cards" aria-label={drafts[0]?.letter ? `Variants of ${drafts[0].name} being drawn` : 'Screens being drawn'} style={{ gridTemplateColumns: `repeat(${drafts.length}, minmax(150px, 1fr))` }}>
-        {drafts.map((d) => {
-          const html = d.state === 'done' ? d.pages?.[frame] : undefined;
-          const title = d.letter ? `Variant ${d.letter}${d.variantName ? ` · ${d.variantName}` : ''}` : d.name;
-          const mark = notSaved ? 'Not saved' : MARKS[d.state];
-          return (
-            <li key={d.key} className={`vc-card df-card ${d.state}`} aria-label={title}>
-              <header className="vc-head">
-                <strong dir="auto">{title}</strong>
-                {(notSaved || d.state !== 'done') && <span className={`df-mark ${notSaved ? 'not-saved' : d.state}`}>{mark}</span>}
-              </header>
-              {d.state === 'done' ? (
-                <FittedFrame key={`${d.key}:${frame}`} html={html} frame={frame} title={`${title}, ${frame}`} empty={`No ${frameLabel(frame)} page in this drawing.`} />
-              ) : (
-                <BlankFrame frame={frame} drawing={d.state === 'drawing'} />
-              )}
-            </li>
-          );
-        })}
+        {drafts.map((d) => (
+          <DraftCard key={d.key} draft={d} frame={frame} notSaved={notSaved} />
+        ))}
       </ul>
     </div>
   );

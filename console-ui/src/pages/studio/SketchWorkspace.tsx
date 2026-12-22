@@ -5,11 +5,11 @@ import { sketchSearchFrom } from '../../lib/studio-search';
 import { ChevronLeft } from 'lucide-react';
 import { PROJECT, api } from '../../api/client';
 import { askCards, chatsKey, emptyScreenText, frameName, lookingAtText, readWorkspaceView, saveStudioTab, saveWorkspaceView, sketchKey, sketchesKey, type ConversationData, type SketchFull, type WorkspaceView } from '../../lib/studio';
-import { draftsFor, newScreenDrafts, savedNewScreen, type DraftsView } from '../../lib/studio-work';
+import { draftsFor, joiningDrafts, newScreenDrafts, savedNewScreen, type DraftsView } from '../../lib/studio-work';
 import { ChatPanel } from './ChatPanel';
 import { ChatResizer, ShowChatButton, useChatLayout, usePhone } from './ChatLayout';
 import { designSystemsFuture } from '../../lib/studio-future';
-import { DraftFrames } from './DraftFrames';
+import { DraftCard, DraftFrames } from './DraftFrames';
 import { FullScreen, FullScreenButton } from './FullScreen';
 import { ZoomView, useZoom } from './ZoomView';
 import { PrototypeView } from './PrototypeView';
@@ -180,10 +180,13 @@ export function SketchWorkspace({ project, id, linkedScreen }: { project: string
   const zoom = useZoom(`${screen?.id}:${frame}`);
   const [full, setFull] = useState(false);
 
+  // C drawn into the set of A and B (BUG-7.1): A and B stay on the page, with C's frame next to them.
+  const joining = drafts?.state === 'working' ? joiningDrafts(cards, shown, screen?.id) : null;
+
   const current =
     !s ? (
       <SketchSkeleton />
-    ) : shown.length && frame && (!shown[0]!.redraw || shown.length > 1) ? (
+    ) : shown.length && frame && !joining && (!shown[0]!.redraw || shown.length > 1) ? (
       <DraftFrames view={drafts!} drafts={shown} frame={frame} sketch={s.id} chat={chat} stamp={s.stamp} onSaved={savedAnyway} />
     ) : cards && screen && frame ? (
       <VariantCards
@@ -194,8 +197,9 @@ export function SketchWorkspace({ project, id, linkedScreen }: { project: string
         cards={cards}
         stamp={s.stamp}
         chat={chat}
-        working={doing !== null}
+        working={doing !== null || Boolean(joining)}
         onPicked={picked}
+        drafts={joining?.map((d) => ({ letter: d.letter!, node: <DraftCard key={d.key} draft={d} frame={frame} /> }))}
       />
     ) : html !== undefined ? (
       <ZoomView key={`${screen!.id}:${frame}`} html={html} frame={frame!} title={`${screen!.name}, ${frame}`} zoom={zoom} />
