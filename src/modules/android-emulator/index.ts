@@ -1,6 +1,5 @@
-import { execFile, execFileSync, spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
 import path from 'node:path';
 import { startCommand } from '../../core/start-command.js';
 import { PhoneError, type AppOnPhone, type PhoneDevice, type PhoneModel, type PhoneModule, type PhoneRuntime, type PhoneTools } from '../phone/types.js';
@@ -10,28 +9,18 @@ import { PhoneError, type AppOnPhone, type PhoneDevice, type PhoneModel, type Ph
  * "squad-kit Android tablet") are made with avdmanager in squad-kit's own folder, started hidden on a fixed port so
  * their serial is known, given the app with adb, and shut down by that serial. Every emulator and adb call gets
  * squad-kit's folder as its home, so nothing goes to the person's ~/.android, and their own phones are never listed,
- * started or stopped. The first start is cold and saves a snapshot; every start after loads it, in about 5 seconds.
+ * started or stopped. The first start is cold, waits until Android is quiet and saves a snapshot; every start after
+ * loads it, in about 5 seconds.
  * A hidden emulator cannot show a window later: for a person it starts again from the snapshot, with its window.
  */
 
 import type { AndroidRun, AndroidSpawn, Ran } from './types.js';
+import { BUSY_SNAPSHOT, SETTLE_S, hideKeyboard, pressWait, settle } from './calm.js';
+import { realHost, type AndroidHost } from './host.js';
 import { avdName, imageId, localeTag, withoutAndroid } from './words.js';
 export type { AndroidRun, AndroidSpawn, Ran } from './types.js';
+export type { AndroidHost } from './host.js';
 export { avdName, imageId, localeTag, withoutAndroid } from './words.js';
-
-/** What the module reads of this computer. Tests give a made-up one. */
-export interface AndroidHost {
-  alive(pid: number): boolean;
-  /** True when the process with this number is an emulator: a number another program took over is never signalled. */
-  isEmulator(pid: number): boolean;
-  kill(pid: number, signal: NodeJS.Signals): void;
-  portFree(port: number): Promise<boolean>;
-  /** The process listening on a port of this computer, or null when none (or this computer can't say). */
-  listener(port: number): Promise<number | null>;
-  /** A process's command line, or null when it is gone. */
-  commandOf(pid: number): string | null;
-  sleep(ms: number): Promise<void>;
-}
 
 // avdmanager is avdmanager.bat on Windows, which Node starts only through cmd.exe (#52).
 const realRun: AndroidRun = (file, args, o) =>
@@ -61,60 +50,6 @@ const realSpawn: AndroidSpawn = (file, args, o) => {
   return child.pid;
 };
 
-const realHost: AndroidHost = {
-  alive: (pid) => {
-    try {
-      process.kill(pid, 0);
-      return true;
-    } catch (err) {
-      return (err as NodeJS.ErrnoException).code === 'EPERM';
-    }
-  },
-  isEmulator: (pid) => {
-    if (process.platform === 'win32') return true;
-    try {
-      return /emulator|qemu/i.test(execFileSync('ps', ['-o', 'comm=', '-p', String(pid)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 }));
-    } catch {
-      return false;
-    }
-  },
-  kill: (pid, signal) => {
-    try {
-      process.kill(pid, signal);
-    } catch {
-      // Already gone.
-    }
-  },
-  portFree: (port) =>
-    new Promise((resolve) => {
-      const s = net.createServer();
-      s.once('error', () => resolve(false));
-      s.listen(port, '127.0.0.1', () => s.close(() => resolve(true)));
-    }),
-  listener: (port) =>
-    new Promise((resolve) => {
-      // Windows says it with netstat; the Mac and Linux with lsof. Only read, never changed.
-      const win = process.platform === 'win32';
-      execFile(win ? 'netstat' : 'lsof', win ? ['-ano', '-p', 'TCP'] : ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], { encoding: 'utf8', timeout: 5000, windowsHide: true }, (err, out) => {
-        if (win) {
-          const line = String(out ?? '').split('\n').find((l) => new RegExp(`:${port}\\s+\\S+\\s+LISTENING\\s+\\d+`).test(l));
-          return resolve(line ? Number(line.trim().split(/\s+/).pop()) || null : null);
-        }
-        const pid = Number(String(out ?? '').trim().split('\n')[0]);
-        resolve(!err && pid ? pid : null);
-      });
-    }),
-  commandOf: (pid) => {
-    try {
-      if (process.platform === 'win32') return execFileSync('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000, windowsHide: true }).trim() || null;
-      return execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 }).trim() || null;
-    } catch {
-      return null;
-    }
-  },
-  sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
-};
-
 /** The port adb's server listens on, the one Maestro reaches phones through. */
 export const ADB_PORT = 5037;
 /** An adb server's command line: "adb -L tcp:5037 fork-server server --reply-fd 4", or adb.exe on Windows. */
@@ -125,8 +60,8 @@ const ADB_SERVER = /\badb(\.exe)?\b/i;
 const OWN_NAME = /^squad-kit-android-[a-z0-9-]+$/;
 /** Seconds an emulator gets to end after `emu kill` before its exact process is asked to (it usually takes 1 to 3). */
 const STOP_WAIT_S = 15;
-/** The snapshot every start loads, saved once after the first start: a clean phone each time. */
-export const SNAPSHOT = 'squad-kit-ready';
+/** The snapshot every start loads, saved once after the first start, when Android is quiet: a clean phone each time. */
+export const SNAPSHOT = 'squad-kit-settled';
 /** The console port each of squad-kit's devices asks for first; its serial is emulator-<port>. Even, in adb's range. */
 export const PORTS: Record<string, number> = { 'squad-kit-android-phone': 5560, 'squad-kit-android-tablet': 5562 };
 const FIRST_PORT = 5554;
@@ -365,13 +300,14 @@ export function androidEmulatorWith(o: AndroidSetup = {}): PhoneModule {
     throw new PhoneError('squad-kit found no free place to start its Android phone.', `Ports ${FIRST_PORT} to ${LAST_PORT + 1} are all in use`);
   };
 
-  const snapshotSaved = (id: string) => fs.existsSync(path.join(avdHome(), `${id}.avd`, 'snapshots', SNAPSHOT));
+  const snapshotSaved = (id: string, name = SNAPSHOT) => fs.existsSync(path.join(avdHome(), `${id}.avd`, 'snapshots', name));
 
   /** Starts a device, hidden or with its window, and waits until it is up; saves the snapshot after the very first start. */
-  const startDevice = async (id: string, window: boolean, timeoutMs: number): Promise<void> => {
+  const startDevice = async (id: string, window: boolean, timeoutMs: number, signal?: AbortSignal): Promise<void> => {
     await ensureAdb();
     const port = await portFor(id);
-    const fromSnapshot = snapshotSaved(id);
+    const settled = snapshotSaved(id);
+    const from = settled ? SNAPSHOT : snapshotSaved(id, BUSY_SNAPSHOT) ? BUSY_SNAPSHOT : null;
     const args = [
       '-avd',
       id,
@@ -383,7 +319,7 @@ export function androidEmulatorWith(o: AndroidSetup = {}): PhoneModule {
       '-no-metrics',
       // Nothing is saved when it shuts down: every start is the same clean phone.
       '-no-snapshot-save',
-      ...(fromSnapshot ? ['-snapshot', SNAPSHOT] : ['-no-snapshot-load']),
+      ...(from ? ['-snapshot', from] : ['-no-snapshot-load']),
     ];
     const log = path.join(home(), 'logs', `${id}.log`);
     const pid = start(emulator(), args, { env: env(true), log });
@@ -410,10 +346,15 @@ export function androidEmulatorWith(o: AndroidSetup = {}): PhoneModule {
       }
       await host.sleep(1000);
     }
-    if (!fromSnapshot) {
+    if (!settled) {
       // The very first start: the clean phone is kept, so every start after takes seconds.
+      await settle(host, (args) => adbRun(serial, args, 20_000), signal);
+      // Stopped before it was quiet: nothing is kept, and the next start does it.
+      if (signal?.aborted) return;
       const r = await adbRun(serial, ['emu', 'avd', 'snapshot', 'save', SNAPSHOT], 180_000);
       if (!r.ok || /KO/.test(r.out)) throw new PhoneError('squad-kit could not save its Android phone for next time.', `adb emu avd snapshot save: ${tail(r.err || r.out)}`);
+      // The old one goes, for its room (about 2 GB); one that stays does no harm.
+      if (from) await adbRun(serial, ['emu', 'avd', 'snapshot', 'delete', from], 60_000);
     }
   };
 
@@ -542,7 +483,7 @@ export function androidEmulatorWith(o: AndroidSetup = {}): PhoneModule {
       const r = runningOf(id);
       if (r && (await bootedNow(`emulator-${r.port}`))) return;
       if (r) await stopExact(id, r.pid, `emulator-${r.port}`);
-      await startDevice(id, false, b.timeoutMs ?? o.bootMs ?? 300_000);
+      await startDevice(id, false, b.timeoutMs ?? o.bootMs ?? 300_000, b.signal);
     },
     async reachComputer(id, ports) {
       // The phone's localhost:<port> leads to the same port on this computer, until the phone stops. Each port is tried
@@ -561,6 +502,15 @@ export function androidEmulatorWith(o: AndroidSetup = {}): PhoneModule {
           failed.map((f) => `port ${f.port}: ${f.why}`).join('; '),
         );
     },
+    async clearBox(id, appId) {
+      const serial = serialOf(exact(id));
+      return serial ? pressWait(host, (args) => adbRun(serial, args, 20_000), appId) : false;
+    },
+    async hideKeyboard(id) {
+      const serial = serialOf(exact(id));
+      return serial ? hideKeyboard(host, (args) => adbRun(serial, args, 20_000)) : false;
+    },
+    firstStart: (id) => (snapshotSaved(exact(id)) ? 0 : SETTLE_S),
     async install(id, apk) {
       const serial = serialOf(exact(id));
       if (!serial) throw new PhoneError('squad-kit could not put the app on the Android phone.', `${id} is not running`);
@@ -621,12 +571,12 @@ export function androidEmulatorWith(o: AndroidSetup = {}): PhoneModule {
       if (!r) return;
       await stopExact(id, r.pid, `emulator-${r.port}`);
     },
-    async openWindow(id) {
+    async openWindow(id, w = {}) {
       // A hidden emulator cannot show a window: it starts again from the snapshot, with its window, in about 5 s.
       const r = runningOf(exact(id));
       if (r?.window && (await bootedNow(`emulator-${r.port}`))) return;
       if (r) await stopExact(id, r.pid, `emulator-${r.port}`);
-      await startDevice(id, true, o.bootMs ?? 300_000);
+      await startDevice(id, true, o.bootMs ?? 300_000, w.signal);
     },
     async release() {
       // While one of squad-kit's devices runs, its adb server stays; nothing stops a server squad-kit didn't start.
