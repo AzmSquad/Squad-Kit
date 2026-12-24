@@ -26,6 +26,7 @@ const { boardPaths, readMeta, writeMeta, listTickets, removeTicket, updateTicket
 const { seedDemoBoard } = await import('../src/board/demo.js');
 const actions = await import('../src/board/actions.js');
 const { AppRunner } = await import('../src/engine/run-app.js');
+const { runAppStart } = await import('../src/commands/app.js');
 const { TryRunner } = await import('../src/engine/try-app.js');
 const { useBuildRun } = await import('../src/engine/phone/build.js');
 const { writeFound } = await import('../src/engine/tools/detect.js');
@@ -135,6 +136,48 @@ describe('Start in Your apps, for an iPhone app on a Mac', () => {
     const s = await runner.statusOf('Wasl');
     expect(s.state).toBe('stopped');
     expect(s.phone?.run?.ended).toBe('You closed the iPhone window, so squad-kit stopped the app.');
+  });
+
+  it('has ended only once the app is off the phone: the window closed, or Stop, never as soon as it opened', async () => {
+    const runner = new AppRunner(bp);
+    const start = async () => {
+      runner.start('Wasl');
+      expect((await runner.settled('Wasl')).state).toBe('running');
+      let ended = false;
+      const exited = runner.exited('Wasl').then(() => (ended = true));
+      await new Promise((r) => setTimeout(r, 50));
+      expect(ended).toBe(false);
+      return { exited };
+    };
+    const closed = await start();
+    h.phone!.windows.clear();
+    await closed.exited;
+    expect((await runner.statusOf('Wasl')).state).toBe('stopped');
+    const again = await start();
+    await runner.stop('Wasl');
+    await again.exited;
+  });
+
+  it('`squad app start` with the board closed stays until the window closes, then says so in plain words', async () => {
+    const said: string[] = [];
+    const print = (text: unknown) => (said.push(String(text)), true);
+    const spies = [vi.spyOn(process.stdout, 'write').mockImplementation(print), vi.spyOn(process.stderr, 'write').mockImplementation(print)];
+    vi.spyOn(process, 'cwd').mockReturnValue(root);
+    try {
+      let done = false;
+      const command = runAppStart('Wasl', { phone: true }).then(() => (done = true));
+      await vi.waitFor(() => expect(said.join('')).toContain('Press Ctrl-C to stop it.'), 10_000);
+      await new Promise((r) => setTimeout(r, 50));
+      expect(done).toBe(false);
+      h.phone!.windows.clear();
+      await command;
+    } finally {
+      for (const s of spies) s.mockRestore();
+      vi.restoreAllMocks();
+    }
+    expect(said.join('')).toContain('You closed the iPhone window, so squad-kit stopped the app.');
+    expect(said.join('')).not.toContain('stopped by itself');
+    expect(process.exitCode ?? 0).toBe(0);
   });
 
   it('a start command that runs the app on a phone, with no web address, is no web version: no "Use the web version now"', async () => {

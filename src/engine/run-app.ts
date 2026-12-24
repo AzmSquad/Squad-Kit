@@ -566,7 +566,7 @@ export class AppRunner {
     void (onPhone ? this.launchPhone(app, run, p!.dir, p!.plan, opts.language) : this.launch(app, run, opts, exit))
       .catch((err) => this.fail(run, CANNOT_START, { detail: (err as Error).message }))
       .finally(() => {
-        if (!run.child) exit();
+        if (!run.child) void Promise.resolve(run.phone?.ended).then(exit);
         settle();
       });
     return { ...app, dir: appCopyDir(this.bp, app), state: 'starting', step: 'update', startedAt: run.startedAt, up: false, ...(p ? { phone: phoneAppView(p.plan, hasWebVersion(app), undefined, onPhone) } : {}) };
@@ -661,7 +661,7 @@ export class AppRunner {
     return this.view(app);
   }
 
-  /** Resolves once the app's program has exited: stopped, or ended by itself. */
+  /** Resolves once the app has ended: its program exited, or it is no longer open on the phone. */
   async exited(ref?: string): Promise<void> {
     await this.runs.get(this.find(ref).repo)?.exited;
   }

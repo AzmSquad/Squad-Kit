@@ -5,7 +5,7 @@ import { startCommand } from '../../core/start-command.js';
 import { endTree, type GroupWay } from '../../engine/process-group.js';
 import { StepFailure, type BrowserStep, type BrowserTarget } from '../browser/types.js';
 import { PhoneError } from '../phone/types.js';
-import { isPhoneMove, type PhoneDriver, type PhoneDriverModule, type PhoneDriverStart, type PhoneMove } from '../phone-driver/types.js';
+import { STEP_SLACK_MS, isPhoneMove, type PhoneDriver, type PhoneDriverModule, type PhoneDriverStart, type PhoneMove } from '../phone-driver/types.js';
 
 /**
  * Maestro taps through a phone app for squad-kit's pictures. One Maestro runs per booted device, in its own MCP mode
@@ -22,11 +22,9 @@ const START_MS = 120_000;
 /**
  * How long Maestro's helper on an Android phone may take to start. Maestro's own default is short, and a busy computer
  * goes past it ("Maestro Android driver did not start up in time", #61). It fits inside the first screen read, which
- * waits 180 s plus SLACK_MS, so Maestro's own words come first. A value the person set themselves wins.
+ * waits 180 s plus STEP_SLACK_MS, so Maestro's own words come first. A value the person set themselves wins.
  */
 export const DRIVER_START_MS = 180_000;
-/** What one call to Maestro may take at most, besides the step's own time. */
-const SLACK_MS = 30_000;
 
 /** A part of the screen as Maestro reads it. Android's parts also say their kind (`cls`). */
 interface Element {
@@ -393,7 +391,7 @@ export async function openMaestro(o: PhoneDriverStart, spawnIt: MaestroSpawn = r
   };
   /** One or more Maestro commands on the app, as one inline flow. */
   const run = async (appId: string, yaml: string, ms: number): Promise<void> => {
-    const a = await call('run', { yaml: `appId: ${q(appId)}\n---\n${yaml}` }, ms + SLACK_MS);
+    const a = await call('run', { yaml: `appId: ${q(appId)}\n---\n${yaml}` }, ms + STEP_SLACK_MS);
     if (a.isError) throw failureOf(textOf(a));
     const said = textOf(a);
     if (/"success"\s*:\s*false/.test(said)) throw failureOf(said);

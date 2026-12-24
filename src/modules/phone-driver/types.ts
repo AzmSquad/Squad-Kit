@@ -16,6 +16,13 @@ export const PHONE_MOVES = ['Home', 'SwipeLeft', 'SwipeRight', 'Landscape', 'Por
 export type PhoneMove = (typeof PHONE_MOVES)[number];
 export const isPhoneMove = (key: string | undefined): key is PhoneMove => (PHONE_MOVES as readonly string[]).includes(key ?? '');
 
+/**
+ * What a step's own work on the phone may take past the step's time. After each tap Maestro waits for the screen to be
+ * still, which took over 30 seconds on a Windows computer: with less, words typed right were said to have failed. A
+ * part that is not on the screen still fails within the step's time.
+ */
+export const STEP_SLACK_MS = 60_000;
+
 export interface PhoneDriverStart {
   /** The device, by its exact id: the tool never picks one itself. */
   device: string;
