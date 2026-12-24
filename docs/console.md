@@ -846,7 +846,8 @@ For an Android app (Flutter, React Native with or without Expo, or native with G
 from Google's own Android emulator, run by squad-kit itself, hidden: **squad-kit Android phone** (a Pixel 9) and
 **squad-kit Android tablet** (a Pixel Tablet), made once with Google's avdmanager in squad-kit's own folder
 (`~/.squad-kit/phones/android/`), each started on a fixed port so its serial is known (`emulator-5560`,
-`emulator-5562`). The first start is cold and saves a snapshot; every start after loads it in about 5 seconds. Every
+`emulator-5562`). The first start is cold, waits until Android has finished its own start-up work (5 minutes at most, once),
+and saves a snapshot; every start after loads it in about 5 seconds. A phone from an older version does this once too. Every
 emulator and adb call gets squad-kit's folder as its home, so nothing goes to your `~/.android`; your own phones and
 emulators are never listed, started or stopped, and your own adb server is never stopped. When no adb server runs,
 squad-kit starts its own, writes down its exact process, and stops it again when its phones shut down (after 10 minutes
@@ -881,7 +882,10 @@ unused, and when the board stops); one that was running before is yours, and is 
   "JAVA_HOME is not set", "xcrun: error", "command not found") counts no try. squad-kit looks at the tools again and runs
   the checks once more; still missing, the story waits with the Tools page's line, or a card says what to install.
 - **Times**: first guesses from a 16 GB Mac: building the app 9 minutes the first time (Gradle fetches its libraries),
-  then seconds; starting the phone 40 seconds the first time, then about 5; putting the app on it 5 seconds.
+  then seconds; starting the phone 40 seconds the first time, then about 5; putting the app on it 5 seconds. The very first
+  start also waits for Android's own start-up work, which took the full 5 minutes on a slow Windows computer.
+- **What covers the app**: the keyboard is put away before each picture. When Android itself is stuck and shows "System UI
+  isn't responding" over the app, squad-kit presses **Wait** and goes on. The same box about your app stays in the picture.
 - **Start and Try it yourself** work as on the iPhone. A hidden emulator can't show a window later, so for you it starts
   again from its snapshot with its window (about 5 seconds), and the app goes on after. **Stop** closes the app and
   shuts the phone down by its serial; closing the emulator's window yourself stops it too.

@@ -25,6 +25,8 @@ let killed: string[];
 let nextPid: number;
 /** The adb server listening on 5037 now, if any: squad-kit's or the person's. */
 let adbServer: { pid: number; command: string } | null;
+/** What the made-up phone's screen and processor answer, by command. */
+let screen: ((command: string) => string | undefined) | null;
 /** A kill-server that the server ignores. */
 let stubborn: boolean;
 
@@ -76,9 +78,11 @@ const run: AndroidRun = async (file, args, o) => {
   }
   if (rest.startsWith('emu avd snapshot save')) {
     const name = [...procs.values()].find((p) => p.serial === serial)!.args[1]!;
-    fs.mkdirSync(path.join(avdHome(), `${name}.avd`, 'snapshots', 'squad-kit-ready'), { recursive: true });
+    fs.mkdirSync(path.join(avdHome(), `${name}.avd`, 'snapshots', rest.split(' ').pop()!), { recursive: true });
     return { ok: true, out: 'OK\n', err: '' };
   }
+  const said = screen?.(rest);
+  if (said !== undefined) return { ok: true, out: said, err: '' };
   if (rest.startsWith('shell cmd package resolve-activity')) return { ok: true, out: 'priority=0 preferredOrder=0 match=0x108000\ndev.test.app/.MainActivity\n', err: '' };
   if (rest === 'exec-out screencap -p') return { ok: true, out: '', err: '', bytes: Buffer.from('PNG-bytes') };
   if (rest === 'shell getprop persist.sys.locale') return { ok: true, out: 'en-US\n', err: '' };
@@ -124,6 +128,7 @@ beforeEach(() => {
   killed = [];
   adbServer = null;
   stubborn = false;
+  screen = null;
   api = 36;
   nextPid = 7000;
   makeSdk();
@@ -217,7 +222,7 @@ describe('starting and stopping', () => {
     await p.boot(id);
     const first = calls.find((c) => c.startsWith('emulator'))!;
     expect(first).toBe('emulator -avd squad-kit-android-phone -port 5560 -no-window -no-audio -no-boot-anim -no-metrics -no-snapshot-save -no-snapshot-load');
-    expect(calls).toContain('adb -s emulator-5560 emu avd snapshot save squad-kit-ready');
+    expect(calls).toContain('adb -s emulator-5560 emu avd snapshot save squad-kit-settled');
     expect(p.tapId!(id)).toBe('emulator-5560');
     expect((await p.devices())[0]!.state).toBe('booted');
     // The emulator and adb get squad-kit's folder as their home: their keys and caches stay out of ~/.android.
@@ -228,8 +233,68 @@ describe('starting and stopping', () => {
     expect(procs.size).toBe(0);
     calls = [];
     await p.boot(id);
-    expect(calls[0]).toBe('emulator -avd squad-kit-android-phone -port 5560 -no-window -no-audio -no-boot-anim -no-metrics -no-snapshot-save -snapshot squad-kit-ready');
-    expect(calls).not.toContain('adb -s emulator-5560 emu avd snapshot save squad-kit-ready');
+    expect(calls[0]).toBe('emulator -avd squad-kit-android-phone -port 5560 -no-window -no-audio -no-boot-anim -no-metrics -no-snapshot-save -snapshot squad-kit-settled');
+    expect(calls).not.toContain('adb -s emulator-5560 emu avd snapshot save squad-kit-settled');
+  });
+
+  it('waits until the first start is quiet before it saves the snapshot', async () => {
+    // Ticks: user, nice, system, idle. Busy for two looks, then idle.
+    let look = 0;
+    const busy = [100, 200, 300, 310, 320, 330];
+    let at = 0;
+    screen = (c) => (c === 'shell cat /proc/stat' ? ((at = Math.min(look++, 5)), `cpu  ${busy[at]} 0 0 ${at < 3 ? 0 : (at - 2) * 100} 0 0 0 0\n`) : undefined);
+    const p = phone();
+    const id = await p.create('squad-kit Android tablet', 'pixel_tablet', 'system-images;android-36;google_apis;arm64-v8a');
+    expect(p.firstStart!(id)).toBeGreaterThan(0);
+    await p.boot(id);
+    expect(calls.filter((c) => c.endsWith('cat /proc/stat'))).toHaveLength(6);
+    expect(calls.at(-1)).toBe('adb -s emulator-5562 emu avd snapshot save squad-kit-settled');
+    expect(p.firstStart!(id)).toBe(0);
+  });
+
+  it('a box that came up meanwhile is closed before the snapshot is saved, so no start shows it again', async () => {
+    const pressed = () => calls.findIndex((c) => c.includes('KEYCODE_ENTER'));
+    screen = (c) => (c === 'shell dumpsys window displays' && pressed() < 0 ? '  mCurrentFocus=Window{968d8cb u0 Application Not Responding: com.android.systemui}\n' : undefined);
+    const p = phone();
+    const id = await p.create('squad-kit Android tablet', 'pixel_tablet', 'system-images;android-36;google_apis;arm64-v8a');
+    await p.boot(id);
+    expect(pressed()).toBeGreaterThan(0);
+    expect(pressed()).toBeLessThan(calls.findIndex((c) => c.includes('snapshot save')));
+  });
+
+  it('Stop ends the waiting at once and keeps nothing: the next start does it', async () => {
+    const stop = new AbortController();
+    let n = 0;
+    screen = (c) => (c === 'shell cat /proc/stat' ? (n === 200 && stop.abort(), `cpu  ${(n += 100)} 0 0 0 0 0 0 0\n`) : undefined);
+    const p = phone();
+    const id = await p.create('squad-kit Android tablet', 'pixel_tablet', 'system-images;android-36;google_apis;arm64-v8a');
+    await p.boot(id, { signal: stop.signal });
+    expect(calls.filter((c) => c.endsWith('cat /proc/stat'))).toHaveLength(3);
+    expect(calls.some((c) => c.includes('snapshot save'))).toBe(false);
+    expect(p.firstStart!(id)).toBeGreaterThan(0);
+  });
+
+  it('a phone that never gets quiet is saved all the same, after its time', async () => {
+    let n = 0;
+    screen = (c) => (c === 'shell cat /proc/stat' ? `cpu  ${(n += 100)} 0 0 0 0 0 0 0\n` : undefined);
+    const p = phone();
+    const id = await p.create('squad-kit Android tablet', 'pixel_tablet', 'system-images;android-36;google_apis;arm64-v8a');
+    await p.boot(id);
+    expect(calls.filter((c) => c.endsWith('cat /proc/stat'))).toHaveLength(61);
+    expect(p.firstStart!(id)).toBe(0);
+  });
+
+  it('a device with the snapshot of an older version starts from it once, is saved again when quiet, and the old one goes', async () => {
+    const p = phone();
+    const id = await p.create('squad-kit Android tablet', 'pixel_tablet', 'system-images;android-36;google_apis;arm64-v8a');
+    fs.mkdirSync(path.join(avdHome(), `${id}.avd`, 'snapshots', 'squad-kit-ready'), { recursive: true });
+    await p.boot(id);
+    expect(calls.find((c) => c.startsWith('emulator'))).toMatch(/-snapshot squad-kit-ready$/);
+    expect(calls.slice(-2)).toEqual(['adb -s emulator-5562 emu avd snapshot save squad-kit-settled', 'adb -s emulator-5562 emu avd snapshot delete squad-kit-ready']);
+    await p.shutdown(id);
+    calls = [];
+    await p.boot(id);
+    expect(calls[0]).toMatch(/-snapshot squad-kit-settled$/);
   });
 
   it('a port in use takes the next free pair, so its serial is known all the same', async () => {
@@ -251,7 +316,7 @@ describe('starting and stopping', () => {
     calls = [];
     await p.openWindow(id);
     expect(calls[0]).toBe('adb -s emulator-5560 emu kill');
-    expect(calls[1]).toBe('emulator -avd squad-kit-android-phone -port 5560 -no-audio -no-boot-anim -no-metrics -no-snapshot-save -snapshot squad-kit-ready');
+    expect(calls[1]).toBe('emulator -avd squad-kit-android-phone -port 5560 -no-audio -no-boot-anim -no-metrics -no-snapshot-save -snapshot squad-kit-settled');
     expect(await p.windowShows(id)).toBe(true);
     // Already open with its window: nothing starts again.
     calls = [];
@@ -470,5 +535,50 @@ describe('the app on the phone', () => {
     expect(p.notHere()).toBeNull();
     expect(androidEmulatorWith({ platform: 'linux', arch: 'arm64' }).notHere()).toBe("Google's Android emulator does not run on this kind of computer yet.");
     expect(androidEmulatorWith({ platform: 'win32', arch: 'x64' }).notHere()).toBeNull();
+  });
+});
+
+describe('what covers the app', () => {
+  // The lines a real Pixel Tablet (Android 17) printed, on 2026-12-24.
+  const box = (about: string) => `  mCurrentFocus=Window{968d8cb u0 Application Not Responding: ${about}}\n`;
+  const home = '  mCurrentFocus=Window{74b6940 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}\n';
+  const keys = () => calls.filter((c) => c.includes('input keyevent')).map((c) => c.split('keyevent ')[1]);
+  const up = async () => {
+    const p = phone();
+    const id = await p.create('squad-kit Android tablet', 'pixel_tablet', 'system-images;android-36;google_apis;arm64-v8a');
+    await p.boot(id);
+    calls = [];
+    return { p, id };
+  };
+
+  it("the phone's own \"isn't responding\" box is closed with Wait, the second of its two buttons", async () => {
+    const { p, id } = await up();
+    screen = (c) => (c === 'shell dumpsys window displays' ? (keys().length ? home : box('com.android.systemui')) : undefined);
+    expect(await p.clearBox!(id, 'dev.test.app')).toBe(true);
+    expect(keys()).toEqual(['KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_ENTER']);
+    // Back to touch: else Android draws a line around the app.
+    expect(calls.some((c) => c.endsWith('shell input tap 1 1'))).toBe(true);
+  });
+
+  it("a box about the app itself stays, and with no box in front no key is pressed: it would go to the app", async () => {
+    const { p, id } = await up();
+    screen = (c) => (c === 'shell dumpsys window displays' ? box('dev.test.app') : undefined);
+    expect(await p.clearBox!(id, 'dev.test.app')).toBe(false);
+    screen = (c) => (c === 'shell dumpsys window displays' ? `  Window #6 Window{968d8cb u0 Application Not Responding: com.android.systemui}\n${home}` : undefined);
+    expect(await p.clearBox!(id, 'dev.test.app')).toBe(false);
+    expect(keys()).toEqual([]);
+  });
+
+  it('the keyboard goes with one key, pressed only while it shows; one that stays is said', async () => {
+    const { p, id } = await up();
+    screen = (c) => (c === 'shell dumpsys input_method' ? `  mInputShown=${keys().length ? 'false' : 'true'}\n` : undefined);
+    expect(await p.hideKeyboard!(id)).toBe(true);
+    expect(keys()).toEqual(['KEYCODE_BACK']);
+    calls = [];
+    screen = (c) => (c === 'shell dumpsys input_method' ? '  mInputShown=false\n' : undefined);
+    expect(await p.hideKeyboard!(id)).toBe(true);
+    expect(keys()).toEqual([]);
+    screen = (c) => (c === 'shell dumpsys input_method' ? '  mInputShown=true\n' : undefined);
+    expect(await p.hideKeyboard!(id)).toBe(false);
   });
 });

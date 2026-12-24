@@ -277,11 +277,14 @@ export class PhoneSession {
     try {
       await this.built();
       for (const size of this.sizes) this.devices[size] = await ownDevice(this.phone, size, o.runtime ? { runtime: o.runtime } : {});
+      // A device's very first start takes minutes: each other size has its own now, never inside a picture's time.
+      for (const size of this.sizes.slice(1)) if (this.phone.firstStart?.(this.devices[size]!.id)) await withPhone(this.phone, size, async (turn) => deviceDown(turn.device.id), this.turnOptions());
       // The phone comes up now, with the app and Maestro ready, so the first picture does not wait for them.
       await withPhone(this.phone, this.sizes[0]!, async (turn) => {
         if (turn.fresh) deviceDown(turn.device.id);
         await this.installOn(turn.device.id, turn.fresh);
         await this.warm(turn.device.id);
+        await this.clear(turn.device.id);
       }, this.turnOptions());
     } catch (err) {
       if (o.signal?.aborted || this.closed) throw new Error(STOPPED);
@@ -317,6 +320,19 @@ export class PhoneSession {
     noteStep('first-run', (Date.now() - t0) / 1000, undefined, this.phone);
     warmed.add(id);
     return driver;
+  }
+
+  /** Closes the phone's own "isn't responding" box over the app, on a phone that shows them. Never stops a picture. */
+  private async clear(id: string): Promise<boolean> {
+    const cleared = (await this.phone.clearBox?.(id, this.app!.info.appId).catch(() => false)) ?? false;
+    if (cleared) this.s.log?.(`squad-kit closed the phone's own "isn't responding" box on ${id}`);
+    return cleared;
+  }
+
+  /** The picture shows the screen, not the keyboard over it: put away when it is up, by the phone itself when it can. */
+  private async keyboardAway(id: string, driver: PhoneDriver): Promise<void> {
+    if (await this.phone.hideKeyboard?.(id).catch(() => false)) return;
+    await driver.act(this.app!.info.appId, { action: 'press', key: 'Escape' }, 8000).catch(() => undefined);
   }
 
   /** One picture: the app opened fresh, its page, its steps, then the picture of the screen. The caller saves it. */
@@ -366,13 +382,21 @@ export class PhoneSession {
         await this.installOn(id, turn.fresh);
         await this.reachOn(id);
         driver = await this.warm(id);
-        // Fresh every time, in the language asked: nothing is left from the picture before.
-        await this.phone.terminate(id, appId);
-        await this.phone.launch(id, appId, { language });
-        await open(ask.page);
-        await settle(driver);
+        await this.clear(id);
+        // Fresh every time, in the language asked: nothing is left from the picture before. Once more when the phone's own
+        // box came over it: the keys that close the box leave a line around the app until it opens again.
+        for (let tries = 0; tries < 2; tries += 1) {
+          await this.phone.terminate(id, appId);
+          await this.phone.launch(id, appId, { language });
+          await open(ask.page);
+          await settle(driver);
+          if (!(await this.clear(id))) break;
+        }
         const stepMs = c.stepMs;
-        let typed = false;
+        // Where looking for the keyboard is quick, every tap counts: one on a field brings it up as typing does, and one
+        // on a button after leaves it there. The tapping tool looks only after typing: it takes seconds.
+        const quick = Boolean(this.phone.hideKeyboard);
+        let keyboard = false;
         for (const [i, raw] of (ask.steps ?? []).entries()) {
           at = i + 1;
           step = { ...raw, ...(raw.target ? { target: oneWay(raw.target) } : {}), ...(raw.action === 'wait' && typeof raw.ms === 'number' ? { ms: Math.max(0, Math.min(raw.ms, MAX_PAUSE_MS)) } : {}) };
@@ -384,13 +408,20 @@ export class PhoneSession {
             continue;
           }
           // The keyboard a field brings up goes away only when it covers the part a step needs (maestro/index.ts).
-          driver = await this.tapped(id, appId, driver, step, ms);
-          typed = step.action === 'fill' || (step.action === 'press' && step.key !== 'Escape' && step.key !== 'Enter' && !isPhoneMove(step.key));
+          try {
+            driver = await this.tapped(id, appId, driver, step, ms);
+          } catch (err) {
+            // The phone's own box may have covered the part: once it is gone, the step gets one more try.
+            if (!(err instanceof StepFailure) || err.kind !== 'missing' || !(await this.clear(id)) || Date.now() >= c.deadline) throw err;
+            driver = await this.tapped(id, appId, driver, step, Math.max(1000, Math.min(stepMs, c.deadline - Date.now())));
+          }
+          const typed = step.action === 'fill' || (step.action === 'press' && step.key !== 'Escape' && step.key !== 'Enter' && !isPhoneMove(step.key));
+          keyboard = typed || (quick && (keyboard || step.action === 'click' || step.action === 'select'));
         }
         at = 0;
         step = null;
-        // The picture shows the screen, not the keyboard over it: put away when it is up.
-        if (typed) await driver.act(appId, { action: 'press', key: 'Escape' }, 8000).catch(() => undefined);
+        await this.clear(id);
+        if (keyboard) await this.keyboardAway(id, driver);
         await settle(driver);
         if (!picture) return { page, snapshot: trimSnapshot(await driver.screenText(10_000)), device, ...(said ? { said } : {}) };
         const png = await within(this.phone.screenshot(id), 30_000, 'taking the picture');

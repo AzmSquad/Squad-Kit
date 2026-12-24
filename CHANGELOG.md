@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Pictures on the Android tablet work on a slow computer.** Android's own "System UI isn't responding" box covered the
+  app, and squad-kit said it could not find the part. squad-kit now lets a new phone or tablet finish Android's start-up
+  work once, 5 minutes at most, before it keeps it for later starts, and presses **Wait** if the box still comes. A phone or
+  tablet you already have does this once at its next start.
+- **The keyboard no longer covers Android pictures.** It stayed when a button was tapped after typing, or when putting it
+  away took over 8 seconds.
 - **A phone app with its own server opens on squad-kit's phone.** Start and Try it yourself said such an app was "not a
   phone app" and opened its web version. They now open it on the phone, start its server once the app is built, and stop
   the server with the app. An Android phone reaches the server at localhost. **Use the web version now** is still there.

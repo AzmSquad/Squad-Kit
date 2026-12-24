@@ -113,6 +113,21 @@ export interface PhoneModule {
    * simulator shares the computer's network and leaves it out.
    */
   reachComputer?(id: string, ports: number[]): Promise<void>;
+  /**
+   * Closes the phone's own box over the app ("System UI isn't responding") with its Wait button, and says whether there
+   * was one. A box about the app itself stays: that is the app's fault, and the picture shows it.
+   */
+  clearBox?(id: string, appId: string): Promise<boolean>;
+  /**
+   * Puts the keyboard away when it is up, much sooner than the tapping tool does. False when it still shows. Left out
+   * when only the tapping tool can.
+   */
+  hideKeyboard?(id: string): Promise<boolean>;
+  /**
+   * The next start also gets the device ready for good, once: it runs until its system is quiet, then keeps that state
+   * for every start after. In seconds, about; 0 when it is done already.
+   */
+  firstStart?(id: string): number;
   /** Puts a built app on a device, in place of the one there. */
   install(id: string, app: string, o?: { signal?: AbortSignal }): Promise<void>;
   /** What a built app says about itself. */
@@ -128,7 +143,7 @@ export interface PhoneModule {
   /** Shuts a device down. */
   shutdown(id: string): Promise<void>;
   /** Opens the device's window for a person (Start, Try it yourself). Never used for the Tester's pictures. */
-  openWindow(id: string): Promise<void>;
+  openWindow(id: string, o?: { signal?: AbortSignal }): Promise<void>;
   /**
    * Whether a window still shows the device: false once the person closed it (or the device shut down). squad-kit only
    * looks; it never opens it again by itself.

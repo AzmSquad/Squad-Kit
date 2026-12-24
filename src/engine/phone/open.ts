@@ -136,7 +136,7 @@ export class PhoneOpen {
       this.plan = [
         ...(fresh ? [] : [{ step: 'build' as const, seconds: stepSeconds('build', undefined, this.phone) }]),
         ...(this.s.server ? [{ step: 'server' as const, seconds: measured(SERVER.key, squadHome()) ?? SERVER.guess }] : []),
-        ...(own.state === 'booted' ? [] : [{ step: 'phone' as const, seconds: stepSeconds('boot', undefined, this.phone) }]),
+        ...(own.state === 'booted' ? [] : [{ step: 'phone' as const, seconds: this.phone.firstStart?.(own.id) || stepSeconds('boot', undefined, this.phone) }]),
         ...(first && own.state === 'booted' ? [open] : []),
         { step: 'install', seconds: stepSeconds('install', undefined, this.phone) },
         ...(first ? [] : [open]),
@@ -156,7 +156,7 @@ export class PhoneOpen {
             // The one window squad-kit opens: the person asked to see the app. A phone started for it has it already.
             if (!turn.fresh) {
               this.at('open');
-              await this.phone.openWindow(turn.device.id);
+              await this.phone.openWindow(turn.device.id, { signal });
             }
             // Started again from its clean state: nothing of before is on it, nor its tapping tool.
             restarted(turn.device.id);
