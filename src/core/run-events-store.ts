@@ -224,8 +224,9 @@ function collectEventLogs(dir: string, names: string[]): EventLogEntry[] {
   return out;
 }
 
+/** Opened to write too: Windows refuses to flush a file opened to read only. */
 async function fsyncFile(filePath: string): Promise<void> {
-  const fh = await fsPromises.open(filePath, 'r');
+  const fh = await fsPromises.open(filePath, 'r+');
   try {
     await fh.sync();
   } finally {

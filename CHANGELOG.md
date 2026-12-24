@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   uses the same pictures while the app has not changed; when it changed meanwhile, they are taken again. When no
   picture can be taken, the design goes on as before and the story's activity says why. Fixes #54.
 
+### Fixed
+
+- **On Windows, tools unpack when squad-kit is started from Git Bash.** Get it, and the Gradle a project asks for, said
+  the download could not be unpacked: they used Git's tar, not Windows' own.
+- **On Windows, old run logs are packed again.** Only the newest five stay as plain files, as on a Mac.
+
 ## [1.3.45] — 2026-12-20
 
 ### Added
