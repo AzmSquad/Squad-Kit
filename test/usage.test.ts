@@ -101,6 +101,7 @@ describe('what a run used, from the AI tool module', () => {
 
   it("finds what a saved conversation cost so far in Claude Code's own record of it", () => {
     vi.stubEnv('HOME', tmp);
+    vi.stubEnv('USERPROFILE', tmp);
     const dir = path.join(tmp, '.claude', 'projects', '-app');
     fs.mkdirSync(dir, { recursive: true });
     const line = (o: object) => `${JSON.stringify(o)}\n`;

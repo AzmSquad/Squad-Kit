@@ -63,13 +63,13 @@ beforeEach(() => {
   asked.length = 0;
   tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'squad-merged-outside-')));
   const remote = path.join(tmp, 'remote.git');
-  sh(`git init -q --bare -b main ${remote}`, tmp);
+  sh(`git init -q --bare -b main "${remote}"`, tmp);
   project = path.join(tmp, 'app');
   fs.mkdirSync(project);
   sh('git init -q -b main', project);
   fs.writeFileSync(path.join(project, 'fee.txt'), 'fee = 500\n');
   commit(project, 'start');
-  sh(`git remote add origin ${remote} && git push -q origin main`, project);
+  sh(`git remote add origin "${remote}" && git push -q origin main`, project);
   bp = boardPaths(path.join(project, '.squad'));
   writeMeta(bp, {
     project: 'App',

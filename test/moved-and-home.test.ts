@@ -113,6 +113,7 @@ describe('a terminal open in the home folder', () => {
     fs.mkdirSync(path.join(home, 'Documents', 'notes'), { recursive: true });
     fs.writeFileSync(path.join(home, 'Documents', 'private.txt'), 'private\n');
     vi.stubEnv('HOME', home);
+    vi.stubEnv('USERPROFILE', home);
   });
 
   it('squad init refuses there, so no .squad is made', async () => {

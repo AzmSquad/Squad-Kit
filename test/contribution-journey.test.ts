@@ -32,14 +32,14 @@ const SELF = { name: 'squad-kit', bin: { squad: './dist/cli.js' }, repository: {
 function clone(origin: string, pkg: object = SELF): BoardPaths {
   tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'squad-journey-')));
   const remote = path.join(tmp, 'remote.git');
-  sh(`git init -q --bare -b main ${remote}`, tmp);
+  sh(`git init -q --bare -b main "${remote}"`, tmp);
   project = path.join(tmp, 'squad-kit');
   fs.mkdirSync(project);
   sh('git init -q -b main', project);
   fs.writeFileSync(path.join(project, 'package.json'), JSON.stringify(pkg));
   sh('git add -A && git commit -qm start', project);
   // pushInsteadOf too: in squad-kit's guard (a story on squad-kit's own code) a push is checked by the address it was given.
-  sh(`git remote add origin ${origin} && git config url.${remote}.insteadOf ${origin} && git config url.${remote}.pushInsteadOf ${origin} && git push -q origin main`, project);
+  sh(`git remote add origin ${origin} && git config "url.${remote}.insteadOf" ${origin} && git config "url.${remote}.pushInsteadOf" ${origin} && git push -q origin main`, project);
   const bp = boardPaths(path.join(project, '.squad'));
   writeMeta(bp, {
     project: 'squad-kit',

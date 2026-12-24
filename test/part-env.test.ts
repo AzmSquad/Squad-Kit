@@ -57,8 +57,8 @@ let root: string;
 let bp: BoardPaths;
 const sh = (cmd: string, cwd = root) => execSync(cmd, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const write = (file: string, text: string, dir = root) => {
-  fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
-  fs.writeFileSync(path.join(dir, file), text);
+  fs.mkdirSync(path.dirname(path.resolve(dir, file)), { recursive: true });
+  fs.writeFileSync(path.resolve(dir, file), text);
 };
 const local = { repo: '.', path: '.env.dev' };
 

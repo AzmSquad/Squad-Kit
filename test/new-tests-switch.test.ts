@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { Hono } from 'hono';
 import type { Release, Ticket } from '../src/board/types.js';
 import { codeAt } from './support/code-at.js';
@@ -207,7 +208,7 @@ describe('on the board', () => {
     vi.stubGlobal('window', { location: { pathname: '/' } });
     try {
       // React lives with the board's own packages, and the root type check does not read its JSX.
-      const board = (file: string) => import(/* @vite-ignore */ new URL(`../console-ui/${file}`, import.meta.url).pathname);
+      const board = (file: string) => import(/* @vite-ignore */ fileURLToPath(new URL(`../console-ui/${file}`, import.meta.url)));
       const { renderToStaticMarkup } = await board('node_modules/react-dom/server.node.js');
       const { createElement } = await board('node_modules/react/index.js');
       const { NoNewTestsLabel, NoNewTestsTag } = await board('src/components/Gates.tsx');

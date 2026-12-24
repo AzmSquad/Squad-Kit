@@ -11,6 +11,7 @@ import { callTool, savedFiles } from './support/window.js';
 import { checkAnswer, isProofCheck, type FakeCheck } from './support/proof-check.js';
 
 import { inGuard } from './support/in-guard.js';
+import { LAST_PID, shPath } from './support/fake-tool.js';
 /**
  * One app for the Reviewer and the Tester (MA-18: squad-kit started the app for the review, stopped it, and started it
  * again for the proof and for a retake, 30 to 60 seconds each on a big app). The app started for the Reviewer's look
@@ -104,7 +105,7 @@ const answers = (url: string) => fetch(url, { signal: AbortSignal.timeout(2000) 
 
 /** A program left running the way a finished test run leaves one: the shell that started it is gone. */
 function orphan(cwd: string): number {
-  const out = execFileSync('/bin/sh', ['-c', `"${process.execPath}" -e "setInterval(() => {}, 1000)" >/dev/null 2>&1 & echo $!`], { cwd, encoding: 'utf8' });
+  const out = execFileSync(shPath(), ['-c', `"${process.execPath}" -e "setInterval(() => {}, 1000)" >/dev/null 2>&1 & echo ${LAST_PID}`], { cwd, encoding: 'utf8' });
   const pid = Number(out.trim());
   started.push(pid);
   return pid;

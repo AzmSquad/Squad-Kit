@@ -6,6 +6,7 @@ import { execSync } from 'node:child_process';
 import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
 import type { Ticket } from '../src/board/types.js';
 import { callTool, textOf } from './support/window.js';
+import { fakeTool } from './support/fake-tool.js';
 
 /**
  * The Builder's last run_checks of a check passed, and it changed nothing after: the checks step uses that result
@@ -475,7 +476,7 @@ describe.skipIf(process.platform === 'win32')('one test file on its own', () => 
   /** The tool and a test file in the story's copy, as an install and the project's own tests would put them. */
   const install = (copy: string) => {
     fs.mkdirSync(path.join(copy, 'node_modules', '.bin'), { recursive: true });
-    fs.writeFileSync(path.join(copy, 'node_modules', '.bin', 'playwright'), PLAYWRIGHT, { mode: 0o755 });
+    fakeTool(path.join(copy, 'node_modules', '.bin'), 'playwright', PLAYWRIGHT);
     fs.mkdirSync(path.join(copy, 'tests', 'e2e'), { recursive: true });
     fs.writeFileSync(path.join(copy, 'tests', 'e2e', 'rooms.spec.ts'), '// the rooms\n');
     fs.writeFileSync(path.join(copy, 'tests', 'e2e', 'broken.spec.ts'), '// fails\n');

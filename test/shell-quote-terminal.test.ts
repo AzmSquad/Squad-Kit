@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { shellArg, shellQuote } from '../src/utils/text.js';
 import { shellArg as boardArg, shellQuote as boardQuote } from '../console-ui/src/lib/text.js';
 import { offerCommand } from '../src/commands/now.js';
+import { shPath } from './support/fake-tool.js';
 
 /**
  * Commands squad-kit shows for the person to copy, with their own words in them: a question, a name, an address. A
@@ -12,7 +13,7 @@ import { offerCommand } from '../src/commands/now.js';
 const TRICKY = ['Log in', "Don't", 'Costs $5 $(echo ran)', 'a `id` b', 'ends in \\', 'Say "hi" !now', "it's $HOME", '; rm -rf ~', '#not a comment', 'a\nb', ''];
 
 /** What /bin/sh hands the program as its arguments, one per line. */
-const argsOf = (line: string) => execFileSync('/bin/sh', ['-c', `printf '%s\\n' ${line}`], { encoding: 'utf8' });
+const argsOf = (line: string) => execFileSync(shPath(), ['-c', `printf '%s\\n' ${line}`], { encoding: 'utf8' });
 
 describe('quoting for a shell, on the terminal side', () => {
   it('quotes plain text in double quotes, and text a shell would read in single quotes', () => {

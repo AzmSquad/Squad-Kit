@@ -7,6 +7,7 @@ import yaml from 'js-yaml';
 import { Hono } from 'hono';
 import type { Ticket } from '../src/board/types.js';
 import type { DbTemplate, StoryRef, TemplateOptions } from '../src/engine/db/types.js';
+import { fakeTool } from './support/fake-tool.js';
 
 /**
  * A database of its own for each story, with a fake adapter in place of a real server: learning the database and
@@ -737,7 +738,7 @@ describe("a story's own Redis, with its database", () => {
   beforeEach(() => {
     // A stand-in redis-cli that only writes down what it was given: no real Redis.
     tools = fs.mkdtempSync(path.join(os.tmpdir(), 'squad-redis-cli-'));
-    fs.writeFileSync(path.join(tools, 'redis-cli'), `#!/bin/sh\necho "$@" >> "${tools}/calls.txt"\necho OK\n`, { mode: 0o755 });
+    fakeTool(tools, 'redis-cli', `#!/bin/sh\necho "$@" >> "${tools}/calls.txt"\necho OK\n`);
     vi.stubEnv('SQUAD_DB_TOOL_DIRS', tools);
     write('docker-compose.yml', 'services:\n  api:\n    build: .\n    environment:\n      REDIS_URL: redis://cache:6379\n  cache:\n    image: redis:7\n    ports: ["6379:6379"]\n');
     sh('git add -A && git -c user.name=t -c user.email=t@t commit -qm cache');

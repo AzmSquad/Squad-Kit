@@ -189,7 +189,7 @@ describe("a story's copy", () => {
       const f = { repo: '.', path: 'public/config.js' };
       fs.mkdirSync(path.dirname(storyFile(bp, f)), { recursive: true });
       fs.writeFileSync(storyFile(bp, f), TEST);
-      fs.symlinkSync(outside, path.join(wt, 'public'));
+      fs.symlinkSync(outside, path.join(wt, 'public'), 'junction');
       expect(placeStoryFiles(bp, '.', wt).missing).toEqual(['public/config.js']);
       expect(fs.existsSync(path.join(outside, 'config.js'))).toBe(false);
     } finally {

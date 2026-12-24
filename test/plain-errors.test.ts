@@ -17,6 +17,7 @@ import { mountRequirementsApi } from '../src/console/api/requirements.js';
 import { addBreakdown } from '../src/board/requirements-actions.js';
 import { buildPaths } from '../src/core/paths.js';
 import { Azure, AzureError } from '../src/modules/azure/client.js';
+import { shPath } from './support/fake-tool.js';
 
 /** Any error used to reach a toast as it was. Only words meant for a person pass now, and the raw ones go to the app log. */
 
@@ -45,7 +46,7 @@ const rawGit = () => {
 };
 const rawCommand = () => {
   try {
-    execFileSync('/bin/sh', ['-c', 'echo boom >&2; exit 3'], { stdio: 'pipe' });
+    execFileSync(shPath(), ['-c', 'echo boom >&2; exit 3'], { stdio: 'pipe' });
   } catch (err) {
     return err;
   }

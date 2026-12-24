@@ -8,6 +8,7 @@ import path from 'node:path';
 import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
 import type { Ticket } from '../src/board/types.js';
 import { callTool, textOf } from './support/window.js';
+import { fakeTool } from './support/fake-tool.js';
 
 /**
  * The whole product, for a story: everything its change touches runs together, on the parts' usual addresses, one story at
@@ -476,7 +477,7 @@ describe('Your apps', () => {
     const socket = path.join(root, 'docker.sock');
     fs.mkdirSync(bin);
     fs.writeFileSync(socket, '');
-    fs.writeFileSync(path.join(bin, 'docker'), `#!/bin/sh\necho "$COMPOSE_PROJECT_NAME $*" >> "${said}"\ncase " $* " in *" up "*) exec node server.js ;; esac\n`, { mode: 0o755 });
+    fakeTool(bin, 'docker', `#!/bin/sh\necho "$COMPOSE_PROJECT_NAME $*" >> "${said}"\ncase " $* " in *" up "*) exec node server.js ;; esac\n`);
     const api = path.join(root, 'api-server');
     fs.writeFileSync(path.join(api, 'docker-compose.yml'), 'services: {}\n');
     sh('git add -A && git -c user.name=t -c user.email=t@t commit -qm compose', api);

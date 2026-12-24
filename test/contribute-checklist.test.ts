@@ -29,7 +29,7 @@ const SELF = { name: 'squad-kit', bin: { squad: './dist/cli.js' }, repository: {
 function clone(origin: string, pkg: object = SELF, base = 'main') {
   tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'squad-contribute-')));
   remote = path.join(tmp, 'remote.git');
-  sh(`git init -q --bare -b main ${remote}`, tmp);
+  sh(`git init -q --bare -b main "${remote}"`, tmp);
   project = path.join(tmp, 'squad-kit');
   fs.mkdirSync(path.join(project, 'test/architecture'), { recursive: true });
   sh('git init -q -b main', project);
@@ -38,7 +38,7 @@ function clone(origin: string, pkg: object = SELF, base = 'main') {
   fs.writeFileSync(path.join(project, 'test/architecture/rest-commands.json'), JSON.stringify({ commands: { a: 'squad a', b: 'squad b', c: 'squad c' } }));
   sh('git add -A && git commit -qm start', project);
   // pushInsteadOf too: in squad-kit's guard (a story on squad-kit's own code) a push is checked by the address it was given.
-  sh(`git remote add origin ${origin} && git config url.${remote}.insteadOf ${origin} && git config url.${remote}.pushInsteadOf ${origin} && git push -q origin main`, project);
+  sh(`git remote add origin ${origin} && git config "url.${remote}.insteadOf" ${origin} && git config "url.${remote}.pushInsteadOf" ${origin} && git push -q origin main`, project);
   const bp = boardPaths(path.join(project, '.squad'));
   writeMeta(bp, {
     project: 'squad-kit',
@@ -131,7 +131,7 @@ describe('the contribution checklist', () => {
     undo.push(fakeGh('ready'));
     const bp = clone('https://github.com/sara/squad-kit.git');
     // The copy on GitHub took the main repo's newest (what GitHub's sync does): it is in the folder git pushes to.
-    sh(`git clone -q ${remote} other && cd other && echo new > news.txt && git add -A && git commit -qm news && git push -q origin main`, tmp);
+    sh(`git clone -q "${remote}" other && cd other && echo new > news.txt && git add -A && git commit -qm news && git push -q origin main`, tmp);
     let synced = false;
     gh = fakeGitHub((c) => {
       if (route(c, 'GET', '/user')) return { body: { login: 'sara' } };
@@ -164,7 +164,7 @@ describe('the contribution checklist', () => {
       return undefined;
     });
     const remoteTip = sh('git rev-parse main', remote);
-    sh(`git clone -q ${remote} other && cd other && echo theirs > t.txt && git add -A && git commit -qm theirs && git push -q origin main`, tmp);
+    sh(`git clone -q "${remote}" other && cd other && echo theirs > t.txt && git add -A && git commit -qm theirs && git push -q origin main`, tmp);
     await expect(bringCopyUpToDate(bp)).rejects.toThrow('main on this computer has changes that your copy on the code host does not have, so squad-kit leaves it as it is. Nothing was changed.');
     expect(sh('git log -1 --format=%s', project)).toBe('mine');
     expect(remoteTip).not.toBe('');

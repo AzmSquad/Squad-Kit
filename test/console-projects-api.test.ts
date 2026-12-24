@@ -19,6 +19,8 @@ describe('console server recent projects', () => {
     prevHome = process.env.HOME;
     fakeHome = await mkdtemp(path.join(tmpdir(), 'squad-fake-home-'));
     process.env.HOME = fakeHome;
+    // Windows takes the home folder from here; the shared setup gives each file its own.
+    process.env.USERPROFILE = fakeHome;
 
     ({ startConsoleServer } = await import('../src/console/server.js'));
     ({ buildPaths } = await import('../src/core/paths.js'));

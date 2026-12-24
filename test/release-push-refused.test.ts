@@ -71,13 +71,13 @@ beforeEach(() => {
   remote = path.join(tmp, 'remote.git');
   mate = path.join(tmp, 'mate');
   fs.mkdirSync(project);
-  sh(`git init -q --bare -b main ${remote}`, tmp);
-  sh(`git init -q -b main && git remote add origin ${remote}`, project);
+  sh(`git init -q --bare -b main "${remote}"`, tmp);
+  sh(`git init -q -b main && git remote add origin "${remote}"`, project);
   fs.writeFileSync(path.join(project, 'package.json'), JSON.stringify({ name: 'app', version: '1.4.2' }, null, 2));
   fs.writeFileSync(path.join(project, 'limit.txt'), 'limit = 2\n');
   commit(project, 'start');
   sh('git push -q origin main', project);
-  sh(`git clone -q ${remote} ${mate}`, tmp);
+  sh(`git clone -q "${remote}" "${mate}"`, tmp);
   bp = boardPaths(path.join(project, '.squad'));
   writeMeta(bp, {
     project: 'App',
@@ -404,18 +404,18 @@ describe('a teammate pushed main while the release was being made', () => {
     expect(fs.readFileSync(path.join(project, 'theirs.txt'), 'utf8')).toBe('theirs\n');
     expect(readTicket(bp, 'AP-1')).toMatchObject({ stage: 'done' });
     // The tag names the release itself.
-    expect(sh(`git rev-parse ${r.version}^{commit}`, remote)).not.toBe(mateTip);
+    expect(sh(`git rev-parse "${r.version}^{commit}"`, remote)).not.toBe(mateTip);
     expect(sh('git tag', remote)).toBe(r.version);
   }, 60_000);
 
   it('Push again settles it too, when the remote was down first and a teammate pushed meanwhile', async () => {
     proofReady('AP-1', 'one.txt', 'one\n');
     actions.approve(bp, 'AP-1');
-    sh(`git remote set-url origin ${path.join(tmp, 'gone.git')}`, project);
+    sh(`git remote set-url origin "${path.join(tmp, 'gone.git')}"`, project);
     const first = await actions.releaseVersion(bp);
     expect(first.unpushed).toHaveLength(1);
     expect(first.unpushed![0]!.plain).toMatch(/could not reach your team's shared copy of the code/);
-    sh(`git remote set-url origin ${remote}`, project);
+    sh(`git remote set-url origin "${remote}"`, project);
     teammatePushes('theirs.txt', 'theirs\n');
 
     const r = await actions.pushReleaseAgain(bp, first.version);

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { boardPaths, writeMeta } from '../src/board/store.js';
 import { copyDbEnv, copyDbFiles, forgetWiring, rewireCopy } from '../src/engine/db-env.js';
 import { chooseRedisNumber, dropStoryRedis, redisNumberIn, redisView, rewireStoryRedis, setUpStoryRedis, storyRedisNumbers, withRedisNumber, type RedisCli } from '../src/engine/story-redis.js';
+import { fakeTool } from './support/fake-tool.js';
 
 /**
  * A story's own Redis database number: chosen once per story, from 1 to 15, never 0 and never another story's; given to
@@ -41,7 +42,7 @@ beforeEach(() => {
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'squad-redis-')));
   // A redis-cli that is never run here: the fake above runs in its place.
   tools = fs.mkdtempSync(path.join(os.tmpdir(), 'squad-redis-tools-'));
-  fs.writeFileSync(path.join(tools, 'redis-cli'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  fakeTool(tools, 'redis-cli', '#!/bin/sh\nexit 0\n');
   vi.stubEnv('SQUAD_DB_TOOL_DIRS', tools);
   write('.gitignore', '.env.dev\n.squad/\n');
   write('docker-compose.yml', 'services:\n  api:\n    build: .\n    env_file: .env.dev\n  cache:\n    image: redis:7\n    ports: ["6379:6379"]\n');

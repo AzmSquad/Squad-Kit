@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fileURLToPath } from 'node:url';
 
 /**
  * The open ticket's top row shows the title once it scrolls away (console-ui/src/pages/drawer/top-row.ts). With the
@@ -6,7 +7,7 @@ import { describe, expect, it } from 'vitest';
  * again until React stopped the page: "This page ran into a problem" (Minified React error #185).
  */
 
-const { FlipGuard, topRow } = await import(/* @vite-ignore */ new URL('../../console-ui/src/pages/drawer/top-row.ts', import.meta.url).pathname);
+const { FlipGuard, topRow } = await import(/* @vite-ignore */ fileURLToPath(new URL('../../console-ui/src/pages/drawer/top-row.ts', import.meta.url)));
 
 /** A panel as a 1366-wide laptop drew it: the top row wraps to 82 px with its links, 44 px with the title. */
 const FULL = 82;

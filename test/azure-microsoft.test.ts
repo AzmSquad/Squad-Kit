@@ -511,7 +511,7 @@ describe("squad-kit's own az folder", () => {
     fs.writeFileSync(path.join(theirs, 'keep.txt'), 'mine');
     fs.mkdirSync(path.dirname(azFolder()), { recursive: true });
     fs.rmSync(azFolder(), { recursive: true, force: true });
-    fs.symlinkSync(theirs, azFolder());
+    fs.symlinkSync(theirs, azFolder(), 'junction');
     const env = azEnv();
     expect(env.AZURE_CONFIG_DIR).toBe(azFolder());
     expect(fs.lstatSync(azFolder()).isSymbolicLink()).toBe(false);

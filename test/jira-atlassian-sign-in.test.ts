@@ -234,7 +234,7 @@ describe("squad-kit's folder", () => {
     use(fakeAtlassian());
     const outside = fs.mkdtempSync(path.join(path.dirname(privateFolder('atlassian')), 'elsewhere-'));
     fs.writeFileSync(path.join(outside, 'sign-in.json'), JSON.stringify({ refreshToken: 'planted', sites: [], refreshedAt: '', until: '' }));
-    fs.symlinkSync(outside, privateFolder('atlassian'));
+    fs.symlinkSync(outside, privateFolder('atlassian'), 'junction');
     expect(readAtlassianSignIn()).toBeNull();
     const f = await startAtlassianSignIn(undefined, () => undefined);
     await arrive(f.url!, { code: GOOD_CODE });
