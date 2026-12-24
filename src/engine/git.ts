@@ -7,6 +7,7 @@ import path from 'node:path';
 import { squadHome } from '../core/home.js';
 import { NOT_A_PROJECT_FOLDER, isOwnFolder } from '../core/paths.js';
 import { OWN_GROUP, endGroup, endPid, signalGroup, takenOver, track, trackTask, whenExited } from './process-group.js';
+import { ownRepoOnly, sameFolder } from './own-repo.js';
 import { hookFiles, isHookFile } from './hook-files.js';
 import { clearHookGit, commitsIn, endHookGroup, hookGitEnv, hookGitLeft, hookWords, makeHookGit, noteHookGroup, putFilesBack, putFilesBackLater } from './hook-git.js';
 import { commitGuard, guardBlockedDetail, guardBlockedPath, projectEnv, spawnProject, type GuardSpec } from './project-guard.js';
@@ -291,18 +292,17 @@ const nestedLink = (line: string) => (line.startsWith('160000 ') ? line.slice(li
  * nothing of the lists it reads, so it finds them on any size, and when git cannot say, that is an error: a safety
  * check must never quietly find nothing.
  */
-function nestedRepos(dir: string, env?: Record<string, string>): string[] {
+function nestedRepos(dir: string, env: Record<string, string>): string[] {
   const found: string[] = [];
   gitRecordsNow(dir, NESTED_LINKS, '\0', (l) => void (nestedLink(l) !== null && found.push(nestedLink(l)!)), env);
   gitRecordsNow(dir, NESTED_FRESH, '\0', (f) => void (f.endsWith('/') && found.push(f.slice(0, -1))), env);
   return found;
 }
 
-async function nestedReposLater(dir: string, env?: Record<string, string>): Promise<string[]> {
+async function nestedReposLater(dir: string, env: Record<string, string>): Promise<string[]> {
   const found: string[] = [];
-  const how = env ? { env } : {};
-  await gitRecords(dir, NESTED_LINKS, '\0', (l) => void (nestedLink(l) !== null && found.push(nestedLink(l)!)), how);
-  await gitRecords(dir, NESTED_FRESH, '\0', (f) => void (f.endsWith('/') && found.push(f.slice(0, -1))), how);
+  await gitRecords(dir, NESTED_LINKS, '\0', (l) => void (nestedLink(l) !== null && found.push(nestedLink(l)!)), { env });
+  await gitRecords(dir, NESTED_FRESH, '\0', (f) => void (f.endsWith('/') && found.push(f.slice(0, -1))), { env });
   return found;
 }
 
@@ -324,18 +324,19 @@ export function keepOwnBuildsOut(dir: string): void {
 const notOwnBuilds = () => OWN_BUILD_DIRS.map((d) => `:(top,exclude,glob)**/${d}/**`);
 
 /**
- * Stages all the work in a folder, and nothing of a nested repo. git would otherwise look inside it with that repo's own
- * settings, and anything in the copy can write those: this is the one way the engine stages everything.
+ * The one way the engine stages all the work in a folder: nothing of a repo above it (own-repo.ts), and nothing of a
+ * nested repo, which git would look inside with that repo's own settings, and anything in the copy can write those.
  */
 export function stageAll(dir: string, env?: Record<string, string>): void {
-  const out = [...notThese([...nestedRepos(dir, env), ...placedIn(dir)]), ...notOwnBuilds()];
-  git(dir, ['add', '-A', ...(out.length ? ['--', ':/', ...out] : [])], env ? { env } : {});
+  const only = ownRepoOnly(dir, env);
+  const out = [...notThese([...nestedRepos(dir, only), ...placedIn(dir)]), ...notOwnBuilds()];
+  git(dir, ['add', '-A', ...(out.length ? ['--', ':/', ...out] : [])], { env: only });
 }
 
-/** stageAll, beside everything else: on a big project it reads every file. */
 export async function stageAllLater(dir: string, env?: Record<string, string>, signal?: AbortSignal): Promise<void> {
-  const out = [...notThese([...(await nestedReposLater(dir, env)), ...placedIn(dir)]), ...notOwnBuilds()];
-  await gitLater(dir, ['add', '-A', ...(out.length ? ['--', ':/', ...out] : [])], { ...(env ? { env } : {}), ...(signal ? { signal } : {}) });
+  const only = ownRepoOnly(dir, env);
+  const out = [...notThese([...(await nestedReposLater(dir, only)), ...placedIn(dir)]), ...notOwnBuilds()];
+  await gitLater(dir, ['add', '-A', ...(out.length ? ['--', ':/', ...out] : [])], { env: only, ...(signal ? { signal } : {}) });
 }
 
 /** The list of local files squad-kit placed in a copy, in the copy's own git folder, where no agent writes. */
@@ -498,7 +499,6 @@ export function hasCommits(dir: string): boolean {
   return git(dir, ['rev-parse', '--verify', 'HEAD'], { allowFail: true }) !== '';
 }
 
-/** A new project starts as an empty folder: give it a repo and a first commit so tickets can branch. */
 /** Never part of a first commit squad-kit makes: squad-kit's own folder, what tools generate, and secrets. */
 const FIRST_COMMIT_SKIPS = ['/.squad/', 'node_modules/', 'dist/', 'build/', '.next/', 'target/', 'bin/', 'obj/', '.venv/', 'venv/', '__pycache__/', '.DS_Store', '*.log', '.env', '.env.*'];
 
@@ -761,7 +761,7 @@ export function copyGitDir(root: string, dir: string): string | null {
   if (!fs.lstatSync(path.join(dir, '.git'), { throwIfNoEntry: false })?.isFile()) return null;
   const own = git(dir, ['rev-parse', '--absolute-git-dir'], { allowFail: true });
   const common = git(root, ['rev-parse', '--git-common-dir'], { allowFail: true });
-  return own && common && path.dirname(path.dirname(own)) === realOf(path.resolve(root, common)) ? own : null;
+  return own && common && sameFolder(path.dirname(path.dirname(own)), path.resolve(root, common)) ? own : null;
 }
 
 /** git's own record of where a copy is: what a move in one step leaves for it to be told. */
