@@ -72,6 +72,9 @@ export class PhoneOpen {
   private release: (() => void) | null = null;
   private timer: NodeJS.Timeout | null = null;
   readonly settled: Promise<void>;
+  private end!: () => void;
+  /** Resolves once the app is no longer open on the phone: stopped, closed by the person, or never opened. */
+  readonly ended = new Promise<void>((r) => (this.end = r));
 
   private phone: PhoneModule;
 
@@ -82,6 +85,7 @@ export class PhoneOpen {
     this.phone = phone ?? phoneFor(s.system ?? 'ios');
     if (s.language) this.v.language = s.language;
     this.settled = this.go();
+    void this.settled.then(() => this.v.state === 'failed' && this.end());
   }
 
   /** How it stands now, with the time left counted down. */
@@ -206,6 +210,7 @@ export class PhoneOpen {
     this.release?.();
     this.release = null;
     this.s.onEnd?.(words);
+    this.end();
   }
 
   /** Stop: the app closes and squad-kit's phone shuts down. A start on its way ends where it is. */
@@ -220,5 +225,6 @@ export class PhoneOpen {
     this.release = null;
     if (dev) await shutDownGently(this.phone, dev.id, this.s.log).catch(() => undefined);
     if (this.v.state !== 'failed') this.v = { state: 'stopped', ...(this.v.device ? { device: this.v.device } : {}) };
+    this.end();
   }
 }

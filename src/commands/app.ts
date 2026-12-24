@@ -173,13 +173,19 @@ async function runHere(bp: BoardPaths, name: string, opts: StartOptions, again: 
     return;
   }
   ui.info('Press Ctrl-C to stop it.');
-  const why = await Promise.race([stopAsked.then(() => 'stop' as const), runner.exited(name).then(() => 'ended' as const)]);
+  // An app on the phone has no program of its own here, so nothing else keeps this command running.
+  const awake = setInterval(() => undefined, 60_000);
+  const why = await Promise.race([stopAsked.then(() => 'stop' as const), runner.exited(name).then(() => 'ended' as const)]).finally(() => clearInterval(awake));
   if (why === 'stop') {
     await runner.stop(name).catch(() => undefined);
     ui.info(`Stopped ${name}.`);
     return;
   }
   const after = await runner.statusOf(name);
+  if (after.phone?.run?.ended) {
+    ui.info(after.phone.run.ended);
+    return;
+  }
   ui.failure(after.error ?? `${name} stopped by itself.`);
   process.exitCode = 1;
 }

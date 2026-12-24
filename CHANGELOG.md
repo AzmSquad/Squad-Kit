@@ -15,6 +15,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   uses the same pictures while the app has not changed; when it changed meanwhile, they are taken again. When no
   picture can be taken, the design goes on as before and the story's activity says why. Fixes #54.
 
+### Fixed
+
+- **`squad app start --phone` stays while the app is open.** With the board closed, it said the app "stopped by itself" as
+  soon as the app opened, and left the phone running. It now stays until you press Ctrl-C or close the phone's window,
+  and says which.
+- **Typing on squad-kit's phone works on a slow computer.** Maestro waits for the screen to be still after each tap,
+  which can take over 30 seconds on Windows. squad-kit gave up too early and said "The screen took too long to react",
+  even when the words were typed right. It now waits longer; a part that is not on the screen still fails as fast.
+
 ## [1.3.45] — 2026-12-20
 
 ### Added

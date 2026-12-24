@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -49,7 +49,7 @@ interface Fake {
   screen: string;
 }
 
-function fakeMaestro(f: Fake) {
+function fakeMaestro(f: Fake, runMs = 0) {
   return (binary: string, args: string[], env: NodeJS.ProcessEnv) => {
     f.args = args;
     f.env = env;
@@ -72,7 +72,9 @@ function fakeMaestro(f: Fake) {
           const a = f.answer(m.params.arguments!.yaml!);
           result = { content: [{ type: 'text', text: a.text }], ...(a.isError ? { isError: true } : {}) };
         }
-        stdout.write(`${JSON.stringify({ jsonrpc: '2.0', id: m.id, result })}\n`);
+        const send = () => stdout.write(`${JSON.stringify({ jsonrpc: '2.0', id: m.id, result })}\n`);
+        if (runMs && m.params?.name === 'run') setTimeout(send, runMs);
+        else send();
       }
     });
     return {
@@ -246,6 +248,19 @@ describe('Maestro on Android', () => {
     await d.act('dev.test.app', step({ action: 'fill', target: { label: 'Name' }, value: 'Huda' }), 3000);
     await d.act('dev.test.app', step({ action: 'press', key: 'Escape' }), 3000);
     expect(f.flows.map(body)).toEqual(['- tapOn:\n    text: "Name"\n- eraseText: 6\n- inputText: "Huda"']);
+  });
+
+  it('typing that takes Maestro 45 seconds on a slow computer still works, with the usual 10 seconds a step', async () => {
+    const d = await openMaestro({ device: DEVICE, binary, dir: path.join(tmp, 'phones', 'maestro') }, fakeMaestro(f, 45_000));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      const typed = d.act('dev.test.app', step({ action: 'fill', target: { label: 'Email' }, value: 'a@b.co' }), 10_000).then(() => 'typed', (err: Error) => err.message);
+      await vi.waitFor(() => expect(f.flows).toHaveLength(1));
+      await vi.advanceTimersByTimeAsync(46_000);
+      expect(await typed).toBe('typed');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("Maestro's advert box stays off, and the phone's own environment is passed on", async () => {
