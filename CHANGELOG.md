@@ -15,6 +15,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   uses the same pictures while the app has not changed; when it changed meanwhile, they are taken again. When no
   picture can be taken, the design goes on as before and the story's activity says why. Fixes #54.
 
+### Fixed
+
+- **Pictures on the Android tablet work on a slow computer.** Android's own "System UI isn't responding" box covered the
+  app, and squad-kit said it could not find the part. squad-kit now lets a new phone or tablet finish Android's start-up
+  work once, 5 minutes at most, before it keeps it for later starts, and presses **Wait** if the box still comes. A phone or
+  tablet you already have does this once at its next start.
+- **The keyboard no longer covers Android pictures.** It stayed when a button was tapped after typing, or when putting it
+  away took over 8 seconds.
+- **Long forms on the Android tablet get their picture.** Play Store worked in the background and took half of the tablet's
+  processor, so a form with six fields ran out of time. It is now off on squad-kit's own phones and tablets, as on the Android
+  that squad-kit gets by itself, which has none.
+- **squad-kit names the right device, and why it is left on.** Messages about the Android tablet said "Android phone", and
+  `squad phone stop` said the phone was "taking pictures for a story" while squad-kit was only getting it ready.
+- **A phone app with its own server opens on squad-kit's phone.** Start and Try it yourself said such an app was "not a
+  phone app" and opened its web version. They now open it on the phone, start its server once the app is built, and stop
+  the server with the app. An Android phone reaches the server at localhost. **Use the web version now** is still there.
+- **`squad app start --phone` stays while the app is open.** With the board closed, it said the app "stopped by itself" as
+  soon as the app opened, and left the phone running. It now stays until you press Ctrl-C or close the phone's window,
+  and says which.
+- **Typing on squad-kit's phone works on a slow computer.** Maestro waits for the screen to be still after each tap,
+  which can take over 30 seconds on Windows. squad-kit gave up too early and said "The screen took too long to react",
+  even when the words were typed right. It now waits longer; a part that is not on the screen still fails as fast.
+
 ## [1.3.45] — 2026-12-20
 
 ### Added

@@ -163,6 +163,86 @@ describe("the phone's tools", () => {
     await w.close();
   });
 
+  describe('what covers the app on Android', () => {
+    const android = (over: Partial<FakePhone['module']>) => {
+      h.phone = fakeAndroid();
+      Object.assign(h.phone.module, over);
+      return new PhoneSession({ cwd: tmp, kind: 'flutter', system: 'android', tools: { maestro: '/sk/maestro' }, app: path.join(tmp, 'app-debug.apk'), say: (t) => lines.push(t) });
+    };
+    const run = () => ({ deadline: Date.now() + 30_000, stepMs: 5000 });
+    const words = () => tapped.map((x) => x.replace(/^[^:]+: /, ''));
+
+    it('the keyboard goes before the picture, also when a button was tapped after the typing', async () => {
+      const s = android({ hideKeyboard: async (id) => (h.phone!.calls.push(`keyboard ${id}`), true) });
+      const r = await s.shoot({ page: '/', steps: [{ action: 'fill', target: { label: 'Name' }, value: 'Sara' }, { action: 'click', target: { role: 'button', name: 'Save' } }] }, run());
+      expect(r).toMatchObject({ device: 'Pixel 9' });
+      expect(h.phone!.calls.slice(-2)).toEqual(['keyboard squad-kit-android-phone', 'screenshot squad-kit-android-phone']);
+      // The phone did it itself: Maestro's slow way is not needed.
+      expect(words()).not.toContain('press Escape');
+    });
+
+    it("Maestro puts the keyboard away when the phone's own way did not", async () => {
+      const s = android({ hideKeyboard: async () => false });
+      await s.shoot({ page: '/', steps: [{ action: 'fill', target: { label: 'Name' }, value: 'Sara' }, { action: 'click', target: { role: 'button', name: 'Save' } }] }, run());
+      expect(words().at(-1)).toBe('press Escape');
+    });
+
+    it("a step the phone's own box covered is tried once more when the box is gone, and only then", async () => {
+      let boxes = 0;
+      let open = false;
+      const s = android({ clearBox: async () => (open ? ((open = false), (boxes += 1), true) : false) });
+      await s.ready();
+      const missing = { action: 'click' as const, target: { role: 'button', name: 'Missing' } };
+      expect(await s.shoot({ page: '/', steps: [missing] }, run())).toMatchObject({ step: 1, why: expect.stringContaining('Missing') });
+      expect(words().filter((x) => x.includes('Missing'))).toHaveLength(1);
+      tapped = [];
+      const act = PhoneSession.prototype as unknown as { tapped: (...a: unknown[]) => Promise<unknown> };
+      // The box comes while the step looks for its part, and covers it.
+      const spy = vi.spyOn(act, 'tapped').mockImplementationOnce(async () => {
+        open = true;
+        throw new StepFailure('missing', 'Element not found: Text matching regex: Save');
+      });
+      const r = await s.shoot({ page: '/', steps: [{ action: 'click', target: { role: 'button', name: 'Save' } }] }, run());
+      expect(r).toMatchObject({ device: 'Pixel 9' });
+      expect(boxes).toBe(1);
+      expect(spy).toHaveBeenCalledTimes(2);
+      spy.mockRestore();
+    });
+
+    it('the lines while it gets ready name the tablet when it is the tablet', async () => {
+      h.phone = fakeAndroid();
+      const s = new PhoneSession({ cwd: tmp, kind: 'flutter', system: 'android', sizes: ['tablet'], tools: { maestro: '/sk/maestro' }, app: path.join(tmp, 'app-debug.apk'), say: (t) => lines.push(t) });
+      await s.ready();
+      expect(lines).toHaveLength(3);
+      expect(lines.filter((l) => !l.includes("squad-kit's Android tablet"))).toEqual([]);
+    });
+
+    it('a box over the app just opened: the app opens once more, as the keys that close the box leave a line around it', async () => {
+      const s = android({ clearBox: async () => h.phone!.calls.filter((c) => c.startsWith('launch')).length === 1 });
+      expect(await s.shoot({ page: '/' }, run())).toMatchObject({ device: 'Pixel 9' });
+      expect(h.phone!.calls.filter((c) => c.startsWith('launch'))).toHaveLength(2);
+      // A box that keeps coming never keeps the app opening.
+      const still = android({ clearBox: async () => true });
+      await still.shoot({ page: '/' }, run());
+      expect(h.phone!.calls.filter((c) => c.startsWith('launch'))).toHaveLength(2);
+    });
+
+    it("the tablet's very first start happens while squad-kit gets ready, never inside a picture's time, and says so", async () => {
+      const done = new Set<string>();
+      const s = android({ firstStart: (id) => (done.has(id) ? 0 : 300) });
+      const boot = h.phone!.module.boot.bind(h.phone!.module);
+      h.phone!.module.boot = async (id, o) => {
+        await boot(id, o);
+        done.add(id);
+      };
+      await s.ready();
+      expect(h.phone!.calls.filter((c) => c.startsWith('boot'))).toEqual(['boot squad-kit-android-tablet', 'boot squad-kit-android-phone']);
+      expect(lines.slice(0, 2)).toEqual(["Getting squad-kit's Android tablet ready for its first use, up to 5 minutes, only once", "Getting squad-kit's Android phone ready for its first use, up to 5 minutes, only once"]);
+      // Minutes, once: not kept as the usual time of a start.
+      expect(fs.existsSync(path.join(tmp, 'home', 'tools', 'times.json')) ? fs.readFileSync(path.join(tmp, 'home', 'tools', 'times.json'), 'utf8') : '').not.toContain('android-boot');
+    });
+  });
+
   it("on Android: the project's server ports lead back to this computer before each picture, once squad-kit started it (#58)", async () => {
     h.phone = fakeAndroid();
     const s = new PhoneSession({ cwd: tmp, kind: 'flutter', system: 'android', tools: { maestro: '/sk/maestro' }, app: path.join(tmp, 'app-debug.apk'), say: (t) => lines.push(t) });

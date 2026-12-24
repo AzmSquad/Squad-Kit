@@ -3,14 +3,16 @@ import path from 'node:path';
 import { partsOf, partsToRun } from '../board/parts.js';
 import { readMeta, type BoardPaths } from '../board/store.js';
 import type { BoardMeta, ProductPart, RepoInfo, Ticket } from '../board/types.js';
-import { AddressTaken, CHECK_SILENT_MS, runCommand, startApp, tail, type RunningApp } from './checks.js';
-import { DOCKER_STOP_MS, DOCKER_WAIT_MS, composeRun, dockerGuard } from './compose-run.js';
+import { CHECK_SILENT_MS, runCommand, tail, type RunningApp } from './checks.js';
 import { copiesOf } from './copies.js';
 import { fillOwnCopy } from './local-files.js';
+import { ProductError, startPart } from './part-start.js';
 import { leaveProduct, waitForProduct, type HoldKind, type ProductHold } from './product-lock.js';
 import { dockerBlockedWords, guardSupport, ticketGuard, type GuardSpec } from './project-guard.js';
 import { repoFor, reposOf } from './repos.js';
 import { SETUP_MS, dependencyPrint, updateCopy } from './run-app.js';
+
+export { ProductError, productFailure } from './part-start.js';
 
 /**
  * The whole product, for a story. Everything a story's change touches runs together, each part on its usual address: the
@@ -37,16 +39,6 @@ export interface ProductPlan {
   why?: string;
 }
 
-export class ProductError extends Error {
-  constructor(
-    message: string,
-    /** The exact words, for engineers. */
-    readonly detail?: string,
-  ) {
-    super(message);
-  }
-}
-
 /** squad-kit's own copy of main for a repo a story did not change. Not the one Your apps runs: this one has the story values. */
 export function mainCopyDir(bp: BoardPaths, repo: string): string {
   return path.join(productCopiesDir(bp), repo.replace(/[^\w.-]+/g, '-'));
@@ -61,14 +53,15 @@ function changedParts(meta: BoardMeta, t: Ticket): string[] {
   return partsOf(meta).filter((p) => p.repo === repo).map((p) => p.id);
 }
 
-export function productPlan(bp: BoardPaths, meta: BoardMeta, t: Ticket): ProductPlan {
+/** `without`: a repo to leave out, when what it starts is only the web version of an app that opens on a phone. */
+export function productPlan(bp: BoardPaths, meta: BoardMeta, t: Ticket, without?: string): ProductPlan {
   const copies = copiesOf(meta, t);
   const parts = partsToRun(meta, changedParts(meta, t));
   const places: ProductPlace[] = [];
   for (const part of parts) {
     const repo = reposOf(meta).find((r) => r.path === part.repo);
     // Two parts in one repo start together, from the repo's one command, under the part a person opens.
-    if (!repo || places.some((p) => p.repo.path === repo.path)) continue;
+    if (!repo || repo.path === without || places.some((p) => p.repo.path === repo.path)) continue;
     const inRepo = parts.filter((p) => p.repo === repo.path);
     const front = inRepo.find((p) => !inRepo.some((x) => x.needs.includes(p.id))) ?? part;
     const start = repo.commands.start?.trim();
@@ -124,6 +117,10 @@ export interface ProductStart {
   signal?: AbortSignal;
   /** Who holds the product now: this run waits, and the story says so once. */
   onWait?: (hold: ProductHold) => void;
+  /** It holds the product now, and starts the parts next. */
+  onTurn?: () => void;
+  /** A repo to leave out (productPlan). */
+  without?: string;
   log?: (text: string) => void;
   waitMs?: number;
   limitMs?: number;
@@ -135,9 +132,10 @@ export interface ProductStart {
  * person opens. Holds the product until `stopProduct`. Coming back starts only what is no longer running.
  */
 export async function startProduct(bp: BoardPaths, t: Ticket, holder: string, kind: HoldKind, o: ProductStart = {}): Promise<RunningApp> {
-  const plan = productPlan(bp, readMeta(bp), t);
+  const plan = productPlan(bp, readMeta(bp), t, o.without);
   if (plan.why) throw new ProductError(plan.why);
   await waitForProduct(bp, holder, kind, { ...(o.signal ? { signal: o.signal } : {}), ...(o.onWait ? { onWait: o.onWait } : {}), ...(o.limitMs ? { limitMs: o.limitMs } : {}), ...(o.lookMs ? { lookMs: o.lookMs } : {}) });
+  o.onTurn?.();
   const key = keyOf(bp, holder);
   const list = running.get(key) ?? [];
   running.set(key, list);
@@ -150,7 +148,8 @@ export async function startProduct(bp: BoardPaths, t: Ticket, holder: string, ki
       let app = was && !was.app.ended?.() ? was.app : undefined;
       if (!app) {
         o.log?.(`Starting ${place.part.name} (${place.fromStory ? "the story's copy" : 'main'}) at ${place.url}: ${place.start}`);
-        app = await startPart(bp, t, place, o);
+        // After its copy is ready: a guard says where a folder really is.
+        app = await startPart(bp, place, guardOf(bp, t, place.dir), o);
         list.push({ app, repo: place.repo.path });
       }
       if (place === plan.front) front = app;
@@ -160,42 +159,6 @@ export async function startProduct(bp: BoardPaths, t: Ticket, holder: string, ki
     stopProduct(bp, holder);
     throw err;
   }
-}
-
-/** A Docker stack that is still stopping holds its addresses: the next start waits for it. */
-const composeStops = new Map<string, Promise<void>>();
-
-/** One part, on its usual address. A part that runs in Docker gets the one opening compose-run.ts allows. */
-async function startPart(bp: BoardPaths, t: Ticket, place: ProductPlace, o: ProductStart): Promise<RunningApp> {
-  await composeStops.get(place.url);
-  // After its copy is ready: a guard says where a folder really is.
-  const guard = guardOf(bp, t, place.dir);
-  const compose = composeRun(readMeta(bp), place.repo.path, place.start, place.dir, bp.root);
-  if (compose && 'why' in compose) throw new ProductError(compose.why);
-  const own = compose && guard ? dockerGuard(guard, compose) : guard;
-  try {
-    const app = await startApp(place.dir, compose?.command ?? place.start, place.url, o.waitMs ?? (compose ? DOCKER_WAIT_MS : undefined), o.signal, own, { fixed: true, ...(compose ? { env: compose.env } : {}) });
-    if (!compose) return app;
-    return {
-      ...app,
-      stop: () => {
-        app.stop();
-        const stopped = runCommand(place.dir, compose.stop, DOCKER_STOP_MS, { ...(own ? { guard: own } : {}), env: compose.env }).then(() => undefined, () => undefined);
-        composeStops.set(place.url, stopped);
-        void stopped.then(() => composeStops.delete(place.url));
-      },
-    };
-  } catch (err) {
-    throw productFailure(err, place, own);
-  }
-}
-
-/** A part that would not start, in one plain sentence, with the exact words for engineers. */
-export function productFailure(err: unknown, place: Pick<ProductPlace, 'part'>, guard?: GuardSpec): ProductError {
-  const message = (err as Error).message;
-  if (err instanceof ProductError) return err;
-  if (err instanceof AddressTaken) return new ProductError(`Another program on this computer is using the address of ${place.part.name}, so squad-kit could not run the product. Close that program, then press Try again.`, message);
-  return new ProductError(dockerBlockedWords(message, guard) ?? `squad-kit could not start ${place.part.name}.`, message);
 }
 
 /** The words for a story that waits its turn. */

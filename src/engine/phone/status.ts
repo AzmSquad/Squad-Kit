@@ -2,7 +2,7 @@ import { squadHome } from '../../core/home.js';
 import type { PhoneSize, PhoneState } from '../../modules/phone/types.js';
 import { savedDevices } from './devices.js';
 import { stepTimes, type PhoneStep } from './times.js';
-import { IDLE_MS, keptUp, lastUsed, phoneInUse, stopPhones } from './turn.js';
+import { heldByOther, IDLE_MS, keptUp, lastUsed, phoneInUse, stopPhones } from './turn.js';
 import { closeDrivers, readyToTap } from './session.js';
 import { everyPhone, phoneFor } from './which.js';
 import { tapTools } from './plan.js';
@@ -27,7 +27,7 @@ export interface PhoneLine {
   runtime: string;
   id: string;
   state: PhoneState | 'gone';
-  /** Taking pictures for a story now. */
+  /** In use now: getting ready, or taking pictures for a story. */
   inUse: boolean;
   /** Something else keeps it up, like an open Simulator window: squad-kit leaves it. */
   keptUp: boolean;
@@ -57,7 +57,8 @@ export async function phoneView(): Promise<PhoneView> {
   const here = phones.filter((p) => !p.notHere());
   if (!here.length) return { notHere: phones[0]!.notHere()!, devices: [], timesBy, ...base };
   const used = lastUsed(home);
-  const busy = phoneInUse();
+  // In use by this squad-kit, or by another one on this computer: a board, or a terminal.
+  const busy = phoneInUse() || Boolean(heldByOther(home));
   const devices: PhoneLine[] = [];
   for (const phone of here) {
     const saved = savedDevices(home, phone);
@@ -110,15 +111,17 @@ export async function stopPhoneNow(): Promise<PhoneView & { message: string }> {
     }
     return 'phone';
   };
-  // The phone a story uses now: the one that has devices here, when only one has.
-  const made = here.filter((p) => savedDevices(squadHome(), p).length);
-  const busyWord = made.length === 1 ? made[0]!.words.phone : 'phone';
+  const view = await phoneView();
+  // The one in use: the one that is up, else the only one made here.
+  const inUse = view.devices.find((d) => d.inUse);
+  const made = view.devices.length === 1 ? view.devices[0] : undefined;
+  const busyWord = inUse ? words(inUse.id) : made ? words(made.id) : 'phone';
   const message = r.busy
-    ? `squad-kit's ${busyWord} is taking pictures for a story now. It shuts down by itself when it has been unused for ${Math.round(IDLE_MS / 60_000)} minutes.`
+    ? `squad-kit's ${busyWord} is in use now: it is getting ready, or taking pictures for a story. It shuts down by itself when it has been unused for ${Math.round(IDLE_MS / 60_000)} minutes.`
     : r.left.length
       ? `Something else keeps squad-kit's ${list([...new Set(r.left.map(words))])} open, like an open window, so squad-kit left it. Close that window to shut it down.`
       : r.stopped.length
         ? `squad-kit shut down its ${list([...new Set(r.stopped.map(words))])}.`
         : `squad-kit's phones are not running.`;
-  return { ...(await phoneView()), message };
+  return { ...view, message };
 }

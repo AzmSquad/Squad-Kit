@@ -95,14 +95,37 @@ describe('squad-kit phones, on the board and in the terminal', () => {
     expect(h.phone.calls).toEqual([]);
   });
 
-  it('a phone taking pictures for a story is left, and the answer says so', async () => {
+  it('a phone in use is left, and the answer says so: squad-kit may be only getting it ready', async () => {
     await desk.withPhone(h.phone!.module, 'phone', async () => undefined);
     let release!: () => void;
     const using = desk.withPhone(h.phone!.module, 'phone', () => new Promise<void>((r) => (release = r)));
     await new Promise((r) => setTimeout(r, 20));
     const r = await api()('POST', '/api/v1/phone/stop');
-    expect(r.body.message).toBe("squad-kit's iPhone is taking pictures for a story now. It shuts down by itself when it has been unused for 10 minutes.");
+    expect(r.body.message).toBe("squad-kit's iPhone is in use now: it is getting ready, or taking pictures for a story. It shuts down by itself when it has been unused for 10 minutes.");
     expect(r.body.devices[0]).toMatchObject({ state: 'booted', inUse: true });
+    release();
+    await using;
+  });
+
+  it('one that another squad-kit uses is in use too, with no time when it shuts down', async () => {
+    await desk.withPhone(h.phone!.module, 'phone', async () => undefined);
+    desk.useDeskHost({ freeBytes: async () => 8 * 1024 ** 3, load: () => 1, cores: () => 10, alive: () => true, sleep: async () => undefined });
+    const lock = path.join(process.env.SQUAD_KIT_HOME!, 'phones', 'lock.json');
+    fs.writeFileSync(lock, JSON.stringify({ pid: process.ppid }));
+    const r = await api()('POST', '/api/v1/phone/stop');
+    fs.rmSync(lock);
+    expect(r.body.message).toMatch(/^squad-kit's iPhone is in use now: /);
+    expect(r.body.devices[0]).toMatchObject({ state: 'booted', inUse: true });
+    expect(r.body.devices[0].offAt).toBeUndefined();
+  });
+
+  it('says tablet when the tablet is the one in use', async () => {
+    await desk.withPhone(h.phone!.module, 'phone', async () => undefined);
+    let release!: () => void;
+    const using = desk.withPhone(h.phone!.module, 'tablet', () => new Promise<void>((r) => (release = r)));
+    await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+    const r = await api()('POST', '/api/v1/phone/stop');
+    expect(r.body.message).toMatch(/^squad-kit's iPad is in use now: /);
     release();
     await using;
   });
