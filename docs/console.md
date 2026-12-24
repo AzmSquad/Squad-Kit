@@ -885,6 +885,9 @@ unused, and when the board stops); one that was running before is yours, and is 
 - **Start and Try it yourself** work as on the iPhone. A hidden emulator can't show a window later, so for you it starts
   again from its snapshot with its window (about 5 seconds), and the app goes on after. **Stop** closes the app and
   shuts the phone down by its serial; closing the emulator's window yourself stops it too.
+- An app that is one part of a product, with its own server, opens on the phone too. Once the app is built, squad-kit starts
+  the server on its usual address and leads an Android phone to it, and the server stops with the app. **Use the web version
+  now** still opens it in the browser.
 - One phone runs at a time, iPhone or Android, shared through the same queue, and it shuts down after 10 minutes unused
   and when the board stops. On Ctrl-C or a stop signal the board first closes Maestro, then shuts its phones down (the
   emulator by its serial, with the console token in squad-kit's own folder; if the console says no, its exact process),

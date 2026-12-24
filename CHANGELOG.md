@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A phone app with its own server opens on squad-kit's phone.** Start and Try it yourself said such an app was "not a
+  phone app" and opened its web version. They now open it on the phone, start its server once the app is built, and stop
+  the server with the app. An Android phone reaches the server at localhost. **Use the web version now** is still there.
 - **`squad app start --phone` stays while the app is open.** With the board closed, it said the app "stopped by itself" as
   soon as the app opened, and left the phone running. It now stays until you press Ctrl-C or close the phone's window,
   and says which.

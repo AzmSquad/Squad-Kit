@@ -18,6 +18,7 @@ import { appEnvHere } from './service-hosts.js';
 import { partsOf, runsAsProduct } from '../board/parts.js';
 import { TRY_YIELDS_AFTER_MS, leaveProduct, takeProduct } from './product-lock.js';
 import { PhoneOpen, type PhoneOpenView } from './phone/open.js';
+import { appServer } from './phone/server.js';
 import { phoneStartPlan, type PhoneStartPlan } from './phone/plan.js';
 
 /**
@@ -563,7 +564,7 @@ export class AppRunner {
     if (onPhone) run.onPhone = true;
     this.runs.set(app.repo, run);
     this.output.set(app.repo, '');
-    void (onPhone ? this.launchPhone(app, run, p!.dir, p!.plan, opts.language) : this.launch(app, run, opts, exit))
+    void (onPhone ? this.launchPhone(app, run, p!.dir, p!.plan, opts) : this.launch(app, run, opts, exit))
       .catch((err) => this.fail(run, CANNOT_START, { detail: (err as Error).message }))
       .finally(() => {
         if (!run.child) void Promise.resolve(run.phone?.ended).then(exit);
@@ -583,9 +584,8 @@ export class AppRunner {
     return this.start(app.name, opts);
   }
 
-  /** The app on squad-kit's iPhone, for an iPhone app: its plan, and its folder in squad-kit's copy. Null for others, and for a product. */
+  /** The app on squad-kit's iPhone, for an iPhone app: its plan, and its folder in squad-kit's copy. Null for others. */
   private phoneOf(app: ProjectApp): { plan: PhoneStartPlan; dir: string } | null {
-    if (runsAsProduct(readMeta(this.bp))) return null;
     const plan = phoneStartPlan(this.bp, 'start-app');
     if (!plan) return null;
     const rel = path.relative(path.join(this.bp.root, app.repo), plan.dir);
@@ -595,39 +595,16 @@ export class AppRunner {
 
   /**
    * An iPhone app's start: squad-kit's copy brought up to date and set up as for the browser, then built, put on
-   * squad-kit's iPhone and opened in its window, each step with the time left (phone/open.ts).
+   * squad-kit's iPhone and opened in its window, each step with the time left (phone/open.ts). One part of a product: what
+   * it needs runs first, and the server beside it starts once it is built (phone/server.ts).
    */
-  private async launchPhone(app: ProjectApp, run: Run, dir: string, plan: PhoneStartPlan, language?: string): Promise<void> {
-    const repo = this.repoOf(app);
+  private async launchPhone(app: ProjectApp, run: Run, dir: string, plan: PhoneStartPlan, opts: StartOptions): Promise<void | false> {
     const copyDir = appCopyDir(this.bp, app);
     const { signal } = run.stop;
-    let copy: { commit: string; fresh: boolean };
-    try {
-      copy = await updateCopy(this.bp.root, repo, copyDir, { signal, making: () => (run.step = 'copy') });
-    } catch (err) {
-      if (err instanceof NoRoomForCopy) return this.fail(run, err.message);
-      return this.fail(run, `squad-kit could not get the newest ${repo.base} ready.`, { detail: (err as Error).message });
-    }
-    run.commit = copy.commit;
-    if (signal.aborted) return;
-    const named = (readMeta(this.bp).localFiles ?? []).filter((f) => f.repo === repo.path).map((f) => f.path);
-    try {
-      await copyEnvFiles(path.join(this.bp.root, repo.path), copyDir, named);
-    } catch (err) {
-      return this.fail(run, "squad-kit could not copy this project's settings into its own copy.", { detail: `Could not copy your .env files: ${(err as Error).message}` });
-    }
-    const setup = repo.commands.setup?.trim();
-    const deps = await dependencyPrint(copyDir, copy.commit);
-    if (signal.aborted) return;
-    if (setup && (copy.fresh || this.records()[app.repo]?.setupFor !== deps)) {
-      run.step = 'setup';
-      this.keep(app.repo, `$ ${setup}\n`);
-      const r = await runCommand(copyDir, setup, SETUP_MS, { signal, ...(this.guardFor(copyDir) ? { guard: this.guardFor(copyDir)! } : {}) });
-      this.keep(app.repo, `${r.output}\n`);
-      if (signal.aborted) return;
-      if (!r.ok) return this.fail(run, `squad-kit could not set up ${app.name}.`, { detail: `${setup}\n${tail(r.output, 30)}` });
-      this.record(app.repo, (rec) => (rec.setupFor = deps));
-    }
+    const needs = this.needsOf(app, opts);
+    if (!(await this.partsReady(app, run, needs, opts))) return;
+    const copy = await this.freshCopy(app, run, copyDir);
+    if (!copy || !(await this.setUp(app, run, copyDir, copy))) return;
     run.step = 'phone';
     const open = new PhoneOpen({
       dir,
@@ -635,7 +612,8 @@ export class AppRunner {
       system: plan.system,
       by: 'Your apps',
       again: 'Start',
-      ...(language ? { language } : {}),
+      ...(opts.language ? { language: opts.language } : {}),
+      ...(runsAsProduct(readMeta(this.bp)) ? { server: (stop: AbortSignal) => appServer(this.bp, app, copyDir, this.guardFor(copyDir), { signal: stop, needs: needs.flatMap((n) => this.runs.get(n.repo)?.address ?? n.url ?? []), ...(this.opts.waitMs ? { waitMs: this.opts.waitMs } : {}) }) } : {}),
       yieldAfterMs: TRY_YIELDS_AFTER_MS,
       log: (text) => this.keep(app.repo, `${text}\n`),
       // The person closed the window, or a story needed the phone: it stopped, said in plain words.
@@ -666,14 +644,15 @@ export class AppRunner {
     await this.runs.get(this.find(ref).repo)?.exited;
   }
 
-  private fail(run: Run, error: string, more: { detail?: string; busy?: BusyPort } = {}): void {
-    if (run.stop.signal.aborted) return;
+  private fail(run: Run, error: string, more: { detail?: string; busy?: BusyPort } = {}): false {
+    if (run.stop.signal.aborted) return false;
     run.state = 'failed';
     run.error = error;
     if (more.detail) run.detail = more.detail;
     if (more.busy) run.busy = more.busy;
     logAppFailure(this.bp, this.runs, run);
     this.leaveIfIdle();
+    return false;
   }
 
   /** The running product is free again once none of Your apps runs. */
@@ -698,47 +677,82 @@ export class AppRunner {
   private async needReady(need: ProjectApp, app: ProjectApp, opts: StartOptions): Promise<boolean> {
     const now = this.runs.get(need.repo);
     if (now?.state === 'running' || this.elsewhere(need.repo) || (now?.state !== 'starting' && need.url && (await isUp(need.url)))) return true;
-    if (now?.state !== 'starting') this.start(need.name, { ...opts, asked: [...(opts.asked ?? []), app.repo] });
+    if (now?.state !== 'starting') this.start(need.name, { ...opts, phone: false, web: true, asked: [...(opts.asked ?? []), app.repo] });
     return (await this.settled(need.name)).state === 'running';
   }
 
-  private async launch(app: ProjectApp, run: Run, opts: StartOptions, exited: () => void): Promise<void> {
-    const repo = this.repoOf(app);
-    const dir = appCopyDir(this.bp, app);
-    const { signal } = run.stop;
-    // A product's parts keep their addresses, so Your apps and a story cannot run it at the same time.
-    const fixed = runsAsProduct(readMeta(this.bp));
-    if (fixed) {
-      const other = takeProduct(this.bp, YOUR_APPS, 'apps');
-      if (other) return this.fail(run, `The squad is running the product for ${other.holder.replace(/^try:/, '')} right now, on the same addresses. Start this again when that is done.`);
-    }
-    // What this part needs runs first: a web app without its API looks broken, and a person should not have to know why.
-    for (const need of this.needsOf(app, opts)) {
-      if (signal.aborted) return;
+  /** A product's parts keep their addresses, so Your apps and a story cannot run it at once; and what this part needs runs first. */
+  private async partsReady(app: ProjectApp, run: Run, needs: ProjectApp[], opts: StartOptions): Promise<boolean> {
+    const other = runsAsProduct(readMeta(this.bp)) ? takeProduct(this.bp, YOUR_APPS, 'apps') : null;
+    if (other) return this.fail(run, `The squad is running the product for ${other.holder.replace(/^try:/, '')} right now, on the same addresses. Start this again when that is done.`);
+    // A web app without its API looks broken, and a person should not have to know why.
+    for (const need of needs) {
+      if (run.stop.signal.aborted) return false;
       if (!(await this.needReady(need, app, opts))) return this.fail(run, `${need.name} did not start, so ${app.name} cannot work yet. See what ${need.name} says.`);
     }
-    if (signal.aborted) return;
-    await this.elsewhereStopped(app, opts);
-    if (signal.aborted) return;
+    return !run.stop.signal.aborted;
+  }
 
-    // The newest main, every time: the work accepted since the last Start comes with it.
+  /** The newest main, every time: the work accepted since the last Start comes with it. With the person's own settings files. */
+  private async freshCopy(app: ProjectApp, run: Run, dir: string): Promise<{ commit: string; fresh: boolean } | null> {
+    const repo = this.repoOf(app);
+    const { signal } = run.stop;
     let copy: { commit: string; fresh: boolean };
     try {
       copy = await updateCopy(this.bp.root, repo, dir, { signal, making: () => (run.step = 'copy') });
     } catch (err) {
-      if (err instanceof NoRoomForCopy) return this.fail(run, err.message);
-      return this.fail(run, `squad-kit could not get the newest ${repo.base} ready.`, { detail: (err as Error).message });
+      if (err instanceof NoRoomForCopy) this.fail(run, err.message);
+      else this.fail(run, `squad-kit could not get the newest ${repo.base} ready.`, { detail: (err as Error).message });
+      return null;
     }
     run.commit = copy.commit;
-    if (signal.aborted) return;
-    const named = (readMeta(this.bp).localFiles ?? []).filter((f) => f.repo === repo.path).map((f) => f.path);
+    if (signal.aborted || !(await this.ownEnv(app, run, dir)) || signal.aborted) return null;
+    return copy;
+  }
+
+  /** The person's own .env files, in squad-kit's copy. */
+  private async ownEnv(app: ProjectApp, run: Run, dir: string): Promise<boolean> {
+    const named = (readMeta(this.bp).localFiles ?? []).filter((f) => f.repo === app.repo).map((f) => f.path);
     try {
-      const env = await copyEnvFiles(path.join(this.bp.root, repo.path), dir, named);
+      const env = await copyEnvFiles(path.join(this.bp.root, app.repo), dir, named);
       if (env.length) this.keep(app.repo, `Copied from your project folder: ${env.join(', ')}\n`);
+      return true;
     } catch (err) {
       return this.fail(run, "squad-kit could not copy this project's settings into its own copy.", { detail: `Could not copy your .env files: ${(err as Error).message}` });
     }
+  }
+
+  /** A new copy, or new packages since the last setup: the project's setup first. */
+  private async setUp(app: ProjectApp, run: Run, dir: string, copy: { commit: string; fresh: boolean }): Promise<boolean> {
+    const { signal } = run.stop;
+    const setup = this.repoOf(app).commands.setup?.trim();
+    const deps = await dependencyPrint(dir, copy.commit);
+    if (signal.aborted) return false;
+    if (!setup || (!copy.fresh && this.records()[app.repo]?.setupFor === deps)) return true;
+    run.step = 'setup';
+    this.keep(app.repo, `$ ${setup}\n`);
+    const guard = this.guardFor(dir);
+    const r = await runCommand(dir, setup, SETUP_MS, { signal, ...(guard ? { guard } : {}) });
+    this.keep(app.repo, `${r.output}\n`);
+    if (signal.aborted) return false;
+    // One plain sentence; the command and what it printed are behind "See what failed", for engineers.
+    if (!r.ok) return this.fail(run, dockerBlockedWords(r.output, guard) ?? `squad-kit could not set up ${app.name}.`, { detail: `${setup}\n${tail(r.output, 30)}` });
+    this.record(app.repo, (rec) => (rec.setupFor = deps));
+    // A setup can write the same files, like cp .env.example .env.dev: the person's own go back over them.
+    return (await this.ownEnv(app, run, dir)) && !signal.aborted;
+  }
+
+  private async launch(app: ProjectApp, run: Run, opts: StartOptions, exited: () => void): Promise<void | false> {
+    const repo = this.repoOf(app);
+    const dir = appCopyDir(this.bp, app);
+    const { signal } = run.stop;
+    const fixed = runsAsProduct(readMeta(this.bp));
+    if (!(await this.partsReady(app, run, this.needsOf(app, opts), opts))) return;
+    await this.elsewhereStopped(app, opts);
     if (signal.aborted) return;
+
+    const copy = await this.freshCopy(app, run, dir);
+    if (!copy) return;
 
     // Something else on the app's port: squad-kit goes around it when the app takes a port setting. Only when it cannot
     // does the person read about it, in plain words. The program is left alone unless they press Stop it and start.
@@ -760,29 +774,7 @@ export class AppRunner {
       }
     }
 
-    if (signal.aborted) return;
-
-    // A new copy, or new packages since the last setup: the project's setup first.
-    const setup = repo.commands.setup?.trim();
-    const deps = await dependencyPrint(dir, copy.commit);
-    if (signal.aborted) return;
-    if (setup && (copy.fresh || this.records()[app.repo]?.setupFor !== deps)) {
-      run.step = 'setup';
-      this.keep(app.repo, `$ ${setup}\n`);
-      const r = await runCommand(dir, setup, SETUP_MS, { signal, ...(this.guardFor(dir) ? { guard: this.guardFor(dir)! } : {}) });
-      this.keep(app.repo, `${r.output}\n`);
-      if (signal.aborted) return;
-      // One plain sentence; the command and what it printed are behind "See what failed", for engineers.
-      if (!r.ok) return this.fail(run, dockerBlockedWords(r.output, this.guardFor(dir)) ?? `squad-kit could not set up ${app.name}.`, { detail: `${setup}\n${tail(r.output, 30)}` });
-      this.record(app.repo, (rec) => (rec.setupFor = deps));
-      // A setup can write the same files, like cp .env.example .env.dev: the person's own go back over them.
-      try {
-        await copyEnvFiles(path.join(this.bp.root, repo.path), dir, named);
-      } catch (err) {
-        return this.fail(run, "squad-kit could not copy this project's settings into its own copy.", { detail: `Could not copy your .env files: ${(err as Error).message}` });
-      }
-      if (signal.aborted) return;
-    }
+    if (signal.aborted || !(await this.setUp(app, run, dir, copy))) return;
 
     // A part that runs in Docker gets the one opening compose-run.ts allows, as it does for a story.
     const compose = composeRun(readMeta(this.bp), repo.path, command, dir, this.bp.root);
