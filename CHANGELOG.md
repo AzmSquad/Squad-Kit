@@ -23,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tablet you already have does this once at its next start.
 - **The keyboard no longer covers Android pictures.** It stayed when a button was tapped after typing, or when putting it
   away took over 8 seconds.
+- **Long forms on the Android tablet get their picture.** Play Store worked in the background and took half of the tablet's
+  processor, so a form with six fields ran out of time. It is now off on squad-kit's own phones and tablets, as on the Android
+  that squad-kit gets by itself, which has none.
+- **squad-kit names the right device, and why it is left on.** Messages about the Android tablet said "Android phone", and
+  `squad phone stop` said the phone was "taking pictures for a story" while squad-kit was only getting it ready.
 - **A phone app with its own server opens on squad-kit's phone.** Start and Try it yourself said such an app was "not a
   phone app" and opened its web version. They now open it on the phone, start its server once the app is built, and stop
   the server with the app. An Android phone reaches the server at localhost. **Use the web version now** is still there.

@@ -149,7 +149,7 @@ function unlock(home: string): void {
 }
 
 /** The pid of another live squad-kit holding the lock, or null. */
-function heldByOther(home: string): number | null {
+export function heldByOther(home: string): number | null {
   try {
     const held = JSON.parse(fs.readFileSync(lockFile(home), 'utf8')) as { pid?: number };
     return held.pid && held.pid !== process.pid && host.alive(held.pid) ? held.pid : null;

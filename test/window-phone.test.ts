@@ -209,6 +209,14 @@ describe("the phone's tools", () => {
       spy.mockRestore();
     });
 
+    it('the lines while it gets ready name the tablet when it is the tablet', async () => {
+      h.phone = fakeAndroid();
+      const s = new PhoneSession({ cwd: tmp, kind: 'flutter', system: 'android', sizes: ['tablet'], tools: { maestro: '/sk/maestro' }, app: path.join(tmp, 'app-debug.apk'), say: (t) => lines.push(t) });
+      await s.ready();
+      expect(lines).toHaveLength(3);
+      expect(lines.filter((l) => !l.includes("squad-kit's Android tablet"))).toEqual([]);
+    });
+
     it('a box over the app just opened: the app opens once more, as the keys that close the box leave a line around it', async () => {
       const s = android({ clearBox: async () => h.phone!.calls.filter((c) => c.startsWith('launch')).length === 1 });
       expect(await s.shoot({ page: '/' }, run())).toMatchObject({ device: 'Pixel 9' });

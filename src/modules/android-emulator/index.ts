@@ -15,9 +15,9 @@ import { PhoneError, type AppOnPhone, type PhoneDevice, type PhoneModel, type Ph
  */
 
 import type { AndroidRun, AndroidSpawn, Ran } from './types.js';
-import { BUSY_SNAPSHOT, SETTLE_S, hideKeyboard, pressWait, settle } from './calm.js';
+import { BUSY_SNAPSHOT, SETTLE_S, hideKeyboard, pressWait, settle, storeOff } from './calm.js';
 import { realHost, type AndroidHost } from './host.js';
-import { avdName, imageId, localeTag, withoutAndroid } from './words.js';
+import { avdName, deviceWord, imageId, localeTag, withoutAndroid } from './words.js';
 export type { AndroidRun, AndroidSpawn, Ran } from './types.js';
 export type { AndroidHost } from './host.js';
 export { avdName, imageId, localeTag, withoutAndroid } from './words.js';
@@ -337,24 +337,24 @@ export function androidEmulatorWith(o: AndroidSetup = {}): PhoneModule {
         } catch {
           // No log: only the plain words.
         }
-        throw new PhoneError('The Android phone did not start.', `emulator ${args.join(' ')} ended: ${tail(said)}`);
+        throw new PhoneError(`The ${deviceWord(id)} did not start.`, `emulator ${args.join(' ')} ended: ${tail(said)}`);
       }
       if (await bootedNow(serial)) break;
       if (Date.now() > until) {
         await stopExact(id, pid, serial);
-        throw new PhoneError('The Android phone did not finish starting.', `emulator ${args.join(' ')}: not up after ${Math.round(timeoutMs / 1000)} s`);
+        throw new PhoneError(`The ${deviceWord(id)} did not finish starting.`, `emulator ${args.join(' ')}: not up after ${Math.round(timeoutMs / 1000)} s`);
       }
       await host.sleep(1000);
     }
+    await storeOff((args) => adbRun(serial, args, 20_000));
     if (!settled) {
       // The very first start: the clean phone is kept, so every start after takes seconds.
       await settle(host, (args) => adbRun(serial, args, 20_000), signal);
       // Stopped before it was quiet: nothing is kept, and the next start does it.
       if (signal?.aborted) return;
       const r = await adbRun(serial, ['emu', 'avd', 'snapshot', 'save', SNAPSHOT], 180_000);
-      if (!r.ok || /KO/.test(r.out)) throw new PhoneError('squad-kit could not save its Android phone for next time.', `adb emu avd snapshot save: ${tail(r.err || r.out)}`);
-      // The old one goes, for its room (about 2 GB); one that stays does no harm.
-      if (from) await adbRun(serial, ['emu', 'avd', 'snapshot', 'delete', from], 60_000);
+      if (!r.ok || /KO/.test(r.out)) throw new PhoneError(`squad-kit could not save its ${deviceWord(id)} for next time.`, `adb emu avd snapshot save: ${tail(r.err || r.out)}`);
+      if (from) await adbRun(serial, ['emu', 'avd', 'snapshot', 'delete', from], 60_000); // Its room, about 2 GB.
     }
   };
 
@@ -381,7 +381,7 @@ export function androidEmulatorWith(o: AndroidSetup = {}): PhoneModule {
   const levelOf = async (id: string): Promise<number> => {
     const known = levels.get(id);
     if (known) return known;
-    const n = Number((await adbOk(id, ['shell', 'getprop', 'ro.build.version.sdk'], 'squad-kit could not read its Android phone.', 15_000)).trim()) || 0;
+    const n = Number((await adbOk(id, ['shell', 'getprop', 'ro.build.version.sdk'], `squad-kit could not read its ${deviceWord(id)}.`, 15_000)).trim()) || 0;
     if (n) levels.set(id, n);
     return n;
   };
@@ -397,15 +397,15 @@ export function androidEmulatorWith(o: AndroidSetup = {}): PhoneModule {
     await adbRun(serial, ['root'], 30_000);
     await host.sleep(2000);
     const before = (await adbRun(serial, ['shell', 'pidof', 'system_server'], 10_000)).out.trim();
-    await adbOk(id, ['shell', 'setprop', 'persist.sys.locale', tag], 'squad-kit could not change the Android phone\'s language.');
-    await adbOk(id, ['shell', 'setprop', 'ctl.restart', 'zygote'], 'squad-kit could not change the Android phone\'s language.');
+    await adbOk(id, ['shell', 'setprop', 'persist.sys.locale', tag], `squad-kit could not change the ${deviceWord(id)}'s language.`);
+    await adbOk(id, ['shell', 'setprop', 'ctl.restart', 'zygote'], `squad-kit could not change the ${deviceWord(id)}'s language.`);
     // "Started" stays 1 through the restart: a new system, and a package list that answers, say it is back.
     for (let i = 0; i < 90; i += 1) {
       await host.sleep(1000);
       const pid = (await adbRun(serial, ['shell', 'pidof', 'system_server'], 10_000)).out.trim();
       if (pid && pid !== before && (await bootedNow(serial)) && (await adbRun(serial, ['shell', 'pm', 'path', 'android'], 10_000)).ok) return;
     }
-    throw new PhoneError("The Android phone did not come back after changing its language.", `system_server did not restart on ${serial}`);
+    throw new PhoneError(`The ${deviceWord(id)} did not come back after changing its language.`, `system_server did not restart on ${serial}`);
   };
 
   const module: PhoneModule = {
@@ -498,7 +498,7 @@ export function androidEmulatorWith(o: AndroidSetup = {}): PhoneModule {
       }
       if (failed.length)
         throw new PhoneError(
-          `squad-kit could not let the Android phone reach port${failed.length > 1 ? 's' : ''} ${failed.map((f) => f.port).join(', ')} on this computer; the other ports work.`,
+          `squad-kit could not let the ${deviceWord(id)} reach port${failed.length > 1 ? 's' : ''} ${failed.map((f) => f.port).join(', ')} on this computer; the other ports work.`,
           failed.map((f) => `port ${f.port}: ${f.why}`).join('; '),
         );
     },
@@ -513,7 +513,7 @@ export function androidEmulatorWith(o: AndroidSetup = {}): PhoneModule {
     firstStart: (id) => (snapshotSaved(exact(id)) ? 0 : SETTLE_S),
     async install(id, apk) {
       const serial = serialOf(exact(id));
-      if (!serial) throw new PhoneError('squad-kit could not put the app on the Android phone.', `${id} is not running`);
+      if (!serial) throw new PhoneError(`squad-kit could not put the app on the ${deviceWord(id)}.`, `${id} is not running`);
       let r = await adbRun(serial, ['install', '-r', '-d', apk], 300_000);
       // Another build of the app, signed another way, is there: it goes first.
       if (!r.ok || /Failure/.test(r.out)) {
@@ -523,7 +523,7 @@ export function androidEmulatorWith(o: AndroidSetup = {}): PhoneModule {
           r = await adbRun(serial, ['install', '-r', '-d', apk], 300_000);
         }
       }
-      if (!r.ok || /Failure/.test(r.out)) throw new PhoneError('squad-kit could not put the app on the Android phone.', `adb install ${apk}: ${tail(r.err || r.out)}`);
+      if (!r.ok || /Failure/.test(r.out)) throw new PhoneError(`squad-kit could not put the app on the ${deviceWord(id)}.`, `adb install ${apk}: ${tail(r.err || r.out)}`);
     },
     async appInfo(apk) {
       const tool = aapt2();
@@ -537,7 +537,7 @@ export function androidEmulatorWith(o: AndroidSetup = {}): PhoneModule {
     },
     async launch(id, appId, l = {}) {
       exact(id);
-      const what = 'The app did not open on the Android phone.';
+      const what = `The app did not open on the ${deviceWord(id)}.`;
       await adbOk(id, ['shell', 'am', 'force-stop', appId], what);
       const tag = localeTag(l.language?.trim() || 'en');
       // Its language is set on every launch, English too: one left from before can come back after a restart.
@@ -553,18 +553,18 @@ export function androidEmulatorWith(o: AndroidSetup = {}): PhoneModule {
       if (/^Error/m.test(out)) throw new PhoneError(what, `am start -n ${component}: ${tail(out, 1000)}`);
     },
     async openLink(id, url) {
-      const out = await adbOk(id, ['shell', 'am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d', url], 'The app did not open its page on the Android phone.');
-      if (/^Error/m.test(out)) throw new PhoneError('The app did not open its page on the Android phone.', `am start -d ${url}: ${tail(out, 1000)}`);
+      const out = await adbOk(id, ['shell', 'am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d', url], `The app did not open its page on the ${deviceWord(id)}.`);
+      if (/^Error/m.test(out)) throw new PhoneError(`The app did not open its page on the ${deviceWord(id)}.`, `am start -d ${url}: ${tail(out, 1000)}`);
     },
     async screenshot(id) {
       const serial = serialOf(exact(id));
-      if (!serial) throw new PhoneError('squad-kit could not take the picture on the Android phone.', `${id} is not running`);
+      if (!serial) throw new PhoneError(`squad-kit could not take the picture on the ${deviceWord(id)}.`, `${id} is not running`);
       const r = await adbRun(serial, ['exec-out', 'screencap', '-p'], 60_000, true);
-      if (!r.ok || !r.bytes?.length) throw new PhoneError('squad-kit could not take the picture on the Android phone.', `adb exec-out screencap -p: ${tail(r.err)}`);
+      if (!r.ok || !r.bytes?.length) throw new PhoneError(`squad-kit could not take the picture on the ${deviceWord(id)}.`, `adb exec-out screencap -p: ${tail(r.err)}`);
       return r.bytes;
     },
     async terminate(id, appId) {
-      await adbOk(id, ['shell', 'am', 'force-stop', appId], 'The app did not close on the Android phone.');
+      await adbOk(id, ['shell', 'am', 'force-stop', appId], `The app did not close on the ${deviceWord(id)}.`);
     },
     async shutdown(id) {
       const r = runningOf(exact(id));

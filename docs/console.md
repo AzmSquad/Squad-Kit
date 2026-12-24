@@ -900,7 +900,7 @@ unused, and when the board stops); one that was running before is yours, and is 
   up now, hidden, with Maestro ready, so a story's first pictures wait for nothing. It shuts down by itself when unused.
 
 Terminal: `squad phone` shows squad-kit's phones, iPhone and Android, whether each runs and when it shuts down by itself;
-`squad phone stop` shuts them all down now (one taking pictures for a story is left, and it says so).
+`squad phone stop` shuts them all down now (one that is getting ready or taking pictures for a story is left, and it says so).
 `squad app start <app>` opens a phone app on its phone; `--phone` asks for it, `--web` starts the web version instead,
 `--lang ar` opens it in Arabic. `squad try <ticket>` takes the same `--phone`, `--web` and `--lang`.
 

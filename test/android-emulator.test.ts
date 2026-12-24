@@ -538,6 +538,33 @@ describe('the app on the phone', () => {
   });
 });
 
+describe('Play Store', () => {
+  const OFF = 'adb -s emulator-5560 shell pm disable-user --user 0 com.android.vending';
+  const store = () => calls.filter((c) => c.includes('com.android.vending'));
+
+  it('is off at every start, before the first one waits for the phone to be quiet', async () => {
+    const p = phone();
+    const id = await p.create('squad-kit Android phone', 'pixel_9', 'system-images;android-36;google_apis;arm64-v8a');
+    await p.boot(id);
+    expect(store()).toEqual([OFF]);
+    expect(calls.indexOf(OFF)).toBeLessThan(calls.findIndex((c) => c.endsWith('cat /proc/stat')));
+    await p.shutdown(id);
+    calls.length = 0;
+    await p.boot(id);
+    expect(store()).toEqual([OFF]);
+  });
+});
+
+describe('what it says', () => {
+  it('names the tablet when it is the tablet', async () => {
+    const p = phone();
+    const image = 'system-images;android-36;google_apis;arm64-v8a';
+    const ids = [await p.create('squad-kit Android phone', 'pixel_9', image), await p.create('squad-kit Android tablet', 'pixel_tablet', image)];
+    const said = await Promise.all(ids.map((id) => p.install(id, '/app.apk').catch((e: Error) => e.message)));
+    expect(said).toEqual(['squad-kit could not put the app on the Android phone.', 'squad-kit could not put the app on the Android tablet.']);
+  });
+});
+
 describe('what covers the app', () => {
   // The lines a real Pixel Tablet (Android 17) printed, on 2026-12-24.
   const box = (about: string) => `  mCurrentFocus=Window{968d8cb u0 Application Not Responding: ${about}}\n`;

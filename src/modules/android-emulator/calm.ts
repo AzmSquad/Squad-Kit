@@ -33,6 +33,15 @@ export function ticksOf(stat: string): { all: number; busy: number } | null {
   return { all, busy: all - n[3]! - n[4]! };
 }
 
+/**
+ * Turns Play Store off: its work in the background took half of the tablet's processor and made each step twice as slow.
+ * Stopping it is not enough, as every app put on the phone wakes it. The Android squad-kit gets by itself has none, so
+ * the phone is the same on every computer; one without it answers with an error, and that is fine.
+ */
+export async function storeOff(sh: Shell): Promise<void> {
+  await sh(['shell', 'pm', 'disable-user', '--user', '0', 'com.android.vending']);
+}
+
 /** Waits until Android's start-up work is done, and closes a box it left: saved, it would come back at every start. */
 export async function settle(clock: Clock, sh: Shell, signal?: AbortSignal): Promise<void> {
   await quietDown(clock, sh, signal);

@@ -282,14 +282,14 @@ export class PhoneSession {
       // The phone comes up now, with the app and Maestro ready, so the first picture does not wait for them.
       await withPhone(this.phone, this.sizes[0]!, async (turn) => {
         if (turn.fresh) deviceDown(turn.device.id);
-        await this.installOn(turn.device.id, turn.fresh);
-        await this.warm(turn.device.id);
+        await this.installOn(turn.device.id, turn.fresh, this.sizes[0]!);
+        await this.warm(turn.device.id, this.sizes[0]!);
         await this.clear(turn.device.id);
       }, this.turnOptions());
     } catch (err) {
       if (o.signal?.aborted || this.closed) throw new Error(STOPPED);
       if (err instanceof BuildFailed || err instanceof PhoneError) throw new PhoneUnavailable(err.message, err.detail);
-      throw new PhoneUnavailable(`squad-kit could not get its ${this.phone.words.phone} ready.`, (err as Error)?.stack ?? String(err));
+      throw new PhoneUnavailable(`squad-kit could not get its ${this.phone.words[this.sizes[0]!]} ready.`, (err as Error)?.stack ?? String(err));
     }
   }
 
@@ -298,12 +298,12 @@ export class PhoneSession {
   }
 
   /** Puts this story's app on the device when the one there is another's, or the device is new. */
-  private async installOn(id: string, fresh: boolean): Promise<void> {
+  private async installOn(id: string, fresh: boolean, size: PhoneSize): Promise<void> {
     const app = this.app!;
     const key = `${id}:${app.info.appId}`;
     if (!fresh && installed.get(key) === app.path) return;
     const t0 = Date.now();
-    this.s.say(`Putting the app on squad-kit's ${this.phone.words.phone}, ${aboutWords(stepSeconds('install', undefined, this.phone))}`);
+    this.s.say(`Putting the app on squad-kit's ${this.phone.words[size]}, ${aboutWords(stepSeconds('install', undefined, this.phone))}`);
     await this.phone.install(id, app.path, this.s.signal ? { signal: this.s.signal } : {});
     noteStep('install', (Date.now() - t0) / 1000, undefined, this.phone);
     installed.set(key, app.path);
@@ -311,10 +311,10 @@ export class PhoneSession {
   }
 
   /** Maestro on the device, ready: its first step ever there puts its helper on the phone, said with its usual time. */
-  private async warm(id: string): Promise<PhoneDriver> {
+  private async warm(id: string, size: PhoneSize): Promise<PhoneDriver> {
     const driver = await driverFor(id, this.s.tools, this.phone);
     if (warmed.has(id)) return driver;
-    this.s.say(`Getting squad-kit's ${this.phone.words.phone} ready to tap through the app, ${aboutWords(stepSeconds('first-run', undefined, this.phone))}`);
+    this.s.say(`Getting squad-kit's ${this.phone.words[size]} ready to tap through the app, ${aboutWords(stepSeconds('first-run', undefined, this.phone))}`);
     const t0 = Date.now();
     await driver.screenText(180_000);
     noteStep('first-run', (Date.now() - t0) / 1000, undefined, this.phone);
@@ -379,9 +379,9 @@ export class PhoneSession {
         page = p;
       };
       try {
-        await this.installOn(id, turn.fresh);
+        await this.installOn(id, turn.fresh, size);
         await this.reachOn(id);
-        driver = await this.warm(id);
+        driver = await this.warm(id, size);
         await this.clear(id);
         // Fresh every time, in the language asked: nothing is left from the picture before. Once more when the phone's own
         // box came over it: the keys that close the box leave a line around the app until it opens again.
@@ -409,11 +409,11 @@ export class PhoneSession {
           }
           // The keyboard a field brings up goes away only when it covers the part a step needs (maestro/index.ts).
           try {
-            driver = await this.tapped(id, appId, driver, step, ms);
+            driver = await this.tapped(id, size, appId, driver, step, ms);
           } catch (err) {
             // The phone's own box may have covered the part: once it is gone, the step gets one more try.
             if (!(err instanceof StepFailure) || err.kind !== 'missing' || !(await this.clear(id)) || Date.now() >= c.deadline) throw err;
-            driver = await this.tapped(id, appId, driver, step, Math.max(1000, Math.min(stepMs, c.deadline - Date.now())));
+            driver = await this.tapped(id, size, appId, driver, step, Math.max(1000, Math.min(stepMs, c.deadline - Date.now())));
           }
           const typed = step.action === 'fill' || (step.action === 'press' && step.key !== 'Escape' && step.key !== 'Enter' && !isPhoneMove(step.key));
           keyboard = typed || (quick && (keyboard || step.action === 'click' || step.action === 'select'));
@@ -438,7 +438,7 @@ export class PhoneSession {
   }
 
   /** One step; once more with a new Maestro when the old one ended by itself. A step that did not work throws. */
-  private async tapped(id: string, appId: string, driver: PhoneDriver, step: BrowserStep, ms: number): Promise<PhoneDriver> {
+  private async tapped(id: string, size: PhoneSize, appId: string, driver: PhoneDriver, step: BrowserStep, ms: number): Promise<PhoneDriver> {
     try {
       await within(driver.act(appId, step, ms), ms + STEP_SLACK_MS + 10_000, stepWords(step));
       return driver;
@@ -446,7 +446,7 @@ export class PhoneSession {
       if (err instanceof StepFailure || driver.alive) throw err;
       this.s.log?.(`Maestro ended on squad-kit's phone ${id}; squad-kit starts it again: ${(err as Error).message}`);
       void dropDriver(id);
-      const again = await this.warm(id);
+      const again = await this.warm(id, size);
       await within(again.act(appId, step, ms), ms + STEP_SLACK_MS + 10_000, stepWords(step));
       return again;
     }
