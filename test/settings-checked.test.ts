@@ -33,8 +33,8 @@ beforeEach(() => {
   sh('git init -q -b main');
   fs.writeFileSync(path.join(project, 'a.txt'), 'x');
   sh('git add a.txt && git -c user.name=t -c user.email=t@t commit -q -m first && git branch develop');
-  sh(`git init -q --bare -b main ${path.join(tmp, 'remote.git')}`, tmp);
-  sh(`git remote add origin ${path.join(tmp, 'remote.git')} && git push -q origin main && git fetch -q origin`);
+  sh(`git init -q --bare -b main "${path.join(tmp, 'remote.git')}"`, tmp);
+  sh(`git remote add origin "${path.join(tmp, 'remote.git')}" && git push -q origin main && git fetch -q origin`);
   bp = boardPaths(path.join(project, '.squad'));
   writeMeta(bp, {
     project: 'App',

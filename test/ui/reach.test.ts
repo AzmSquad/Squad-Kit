@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fileURLToPath } from 'node:url';
 import { currentReach, expectRestart, noteAlive, noteAnswer, noteNoAnswer, resetReach } from '../../console-ui/src/lib/reach.js';
 
 /** The app stopped: the page must say so instead of looking alive. One missed call is not enough. */
@@ -50,7 +51,7 @@ describe('whether the app still answers', () => {
 
 describe('the link', () => {
   // The root type check has no browser types, so the client is found at run time.
-  const client = () => import(/* @vite-ignore */ `${new URL('../../console-ui/src/api/client.ts', import.meta.url).pathname}`);
+  const client = () => import(/* @vite-ignore */ `${fileURLToPath(new URL('../../console-ui/src/api/client.ts', import.meta.url))}`);
 
   const page = (store: Map<string, string>, href: string) => {
     const s = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };

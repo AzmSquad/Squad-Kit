@@ -268,7 +268,7 @@ describe.runIf(onMac)('.env files', () => {
 
   it('nor one in a project under a link, as /tmp is on a Mac', async () => {
     fs.writeFileSync(path.join(project, '.env'), 'ENV-SECRET\n');
-    fs.symlinkSync(project, path.join(base, 'linked'));
+    fs.symlinkSync(project, path.join(base, 'linked'), 'junction');
     const r = await run(`cat "${project}/.env"`, buildGuard({ cwd: copy, root: path.join(base, 'linked'), home, platform: process.platform }));
     expect(r.said).not.toContain('ENV-SECRET');
   });

@@ -9,6 +9,7 @@ import { forgetProject, readProjects, rememberProject } from '../src/core/projec
 import { writeReport } from '../src/engine/report.js';
 import { AppRunner } from '../src/engine/run-app.js';
 import { ticketTrouble, withPermission } from '../console-ui/src/lib/ticket-trouble.js';
+import { shPath } from './support/fake-tool.js';
 
 let tmp: string;
 
@@ -33,8 +34,8 @@ describe('a ticket that does not load', () => {
 describe('squad upgrade', () => {
   it('a killed install is not a success', async () => {
     if (process.platform === 'win32') return;
-    expect(await spawnInherit('/bin/sh', ['-c', 'kill -9 $$'])).not.toBe(0);
-    expect(await spawnInherit('/bin/sh', ['-c', 'exit 0'])).toBe(0);
+    expect(await spawnInherit(shPath(), ['-c', 'kill -9 $$'])).not.toBe(0);
+    expect(await spawnInherit(shPath(), ['-c', 'exit 0'])).toBe(0);
   });
 
   it('the permission way out asks for permission, not the command that just failed', () => {
@@ -65,6 +66,7 @@ describe('Report a problem', () => {
     fs.mkdirSync(path.join(home, 'Downloads'), { recursive: true });
     vi.stubEnv('SQUAD_KIT_HOME', '');
     vi.stubEnv('HOME', home);
+    vi.stubEnv('USERPROFILE', home);
     const real = fs.writeFileSync;
     const b = bp();
     let first = true;

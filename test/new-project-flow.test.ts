@@ -137,8 +137,9 @@ describe('the name and the place', () => {
   it('a repo at the home folder counts the same when the home folder is named through a link', () => {
     repoAt(home);
     const link = path.join(tmp, 'home-link');
-    fs.symlinkSync(home, link);
+    fs.symlinkSync(home, link, 'junction');
     process.env.HOME = link;
+    process.env.USERPROFILE = link;
     const place = path.join(home, 'Documents');
     fs.mkdirSync(place);
     expect(whyNotHere(place)).toBeNull();

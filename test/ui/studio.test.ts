@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -9,7 +10,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
  * nothing, so it creates nothing in the project. Real React in a jsdom page.
  */
 
-const { JSDOM } = (await import(/* @vite-ignore */ new URL('../../console-ui/node_modules/jsdom/lib/api.js', import.meta.url).pathname)) as { JSDOM: new (html: string, opts: object) => { window: any } };
+const { JSDOM } = (await import(/* @vite-ignore */ fileURLToPath(new URL('../../console-ui/node_modules/jsdom/lib/api.js', import.meta.url)))) as { JSDOM: new (html: string, opts: object) => { window: any } };
 const URL_AT = 'http://127.0.0.1:4809/p/mawid/studio';
 const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: URL_AT, pretendToBeVisual: true });
 const page = dom.window.document;
@@ -24,13 +25,13 @@ vi.stubGlobal('sessionStorage', dom.window.sessionStorage);
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 vi.stubGlobal('FileReader', dom.window.FileReader);
 
-const React = (await import(/* @vite-ignore */ new URL('../../console-ui/node_modules/react/index.js', import.meta.url).pathname)) as { createElement(...a: unknown[]): unknown; act(fn: () => unknown): Promise<void> };
-const { createRoot } = (await import(/* @vite-ignore */ new URL('../../console-ui/node_modules/react-dom/client.js', import.meta.url).pathname)) as unknown as { createRoot(el: unknown): { render(n: unknown): void; unmount(): void } };
-const { QueryClient, QueryClientProvider } = (await import(/* @vite-ignore */ new URL('../../console-ui/node_modules/@tanstack/react-query/build/modern/index.js', import.meta.url).pathname)) as { QueryClient: new (o: object) => unknown; QueryClientProvider: unknown };
-const Router = (await import(/* @vite-ignore */ new URL('../../console-ui/node_modules/@tanstack/react-router/dist/esm/index.js', import.meta.url).pathname)) as any;
+const React = (await import(/* @vite-ignore */ fileURLToPath(new URL('../../console-ui/node_modules/react/index.js', import.meta.url)))) as { createElement(...a: unknown[]): unknown; act(fn: () => unknown): Promise<void> };
+const { createRoot } = (await import(/* @vite-ignore */ fileURLToPath(new URL('../../console-ui/node_modules/react-dom/client.js', import.meta.url)))) as unknown as { createRoot(el: unknown): { render(n: unknown): void; unmount(): void } };
+const { QueryClient, QueryClientProvider } = (await import(/* @vite-ignore */ fileURLToPath(new URL('../../console-ui/node_modules/@tanstack/react-query/build/modern/index.js', import.meta.url)))) as { QueryClient: new (o: object) => unknown; QueryClientProvider: unknown };
+const Router = (await import(/* @vite-ignore */ fileURLToPath(new URL('../../console-ui/node_modules/@tanstack/react-router/dist/esm/index.js', import.meta.url)))) as any;
 const { act } = React;
 // The root type check does not read the board's own files, so these are found at run time.
-const board = (file: string) => import(/* @vite-ignore */ new URL(`../../console-ui/${file}`, import.meta.url).pathname);
+const board = (file: string) => import(/* @vite-ignore */ fileURLToPath(new URL(`../../console-ui/${file}`, import.meta.url)));
 const S = await board('src/lib/studio.ts');
 const { StudioPage } = await board('src/pages/Studio.tsx');
 const { SketchWorkspacePage } = await board('src/pages/studio/SketchWorkspace.tsx');

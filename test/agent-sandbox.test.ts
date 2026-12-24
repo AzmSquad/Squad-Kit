@@ -12,6 +12,7 @@ import { checkAgentSandbox } from '../src/commands/doctor-engine.js';
 import { squadHome } from '../src/core/home.js';
 import { stepCaps } from '../src/engine/levels.js';
 import type { BlockedAction, SandboxAsk } from '../src/modules/ai-tool/types.js';
+import { fakeTool } from './support/fake-tool.js';
 
 /**
  * The Builder's and Tester's commands in Claude Code's sandbox, and the caps on every run: the settings squad-kit
@@ -91,7 +92,7 @@ beforeAll(() => {
   fs.writeFileSync(adapter, ADAPTER);
   bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
-  fs.writeFileSync(path.join(bin, 'claude'), CLAUDE, { mode: 0o755 });
+  fakeTool(bin, 'claude', CLAUDE);
 });
 
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -100,6 +101,7 @@ beforeEach(() => {
   tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'squad-sandbox-run-')));
   vi.stubEnv('PATH', `${bin}${path.delimiter}${process.env.PATH}`);
   vi.stubEnv('HOME', tmp);
+  vi.stubEnv('USERPROFILE', tmp);
 });
 
 afterEach(() => {

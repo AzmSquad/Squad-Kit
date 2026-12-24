@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { boardPaths, readTicket } from '../../src/board/store.js';
 import { seedDemoBoard } from '../../src/board/demo.js';
 
@@ -31,7 +32,7 @@ interface Dom {
   window: { document: Page; close(): void };
 }
 
-const jsdom = new URL('../../console-ui/node_modules/jsdom/lib/api.js', import.meta.url).pathname;
+const jsdom = fileURLToPath(new URL('../../console-ui/node_modules/jsdom/lib/api.js', import.meta.url));
 const { JSDOM } = (await import(/* @vite-ignore */ jsdom)) as { JSDOM: new (html: string, opts?: object) => Dom };
 
 const HEADER = ['Case portal', 'Cases', 'Hearings', 'Documents', 'Reports', 'Dark mode', 'SA', 'Sara Al-Harbi'];

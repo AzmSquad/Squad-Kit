@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
 import type { BrowserModule } from '../src/modules/browser/types.js';
 import type { ProofShot } from '../src/board/types.js';
@@ -681,7 +682,7 @@ describe('what happened and the board', () => {
     vi.stubGlobal('sessionStorage', { getItem: () => 'tok' });
     vi.stubGlobal('window', { location: { pathname: '/' } });
     // React lives with the board's own packages, and the root type check does not read its JSX.
-    const board = (file: string) => import(/* @vite-ignore */ new URL(`../console-ui/${file}`, import.meta.url).pathname);
+    const board = (file: string) => import(/* @vite-ignore */ fileURLToPath(new URL(`../console-ui/${file}`, import.meta.url)));
     const { renderToStaticMarkup } = await board('node_modules/react-dom/server.node.js');
     const { createElement } = await board('node_modules/react/index.js');
     const { MorePictures } = await board('src/components/Verdict.tsx');

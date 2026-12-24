@@ -20,6 +20,7 @@ import { StepError } from '../src/board/problem.js';
 import { checkGh } from '../src/modules/github/sign-in.js';
 import { addWorktree } from './support/copy.js';
 import { fakeGh, fakeGitHub, pullJson, repoJson, type Answer, type Call, type FakeGitHub } from './support/fake-github.js';
+import { fakeTool } from './support/fake-tool.js';
 
 /**
  * A story's pull request on GitHub, from Looks right to the end (ADR-008), with GitHub's REST made up and git pushing to
@@ -45,7 +46,7 @@ const SELF = { name: 'squad-kit', bin: { squad: './dist/cli.js' }, repository: {
 function setUp(repo: string, pkg: object = { name: 'app' }): void {
   tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'squad-gh-pr-')));
   remote = path.join(tmp, 'remote.git');
-  sh(`git init -q --bare -b main ${remote}`, tmp);
+  sh(`git init -q --bare -b main "${remote}"`, tmp);
   project = path.join(tmp, 'app');
   fs.mkdirSync(project);
   sh('git init -q -b main', project);
@@ -56,7 +57,7 @@ function setUp(repo: string, pkg: object = { name: 'app' }): void {
   sh('git add -A && git commit -qm start', project);
   const url = `https://github.com/${repo}.git`;
   // pushInsteadOf too: in squad-kit's guard (a story on squad-kit's own code) a push is checked by the address it was given.
-  sh(`git remote add origin ${url} && git config url.${remote}.insteadOf ${url} && git config url.${remote}.pushInsteadOf ${url} && git push -q origin main`, project);
+  sh(`git remote add origin ${url} && git config "url.${remote}.insteadOf" ${url} && git config "url.${remote}.pushInsteadOf" ${url} && git push -q origin main`, project);
   bp = boardPaths(path.join(project, '.squad'));
   writeMeta(bp, {
     project: 'App',
@@ -591,7 +592,7 @@ describe("squad-kit's own code: the main repo's owner merges", () => {
     setUp('me/app', SELF);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'squad-gh-dies-'));
     const before = process.env.PATH;
-    fs.writeFileSync(path.join(dir, 'gh'), '#!/bin/sh\nkill -9 $$\n', { mode: 0o755 });
+    fakeTool(dir, 'gh', '#!/bin/sh\nkill -9 $$\n');
     process.env.PATH = `${dir}${path.delimiter}${before}`;
     undo.push(() => {
       process.env.PATH = before;

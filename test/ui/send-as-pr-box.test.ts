@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fileURLToPath } from 'node:url';
 
 /**
  * The "Send it as a pull request" box on a merged story of squad-kit's own code. Real React in a jsdom page. The push is
  * the step itself: it shows with commands turned off too, and a folder with spaces is quoted, so it runs as copied.
  */
 
-const file = (f: string) => new URL(`../../console-ui/${f}`, import.meta.url).pathname;
+const file = (f: string) => fileURLToPath(new URL(`../../console-ui/${f}`, import.meta.url));
 const { JSDOM } = (await import(/* @vite-ignore */ file('node_modules/jsdom/lib/api.js'))) as { JSDOM: new (html: string, opts: object) => { window: any } };
 const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://127.0.0.1:4809/p/squad-kit/board', pretendToBeVisual: true });
 const page = dom.window.document;

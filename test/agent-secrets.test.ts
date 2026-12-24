@@ -48,7 +48,7 @@ describe('agents never see squad-kit secrets', () => {
 
   it('denies the real path too when the folder is a link', () => {
     const link = path.join(os.tmpdir(), `squad-link-${process.pid}`);
-    fs.symlinkSync(tmp, link);
+    fs.symlinkSync(tmp, link, 'junction');
     try {
       const denied = deniedTools({ cwd: tmp, prompt: '', secretFiles: [path.join(link, '.squad', 'secrets.yaml')] });
       expect(denied).toContain(`Read(/${path.join(link, '.squad', 'secrets.yaml')})`);

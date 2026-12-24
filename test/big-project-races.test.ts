@@ -20,6 +20,7 @@ import { harnessView } from '../src/engine/harness.js';
 import { endRuns } from '../src/commands/console.js';
 import { reposOf } from '../src/engine/repos.js';
 import { freePort } from './support/tiny-app.js';
+import { fakeTool } from './support/fake-tool.js';
 
 /**
  * What can happen now that git runs beside everything else: a second button pressed in the middle of a slow step. Each
@@ -49,7 +50,7 @@ function slowGit(...matches: string[]): void {
   const bin = path.join(tmp, 'bin');
   fs.mkdirSync(bin, { recursive: true });
   const cases = matches.map((m) => `  *" ${m} "*) sleep ${SLOW_S} ;;`).join('\n');
-  fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\necho "$*" >> "${log}"\ncase " $* " in\n${cases || '  *zzz*) ;;'}\nesac\nexec "${realGit}" "$@"\n`, { mode: 0o755 });
+  fakeTool(bin, 'git', `#!/bin/sh\necho "$*" >> "${log}"\ncase " $* " in\n${cases || '  *zzz*) ;;'}\nesac\nexec "${realGit}" "$@"\n`);
   process.env.PATH = `${bin}${path.delimiter}${startPath}`;
 }
 
@@ -292,7 +293,7 @@ describe.skipIf(!POSIX)('2. the project’s files stay real while the person’s
     fs.mkdirSync(bin, { recursive: true });
     const lock = path.join(project, '.git', 'index.lock');
     // git diff writes a fresh index when it can, and holds its lock while it does.
-    fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\necho "$*" >> "${log}"\ncase " $* " in\n  *" --relative "*) : > "${lock}"; sleep 4; rm -f "${lock}" ;;\nesac\nexec "${realGit}" "$@"\n`, { mode: 0o755 });
+    fakeTool(bin, 'git', `#!/bin/sh\necho "$*" >> "${log}"\ncase " $* " in\n  *" --relative "*) : > "${lock}"; sleep 4; rm -f "${lock}" ;;\nesac\nexec "${realGit}" "$@"\n`);
     process.env.PATH = `${bin}${path.delimiter}${startPath}`;
     stops.push(new LiveSquad(bp).start(25));
     await untilGit('--relative');
@@ -320,7 +321,7 @@ describe.skipIf(!POSIX)('3. a restart or a quit never kills a move half way', ()
     fs.mkdirSync(bin, { recursive: true });
     const told = path.join(tmp, 'told.txt');
     const ready = path.join(tmp, 'ready.txt');
-    fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\ntrap 'echo term >> "${told}"; exit 143' TERM\n: > "${ready}"\nsleep 30 &\nwait $!\n`, { mode: 0o755 });
+    fakeTool(bin, 'git', `#!/bin/sh\ntrap 'echo term >> "${told}"; exit 143' TERM\n: > "${ready}"\nsleep 30 &\nwait $!\n`);
     process.env.PATH = `${bin}${path.delimiter}${startPath}`;
     const running = gitLater(project, ['add', '-A'], { allowFail: true });
     while (!fs.existsSync(ready)) await sleep(10);
@@ -625,7 +626,7 @@ describe.skipIf(!POSIX)('a fetch beside another fetch', () => {
     // The moment right after a fetch ends: another fetch in the same repo has written its own note over it.
     const bin = path.join(tmp, 'bin');
     fs.mkdirSync(bin, { recursive: true });
-    fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\n"${realGit}" "$@"\ncode=$?\ncase " $* " in\n  *" fetch "*) "${realGit}" fetch -q origin other ;;\nesac\nexit $code\n`, { mode: 0o755 });
+    fakeTool(bin, 'git', `#!/bin/sh\n"${realGit}" "$@"\ncode=$?\ncase " $* " in\n  *" fetch "*) "${realGit}" fetch -q origin other ;;\nesac\nexit $code\n`);
     process.env.PATH = `${bin}${path.delimiter}${startPath}`;
     const sent = await releaseVersion(bp);
     expect(sent.unpushed ?? []).toEqual([]);

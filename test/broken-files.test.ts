@@ -217,11 +217,11 @@ describe('a ticket file that cannot be read', () => {
 
   it('a pushed copy of it is not brought in over it, and the project still opens', () => {
     const remote = path.join(tmp, 'remote.git');
-    sh(`git init -q --bare -b main ${remote}`, tmp);
+    sh(`git init -q --bare -b main "${remote}"`, tmp);
     writeMeta(bp, { ...readMeta(bp), documentsInGit: true });
     const t = createTicket(bp, { title: 'Pushed by me' });
     commitAll('the ticket');
-    sh(`git remote add origin ${remote} && git push -q origin main`);
+    sh(`git remote add origin "${remote}" && git push -q origin main`);
     sh(`git switch -q -c squad/${t.id.toLowerCase()}`);
     fs.appendFileSync(ticketFile(t.id), 'More words.\n');
     commitAll('more');

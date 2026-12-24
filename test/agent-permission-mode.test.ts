@@ -5,6 +5,7 @@ import path from 'node:path';
 import { claudeLaunch, claudeRunOptions } from '../src/modules/claude/index.js';
 import { claudeBinary, runClaude } from '../src/modules/claude/direct.js';
 import type { PermissionSet } from '../src/modules/ai-tool/types.js';
+import { fakeTool } from './support/fake-tool.js';
 
 /**
  * Every step runs in a permission mode of squad-kit's own, never the person's: someone whose Claude settings say
@@ -43,13 +44,14 @@ describe('the permission mode', () => {
     // A stand-in for Claude Code that answers with the arguments it got.
     const bin = path.join(tmp, 'bin');
     fs.mkdirSync(bin);
-    fs.writeFileSync(
-      path.join(bin, 'claude'),
+    fakeTool(
+      bin,
+      'claude',
       `#!/usr/bin/env node\nprocess.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', result: JSON.stringify(process.argv.slice(2)), session_id: 's' }) + '\\n');\n`,
-      { mode: 0o755 },
     );
     vi.stubEnv('PATH', `${bin}${path.delimiter}${process.env.PATH}`);
     vi.stubEnv('HOME', tmp);
+    vi.stubEnv('USERPROFILE', tmp);
     // Only ever the stand-in: the real Claude Code is never started here.
     expect(claudeBinary()).toBe(path.join(bin, 'claude'));
     const args = async (p: PermissionSet[]) => JSON.parse((await runClaude({ ...run(p), timeoutMs: 20_000 })).text) as string[];

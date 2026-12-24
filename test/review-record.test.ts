@@ -84,14 +84,14 @@ beforeEach(() => {
   mergeFails = false;
   tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'squad-review-record-')));
   const remote = path.join(tmp, 'remote.git');
-  sh(`git init -q --bare -b main ${remote}`, tmp);
+  sh(`git init -q --bare -b main "${remote}"`, tmp);
   project = path.join(tmp, 'app');
   fs.mkdirSync(project);
   sh('git init -q -b main', project);
   fs.writeFileSync(path.join(project, 'charge.ts'), lines(20, 'c'));
   fs.writeFileSync(path.join(project, 'release.ts'), lines(40, 'r'));
   sh('git add -A && git commit -qm start', project);
-  sh(`git remote add origin ${remote} && git push -q origin main`, project);
+  sh(`git remote add origin "${remote}" && git push -q origin main`, project);
   bp = boardPaths(path.join(project, '.squad'));
   writeMeta(bp, {
     project: 'App',

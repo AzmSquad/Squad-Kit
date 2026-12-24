@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { composeStartRisk, envFileFlags, envFileToLearn, learnFromCompose } from '../src/engine/compose-learn.js';
 import { findCommands, fromTheRead } from '../src/engine/find-commands.js';
+import { fakeTool } from './support/fake-tool.js';
 
 /**
  * What a first read learns from a part's compose files when squad-kit starts the part on this computer: the env file
@@ -158,7 +159,7 @@ describe('a compose start that keeps the daily stack names', () => {
     shopApi();
     write('docker-compose.yml', DAILY);
     const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'squad-compose-learn-bin-'));
-    fs.writeFileSync(path.join(bin, 'dotnet'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    fakeTool(bin, 'dotnet', '#!/bin/sh\nexit 0\n');
     const before = process.env.PATH;
     try {
       process.env.PATH = bin;

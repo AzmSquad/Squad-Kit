@@ -184,7 +184,7 @@ for (let i = 0; i < 12; i += 1) addAddition(bp, process.argv[2]!, { kind: 'check
 `);
     const save = (who: string) =>
       new Promise<void>((resolve, reject) => {
-        execFile(path.resolve('node_modules/.bin/tsx'), [runner, who], { cwd: process.cwd() }, (err) => (err ? reject(err) : resolve()));
+        execFile(process.execPath, ['--import', 'tsx', runner, who], { cwd: process.cwd() }, (err) => (err ? reject(err) : resolve()));
       });
     await Promise.all([save('a'), save('b')]);
     const { additions, log } = readHarness(bp);
