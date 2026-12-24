@@ -2,7 +2,7 @@ import path from 'node:path';
 import { phoneDriver } from '../../modules/registry.js';
 import { StepFailure, type BrowserStep } from '../../modules/browser/types.js';
 import { PhoneError, type AppOnPhone, type PhoneModule, type PhoneSize } from '../../modules/phone/types.js';
-import { isPhoneMove, type PhoneDriver } from '../../modules/phone-driver/types.js';
+import { STEP_SLACK_MS, isPhoneMove, type PhoneDriver } from '../../modules/phone-driver/types.js';
 import { MAX_PAUSE_MS, failureWords, oneWay, stepWords, trimSnapshot, type FailedShot, type ShotAsk } from '../shots.js';
 import { BuildFailed, buildForPhone, type PhoneKind } from './build.js';
 import { ownDevice, phonesHome, type OwnDevice } from './devices.js';
@@ -409,14 +409,14 @@ export class PhoneSession {
   /** One step; once more with a new Maestro when the old one ended by itself. A step that did not work throws. */
   private async tapped(id: string, appId: string, driver: PhoneDriver, step: BrowserStep, ms: number): Promise<PhoneDriver> {
     try {
-      await within(driver.act(appId, step, ms), ms + 40_000, stepWords(step));
+      await within(driver.act(appId, step, ms), ms + STEP_SLACK_MS + 10_000, stepWords(step));
       return driver;
     } catch (err) {
       if (err instanceof StepFailure || driver.alive) throw err;
       this.s.log?.(`Maestro ended on squad-kit's phone ${id}; squad-kit starts it again: ${(err as Error).message}`);
       void dropDriver(id);
       const again = await this.warm(id);
-      await within(again.act(appId, step, ms), ms + 40_000, stepWords(step));
+      await within(again.act(appId, step, ms), ms + STEP_SLACK_MS + 10_000, stepWords(step));
       return again;
     }
   }

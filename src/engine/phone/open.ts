@@ -1,7 +1,11 @@
 import fs from 'node:fs';
+import { squadHome } from '../../core/home.js';
 import { PhoneError, type PhoneModule } from '../../modules/phone/types.js';
 import { treeOf } from '../lane.js';
 import { BuildFailed, buildForPhone, lastBuild, type PhoneKind } from './build.js';
+import { ProductError } from '../part-start.js';
+import { serverGone, type PhoneServer } from './server.js';
+import { measured, noteTime } from '../tools/get.js';
 import { ownDevice, type OwnDevice } from './devices.js';
 import { aboutWords, stepSeconds } from './times.js';
 import { endHold, holdPhone, restarted, shutDownGently, withPhone } from './turn.js';
@@ -17,7 +21,7 @@ import type { PhoneSystem } from '../tools/which-phone.js';
  * phone back to a waiting story after a while. When the person closes the window, squad-kit sees it and stops too.
  */
 
-export type OpenStep = 'build' | 'phone' | 'install' | 'open';
+export type OpenStep = 'build' | 'server' | 'phone' | 'install' | 'open';
 
 export interface PhoneOpenView {
   state: 'starting' | 'running' | 'stopped' | 'failed';
@@ -47,6 +51,8 @@ export interface PhoneOpenSetup {
   /** The button that opens it again: "Start", "Try it yourself". */
   again: string;
   language?: string;
+  /** The app is one part of a product: this starts the server behind it, once the app is built. It stops with the app. */
+  server?(signal: AbortSignal): Promise<PhoneServer>;
   /** A story waiting this long for the phone ends the hold (try-app.ts TRY_YIELDS_AFTER_MS). */
   yieldAfterMs: number;
   log?(text: string): void;
@@ -58,6 +64,8 @@ export interface PhoneOpenSetup {
 
 /** About how long opening it in the window takes, once the app is on the phone. */
 const OPEN_SECONDS = 5;
+/** The app's server: its time here last time, else this first guess. */
+const SERVER = { key: 'phone-app-server', guess: 60 };
 const WATCH_MS = 3000;
 const STOPPED = 'You stopped it.';
 
@@ -70,8 +78,12 @@ export class PhoneOpen {
   private device: OwnDevice | null = null;
   private appId: string | null = null;
   private release: (() => void) | null = null;
+  private server: PhoneServer | null = null;
   private timer: NodeJS.Timeout | null = null;
   readonly settled: Promise<void>;
+  private end!: () => void;
+  /** Resolves once the app is no longer open on the phone: stopped, closed by the person, or never opened. */
+  readonly ended = new Promise<void>((r) => (this.end = r));
 
   private phone: PhoneModule;
 
@@ -82,6 +94,7 @@ export class PhoneOpen {
     this.phone = phone ?? phoneFor(s.system ?? 'ios');
     if (s.language) this.v.language = s.language;
     this.settled = this.go();
+    void this.settled.then(() => this.v.state === 'failed' && this.end());
   }
 
   /** How it stands now, with the time left counted down. */
@@ -98,7 +111,7 @@ export class PhoneOpen {
   private stepWords(step: OpenStep): string {
     const word = this.phone.words.phone;
     const open = this.phone.windowRestarts ? `Opening the ${word} in its window` : `Opening the app in the ${word} window`;
-    return { build: `Building the app for the ${word}`, phone: `Starting squad-kit's ${word}`, install: `Putting the app on the ${word}`, open }[step];
+    return { build: `Building the app for the ${word}`, server: "Starting the app's server", phone: `Starting squad-kit's ${word}`, install: `Putting the app on the ${word}`, open }[step];
   }
 
   private at(step: OpenStep): void {
@@ -122,6 +135,7 @@ export class PhoneOpen {
       const open = { step: 'open' as const, seconds: OPEN_SECONDS };
       this.plan = [
         ...(fresh ? [] : [{ step: 'build' as const, seconds: stepSeconds('build', undefined, this.phone) }]),
+        ...(this.s.server ? [{ step: 'server' as const, seconds: measured(SERVER.key, squadHome()) ?? SERVER.guess }] : []),
         ...(own.state === 'booted' ? [] : [{ step: 'phone' as const, seconds: stepSeconds('boot', undefined, this.phone) }]),
         ...(first && own.state === 'booted' ? [open] : []),
         { step: 'install', seconds: stepSeconds('install', undefined, this.phone) },
@@ -131,6 +145,7 @@ export class PhoneOpen {
       const { app } = await buildForPhone(this.s.dir, this.s.kind, { system, phone: this.phone, signal, ...(this.s.log ? { log: this.s.log } : {}) });
       const info = await this.phone.appInfo(app);
       this.appId = info.appId;
+      await this.startServer(signal);
       if (this.plan.some((p) => p.step === 'phone')) this.at('phone');
       await withPhone(
         this.phone,
@@ -149,6 +164,7 @@ export class PhoneOpen {
           this.at('install');
           await this.phone.install(turn.device.id, app, { signal });
           await this.phone.terminate(turn.device.id, info.appId);
+          await this.reachServer(turn.device.id);
           await this.phone.launch(turn.device.id, info.appId, this.s.language ? { language: this.s.language } : {});
           if (!first) {
             this.at('open');
@@ -165,12 +181,35 @@ export class PhoneOpen {
       this.s.log?.(`squad-kit opened ${info.appId} on its ${this.device!.model} ${this.device!.id} for ${this.s.by}`);
       this.watch();
     } catch (err) {
+      this.stopServer();
       if (signal.aborted) return;
       this.release?.();
       this.release = null;
-      const plain = err instanceof BuildFailed || err instanceof PhoneError ? err : null;
+      const plain = err instanceof BuildFailed || err instanceof PhoneError || err instanceof ProductError ? err : null;
       this.v = { state: 'failed', error: plain?.message ?? `The app did not open on the ${this.phone.words.phone}.`, detail: (plain?.detail ?? (err as Error)?.stack ?? String(err)).slice(-4000) };
     }
+  }
+
+  /** The server behind the app, started once the app is built, so a web dev server and the phone's build never share the copy. */
+  private async startServer(signal: AbortSignal): Promise<void> {
+    if (!this.s.server) return;
+    this.at('server');
+    const t0 = Date.now();
+    this.server = await this.s.server(signal);
+    if (signal.aborted) throw new Error(STOPPED);
+    noteTime(SERVER.key, (Date.now() - t0) / 1000, squadHome());
+  }
+
+  /** The app on the phone finds its server at localhost. A port that will not go is said in the log, and the app still opens. */
+  private async reachServer(id: string): Promise<void> {
+    const ports = [...new Set(this.server?.ports)];
+    if (!ports.length || !this.phone.reachComputer) return;
+    await this.phone.reachComputer(id, ports).catch((err: Error) => this.s.log?.(err instanceof PhoneError ? `${err.message} ${err.detail}` : err.message));
+  }
+
+  private stopServer(): void {
+    this.server?.stop();
+    this.server = null;
   }
 
   /** Looks now and then whether the window is still open: closed by the person, it stops too, and never opens again by itself. */
@@ -200,17 +239,22 @@ export class PhoneOpen {
         : why === 'yield'
           ? `squad-kit closed the app on its ${word}: a story needs the ${word} for its pictures. Press ${this.s.again} again later.`
           : `squad-kit closed the app on its ${word}, as you opened another one there.`;
+    this.stopServer();
     // The window the person closed stays closed; the app closes for the story or the other app, nothing else.
     if (why !== 'closed' && this.device && this.appId) await this.phone.terminate(this.device.id, this.appId).catch(() => undefined);
     this.v = { state: 'stopped', ended: words, ...(this.v.device ? { device: this.v.device } : {}) };
     this.release?.();
     this.release = null;
     this.s.onEnd?.(words);
+    this.end();
   }
 
   /** Stop: the app closes and squad-kit's phone shuts down. A start on its way ends where it is. */
   async stop(): Promise<void> {
     this.ctl.abort();
+    // At once, before any wait: the board may be closing.
+    const server = this.server;
+    this.stopServer();
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     await this.settled.catch(() => undefined);
@@ -219,6 +263,8 @@ export class PhoneOpen {
     this.release?.();
     this.release = null;
     if (dev) await shutDownGently(this.phone, dev.id, this.s.log).catch(() => undefined);
+    if (server) await serverGone(server);
     if (this.v.state !== 'failed') this.v = { state: 'stopped', ...(this.v.device ? { device: this.v.device } : {}) };
+    this.end();
   }
 }
