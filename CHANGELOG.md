@@ -15,6 +15,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   uses the same pictures while the app has not changed; when it changed meanwhile, they are taken again. When no
   picture can be taken, the design goes on as before and the story's activity says why. Fixes #54.
 
+### Fixed
+
+- **Files of a ticket saved on Windows open on a Mac and Linux too.** The paths of a ticket's attachments and mockup,
+  and of an iPhone app's project in its build command, were saved with `\` on Windows. An older ticket is put right
+  the next time it is saved on Windows.
+- **On Windows, an update that takes too long really stops.** Before, the install kept running after squad-kit said it
+  stopped it. When the package manager is not on the computer, squad-kit now says so, instead of "exit code 1".
+- **On Windows, the copy of the code made for the "before" pictures goes away.** It could stay on the disk when a
+  program that was just stopped still held it for a moment.
+- **Two quick saves of a requirements breakdown never show the first one.** When both had the same time and size, the
+  board could keep the older one, and the next save lost the newer.
+
 ## [1.3.45] — 2026-12-20
 
 ### Added

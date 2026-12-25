@@ -589,6 +589,16 @@ describe('Decided for you and delete', () => {
     expect(readBreakdown(bp, 'BR-1')).toBeNull();
   });
 
+  it('reads the newer of two quick saves, also when both have the same time and size', () => {
+    ready();
+    const at = new Date('2026-01-01T00:00:00Z');
+    for (const title of ['Case AAAA', 'Case BBBB']) {
+      updateBreakdown(bp, 'BR-1', (b) => (b.title = title));
+      fs.utimesSync(breakdownFile(bp, 'BR-1'), at, at);
+      expect(readBreakdown(bp, 'BR-1')!.title).toBe(title);
+    }
+  });
+
   it('writes the project part with no live state in it', () => {
     ready();
     writeBreakdown(bp, readBreakdown(bp, 'BR-1')!);

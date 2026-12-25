@@ -248,7 +248,7 @@ function xcodeContainer(dir: string): { kind: 'workspace' | 'project'; rel: stri
   for (const ending of ['.xcworkspace', '.xcodeproj'] as const) {
     for (const d of folders) {
       const found = list(d).find((f) => f.endsWith(ending));
-      if (found) return { kind: ending === '.xcworkspace' ? 'workspace' : 'project', rel: path.join(d, found) };
+      if (found) return { kind: ending === '.xcworkspace' ? 'workspace' : 'project', rel: d ? `${d}/${found}` : found };
     }
   }
   return null;

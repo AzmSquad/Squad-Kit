@@ -36,6 +36,21 @@ const files = (dir: string): string[] =>
   fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((d) => d.isFile()).map((d) => path.relative(dir, path.join(d.parentPath, d.name)));
 
 describe('the project keeps its own memory (ADR-001)', () => {
+  it('saves the paths of a ticket\'s files with "/" on every computer, so a teammate on another system can open them', () => {
+    const folder = path.join(bp.ticketsDir, 'SK-148');
+    const file = path.join(folder, 'files', 'screen.png');
+    const mockup = path.join(folder, 'design', 'mockup.html');
+    updateTicket(bp, 'SK-148', (t) => {
+      t.attachments = [file];
+      t.mockup = mockup;
+    });
+    const saved = fs.readFileSync(path.join(folder, 'ticket.md'), 'utf8');
+    expect(saved).toContain('files/screen.png');
+    expect(saved).toContain('design/mockup.html');
+    expect(saved).not.toContain('\\');
+    expect(readTicket(bp, 'SK-148')).toMatchObject({ attachments: [file], mockup });
+  });
+
   it('keeps the documents in .squad and the live state on this computer', () => {
     expect(fs.existsSync(path.join(bp.squadDir, 'board'))).toBe(false);
     expect(files(path.join(bp.ticketsDir, 'SK-148')).sort()).toEqual(['questions.md', 'ticket.md']);
