@@ -7,6 +7,7 @@ import path from 'node:path';
 import { squadHome } from '../core/home.js';
 import { NOT_A_PROJECT_FOLDER, isOwnFolder } from '../core/paths.js';
 import { OWN_GROUP, endGroup, endPid, signalGroup, takenOver, track, trackTask, whenExited } from './process-group.js';
+import { moveFolder, nearestFolder } from './folders.js';
 import { hookFiles, isHookFile } from './hook-files.js';
 import { clearHookGit, commitsIn, endHookGroup, hookGitEnv, hookGitLeft, hookWords, makeHookGit, noteHookGroup, putFilesBack, putFilesBackLater } from './hook-git.js';
 import { commitGuard, guardBlockedDetail, guardBlockedPath, projectEnv, spawnProject, type GuardSpec } from './project-guard.js';
@@ -713,7 +714,7 @@ export async function clearHalfCopy(root: string, dir: string, signal?: AbortSig
   if (!note && !fs.existsSync(at)) return;
   if (note?.pid && !takenOver(note.pid, note.since)) await endPid(note.pid);
   await gitLater(root, ['worktree', 'remove', '-f', '-f', at], { allowFail: true });
-  await fs.promises.rm(path.dirname(at), { recursive: true, force: true });
+  await fs.promises.rm(path.dirname(at), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   await gitLater(root, ['worktree', 'prune'], { allowFail: true });
   if (note?.branch && note.start && git(root, ['rev-parse', '--verify', '-q', `refs/heads/${note.branch}`], { allowFail: true }) === note.start) {
     await gitLater(root, ['branch', '-D', note.branch], { allowFail: true });
@@ -776,7 +777,7 @@ async function dropCopy(root: string, dir: string): Promise<boolean> {
   const { at, noteFile } = makingPlace(root, dir);
   fs.mkdirSync(path.dirname(at), { recursive: true });
   fs.writeFileSync(noteFile, JSON.stringify({ dir: path.resolve(dir), owner: process.pid, since: new Date().toISOString() } satisfies MakingNote));
-  fs.renameSync(dir, at);
+  await moveFolder(dir, at);
   tellGitWhere(gitDir, at);
   await clearHalfCopy(root, dir);
   return true;
@@ -794,13 +795,6 @@ export class NoRoomForCopy extends Error {
 
 /** A disk block: what a file takes at the least. */
 const DISK_BLOCK = 4096;
-
-/** The folder itself or the nearest one above it that is there: what the disk is asked about. */
-function nearestFolder(dir: string): string {
-  let at = path.resolve(dir);
-  while (!fs.existsSync(at) && path.dirname(at) !== at) at = path.dirname(at);
-  return at;
-}
 
 /** Each copy takes the project's whole size. Stops with plain words on too little room; a size it cannot work out stops nothing. */
 async function roomForCopy(root: string, commit: string, dir: string, signal?: AbortSignal): Promise<void> {
@@ -915,7 +909,7 @@ export async function addSnapshot(projectRoot: string, name: string, commit: str
 /** Removes a throwaway copy, with whatever its setup added (node_modules and the like). */
 export async function dropSnapshot(projectRoot: string, dir: string): Promise<void> {
   await removeWorktree(projectRoot, dir);
-  await fs.promises.rm(dir, { recursive: true, force: true });
+  await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   await gitLater(projectRoot, ['worktree', 'prune'], { allowFail: true });
 }
 
