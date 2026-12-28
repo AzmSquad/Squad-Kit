@@ -80,6 +80,11 @@ pnpm -C site build        # website
 - Never print secrets, the board token or `.squad/secrets.yaml` values.
 - Stage named files only (`git add <paths>`), never `git add -A` or `git add .`. No bare `git stash`.
 - Commit messages: one line, under 60 characters, plain words, no `feat:`/`fix:` prefixes, no emojis, no trailers.
+- No assistant credits in git, ever. Commit as the human you work for (`git config user.name` and `user.email` set to
+  them before the first commit), never as Claude, Copilot or any other assistant. No `Co-authored-by:` line naming an
+  assistant, no "Generated with …" footer or assistant link in a commit, a PR title or a PR description, and no branch
+  named after an assistant (`claude/…`). If a tool adds a footer to a PR description, delete it. The `credits` check
+  (`scripts/check-credits.ts`, `.github/workflows/credits.yml`) fails a PR that has any of these.
 - Don't commit or push unless asked. Ask before every release or publish.
 - Show a mockup or before/after picture before any visible UI change.
 - Prove a guard test: inject the bug, confirm the test fails, then restore it.
