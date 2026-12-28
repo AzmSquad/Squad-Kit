@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   uses the same pictures while the app has not changed; when it changed meanwhile, they are taken again. When no
   picture can be taken, the design goes on as before and the story's activity says why. Fixes #54.
 
+### Fixed
+
+- **Duplicate keeps every variant.** Duplicating a sketch copied only the drawing in use of each screen. The copy now
+  keeps all its variants (A, B, C) and older versions, with the same drawing in use (SCRUM-42).
+
 ## [1.3.45] — 2026-12-20
 
 ### Added
