@@ -6,7 +6,7 @@ import { readConversation } from '../board/studio-chats.js';
 import { sketchNameFrom } from '../board/studio-start.js';
 import { designSystemToFollow } from '../board/studio-future.js';
 import type { ChatOptions, ChatTurn, ChatWorker } from './studio-chat.js';
-import { DEFAULT_ASK_VARIANTS, type ChatLanguage, type ChatSort } from './studio-chat-prompts.js';
+import { DEFAULT_ASK_VARIANTS, VARIANT_LETTERS, type ChatLanguage, type ChatSort } from './studio-chat-prompts.js';
 import { CHAT_WORDS } from './studio-chat-words.js';
 
 /**
@@ -83,16 +83,24 @@ const SKETCH_WORDS = {
 
 const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, واحدة: 1, واحد: 1, اثنتين: 2, نسختين: 2, ثلاث: 3, ثلاثة: 3 };
 
+/** "Another variant", "one more option", "a third variant", "نسخة أخرى", "نسخة ثالثة": 1 new drawing (BUG-7.1). */
+const ONE_MORE = /\b(?:another|one\s+more|third)\s+(?:variant|option|alternative)\b|نسخة\s+(?:أخرى|اخرى|ثالثة|إضافية|اضافية)/;
+
 /**
  * The variants a message asks for (US-17), by plain words: "Draw 3 variants of the Form screen", "Draw variants of Form
- * and Confirm", "ارسم ٣ نسخ". The number as written, or 2 with none; null when it asks for no variants.
+ * and Confirm", "ارسم ٣ نسخ", "Add a third variant". The number as written, 1 for one more, or 2 with none; null when
+ * it asks for no variants.
  */
 export function demoVariantsAsked(text: string): number | null {
   const t = text.trim().toLowerCase().replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-  if (!/\bvariants?\b|\boptions\b|\balternatives\b|نسخ|بدائل/.test(t)) return null;
-  if (!/\b(?:draw|make|show|give|try|create|design|sketch)\b|ارسم|اعمل|صمم|أعطني/.test(t)) return null;
+  const oneMore = ONE_MORE.test(t);
+  if (!oneMore && !/\bvariants?\b|\boptions\b|\balternatives\b|نسخ|بدائل/.test(t)) return null;
+  // "Add" asks for a variant only beside the word itself: "Add a delete option to the menu" changes the screen.
+  const adds = /\badd\b|أضف|اضف/.test(t) && (oneMore || /\bvariants?\b|نسخ/.test(t));
+  if (!adds && !/\b(?:draw|make|show|give|try|create|design|sketch)\b|ارسم|اعمل|صمم|أعطني/.test(t)) return null;
   const digit = /(\d+)\s*(?:more\s+)?(?:variants?|options|alternatives|نسخ|بدائل)/.exec(t)?.[1];
   if (digit) return Number(digit);
+  if (oneMore) return 1;
   const word = Object.keys(NUMBER_WORDS).find((w) => new RegExp(`(?:^|\\s)${w}\\s+(?:variants?|options|alternatives|نسخ|بدائل)`).test(t) || (w === 'نسختين' && t.includes(w)));
   return word ? NUMBER_WORDS[word]! : 2;
 }
@@ -401,10 +409,12 @@ export function demoWorker(bp: BoardPaths, turn: ChatTurn, sketch: Sketch | null
         const ds = follows ? readDesignSystem(bp, follows.id) : null;
         const tokens = ds?.versions.find((v) => v.version === follows!.version)?.tokens ?? null;
         const look = demoLook(tokens);
-        const red = w.variant.n === 2 && /\bred\b|أحمر|احمر/i.test(turn.text);
+        // Each letter keeps its own look: a C joining A and B (BUG-7.1) is drawn as C, though it is the ask's only drawing.
+        const n = VARIANT_LETTERS.indexOf(w.variant.letter as (typeof VARIANT_LETTERS)[number]) + 1 || w.variant.n;
+        const red = n === 2 && /\bred\b|أحمر|احمر/i.test(turn.text);
         // A copy of another screen (US-11) shows what that screen shows.
-        for (const f of w.frames) frames[f] = demoVariantPage(w.start?.name ?? w.work.name, w.variant.n, look, f, red);
-        const [variantName, idea] = DEMO_VARIANTS[(w.variant.n - 1) % DEMO_VARIANTS.length]![L === 'Arabic' ? 'ar' : 'en'];
+        for (const f of w.frames) frames[f] = demoVariantPage(w.start?.name ?? w.work.name, n, look, f, red);
+        const [variantName, idea] = DEMO_VARIANTS[(n - 1) % DEMO_VARIANTS.length]![L === 'Arabic' ? 'ar' : 'en'];
         return { frames, note: '', variantName, idea };
       }
       for (const f of w.frames) {

@@ -250,12 +250,12 @@ export function draftKey(w: { screen?: string; name: string }, letter?: string):
 }
 
 /**
- * The plan of an ask for variants (US-17): each screen of the work `each` times, A, B, C, in drawing order. A started
- * sketch's one first screen (`single`) is one screen, not a variant.
+ * The plan of an ask for variants (US-17): each screen of the work with its own letters (A, B, or C joining A and B,
+ * BUG-7.1), in drawing order. A started sketch's one first screen (`single`) is one screen, not a variant.
  */
-export function planVariants(p: ChatProgress | undefined, work: { screen?: string; name: string }[], letters: readonly string[], single: boolean): void {
+export function planVariants(p: ChatProgress | undefined, work: { screen?: string; name: string; letters: readonly string[] }[], single: boolean): void {
   p?.plan(
-    work.flatMap((w) => letters.map((l) => ({ key: draftKey(w, l), ...(w.screen ? { screen: w.screen } : {}), name: w.name, ...(single ? {} : { letter: l }) }))),
+    work.flatMap((w) => w.letters.map((l) => ({ key: draftKey(w, l), ...(w.screen ? { screen: w.screen } : {}), name: w.name, ...(single ? {} : { letter: l }) }))),
     !single,
   );
 }
