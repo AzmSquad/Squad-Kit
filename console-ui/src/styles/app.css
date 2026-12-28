@@ -778,6 +778,12 @@ ul.ticketnotes .grow, .addnote .grow { flex: 1; }
 .mockbar { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; font-size: 12.5px; color: var(--muted); border-bottom: 1px solid var(--line); }
 .mockbar span { flex: 1; }
 .mockframe { display: block; width: 100%; height: 300px; border: 0; background: #fff; }
+/* "How it will look": After (the mockup) and Before (the real page it draws), BUG-5. */
+.mockswitch { display: flex; flex-direction: column; gap: 8px; }
+.mockswitch > .seg { width: fit-content; }
+.mockbefore { margin: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.mockbefore img { display: block; width: 100%; height: auto; }
+.mockbefore figcaption { padding: 6px 12px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); }
 /* Pins on the mockup (components/MockupPins.tsx). The numbers match the pins the mockup page draws: blue, sent ones grey. */
 .mockup.commenting { border-color: #2f6feb; }
 .pinnotes { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line); font-size: 13px; }

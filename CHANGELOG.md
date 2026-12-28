@@ -7,12 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The design's mockup is drawn on a picture of the real page.** The design step now takes the "before" pictures
+  first (up to 8 minutes) and gives them to the Architect, who draws the whole page as it is with the change in place
+  and marked. "How it will look" has an After and Before switch to compare the mockup with the real page. The proof
+  uses the same pictures while the app has not changed; when it changed meanwhile, they are taken again. When no
+  picture can be taken, the design goes on as before and the story's activity says why. Fixes #54.
+
 ### Fixed
 
+- **Duplicate keeps every variant.** Duplicating a sketch copied only the drawing in use of each screen. The copy now
+  keeps all its variants (A, B, C) and older versions, with the same drawing in use (SCRUM-42).
 - **Asking the AI Designer for one more variant now adds the next letter.** On a screen with variants A and B, the new
   drawing is named C and shows next to them, and the variant in use stays. While C is drawn, A and B stay on the
-  page beside it. A screen that already has A, B and C draws
-  nothing new: the Designer says so and offers to replace one.
+  page beside it. A screen that already has A, B and C draws nothing new: the Designer says so and offers to replace
+  one (SCRUM-43).
 
 ## [1.3.45] — 2026-12-20
 

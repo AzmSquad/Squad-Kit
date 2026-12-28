@@ -20,7 +20,7 @@ The person is looking at the screen "Form" in its desktop frame. "This" and "it"
 What the Studio can do:
 - change-screens: Change screens of the sketch, draw new screens in its frames, or draw 1 to 3 variants of screens to choose from
 - rename-sketch: Rename the sketch: put the new name in "name". A name another sketch uses is refused
-- duplicate-sketch: Duplicate the sketch as "… copy", every screen at the drawing in use now, with no conversation
+- duplicate-sketch: Duplicate the sketch as "… copy", every screen with all its variants and the same drawing in use, with no conversation
 - add-frame: Add a frame to the sketch (mobile, tablet …) or remove one (not available yet)
 - export: Export screens or the design system (PDF, PNG, HTML, code) (not available yet)
 - approve-screen: Approve, reopen or lock a screen (approval is no longer part of the Studio: a screen's option is picked with "Use this one") (not available yet)

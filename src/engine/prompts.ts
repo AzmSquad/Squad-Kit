@@ -38,7 +38,7 @@ export type { PromptContext, OpenTicket } from './prompts/context.js';
 export { offLimitsText, TECH_RULE, windowRule, networkRule } from './prompts/rules.js';
 export { scanPrompt, blueprintPrompt, techDecisionPrompt, impactPrompt } from './prompts/project.js';
 export { intakePrompt, replyPrompt, draftPrompt } from './prompts/questions.js';
-export { planPrompt, phoneAppWords, specPrompt, designPrompt } from './prompts/plan.js';
+export { planPrompt, phoneAppWords, specPrompt, designPrompt, type BeforePicture } from './prompts/plan.js';
 export {
   buildPrompt,
   MADE_BY_ITS_TOOL,

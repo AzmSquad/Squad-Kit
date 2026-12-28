@@ -34,8 +34,11 @@ export const buildPart = {
     const rc = (this.appOf(t0)?.repo ?? repoFor(meta, t0)).commands;
     // Work already in the copy (it came with a pushed branch): no "before" screens of it, and a fresh Builder reads it.
     const sofar = t0.baseCommit ? await workSoFar(t0.worktree!, t0.baseCommit) : [];
+    // The design's "before" pictures stand while the code is the same; else they are taken again here (BUG-5.1).
+    this.keepDesignBefore(id);
+    const shot = readTicket(this.bp, id)!.proof?.length;
     // On a product, "before" pictures would need the whole product running beside the build, on the same addresses.
-    if (!sofar.length && !t0.proof?.length && t0.baseCommit && rc.start && rc.url && picturesNeeded(t0, changesScreens(t0)) && !meta.scan?.empty && !runsAsProduct(meta)) {
+    if (!sofar.length && !shot && t0.baseCommit && rc.start && rc.url && picturesNeeded(t0, changesScreens(t0)) && !meta.scan?.empty && !runsAsProduct(meta)) {
       // Beside the build, never before it: the Builder starts now.
       this.shootBefore(id);
     }

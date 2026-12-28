@@ -124,7 +124,16 @@ const calls: Record<string, () => string[]> = {
   planPrompt: () => [P.planPrompt(ticket), P.planPrompt(ticket, 'Count by family', meta, others), P.planPrompt(bug, undefined, workspace)],
   phoneAppWords: () => [P.phoneAppWords()],
   specPrompt: () => [P.specPrompt(ticket), P.specPrompt(ticket, 'Count by family', true, others), P.specPrompt(bug)],
-  designPrompt: () => [P.designPrompt(ticket), P.designPrompt(ticket, 'Count by family', meta, true, others), P.designPrompt(bug, undefined, workspace)],
+  designPrompt: () => [
+    P.designPrompt(ticket),
+    P.designPrompt(ticket, 'Count by family', meta, true, others),
+    P.designPrompt(bug, undefined, workspace),
+    // The "before" pictures taken at the design's start: the mockup draws the whole page from one (BUG-5).
+    P.designPrompt(ticket, undefined, meta, false, undefined, [
+      { file: 'ma-12-before-1.png', path: '/home/momen/.squad/proof/ma-12-before-1.png', criterion: 'Given the booking list, when I filter by family, then only that family shows' },
+      { file: 'ma-12-before-2.png', path: '/home/momen/.squad/proof/ma-12-before-2.png', criterion: 'Given a booking, when I open it, then I see its family' },
+    ]),
+  ],
   buildPrompt: () => [P.buildPrompt(meta, decisions, ticket, ctx), P.buildPrompt(workspace, [], bug, copies), P.buildPrompt({ ...meta, commands: {} }, decisions, ticket)],
   offLimitsText: () => [P.offLimitsText(meta), P.offLimitsText(workspace)],
   setupTroubleText: () => [P.setupTroubleText(ticket)],

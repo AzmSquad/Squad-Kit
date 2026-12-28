@@ -25,7 +25,7 @@ export function languageOf(text: string): ChatLanguage {
 export const STUDIO_ACTIONS: readonly { id: string; words: string; on: 'sketch' | 'design-system' | 'both'; available: boolean }[] = [
   { id: 'change-screens', words: 'Change screens of the sketch, draw new screens in its frames, or draw 1 to 3 variants of screens to choose from', on: 'sketch', available: true },
   { id: 'rename-sketch', words: 'Rename the sketch: put the new name in "name". A name another sketch uses is refused', on: 'sketch', available: true },
-  { id: 'duplicate-sketch', words: 'Duplicate the sketch as "… copy", every screen at the drawing in use now, with no conversation', on: 'sketch', available: true },
+  { id: 'duplicate-sketch', words: 'Duplicate the sketch as "… copy", every screen with all its variants and the same drawing in use, with no conversation', on: 'sketch', available: true },
   { id: 'change-design-system', words: "Change the design system's tokens (colors, fonts, spacing, corners) and its components", on: 'design-system', available: true },
   { id: 'add-frame', words: 'Add a frame to the sketch (mobile, tablet …) or remove one', on: 'sketch', available: false },
   { id: 'export', words: 'Export screens or the design system (PDF, PNG, HTML, code)', on: 'both', available: false },
