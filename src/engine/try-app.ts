@@ -11,6 +11,7 @@ import { guardSupport, ticketGuard } from './project-guard.js';
 import { KILL_AFTER_MS } from './process-group.js';
 import { repoFor } from './repos.js';
 import { PhoneOpen } from './phone/open.js';
+import { storyServer } from './phone/server.js';
 import { phoneStartPlan, type PhoneStartPlan } from './phone/plan.js';
 import { languageProblem, phoneAppView, type PhoneAppView } from './run-app.js';
 
@@ -143,9 +144,9 @@ export class TryRunner {
   /** Why the copy on the phone stopped by itself, by ticket, until it is tried again. */
   private ended = new Map<string, string>();
 
-  /** The story's iPhone app, when it is one and not a product. */
+  /** The story's phone app, when it is one. */
   private phonePlan(t: Ticket): PhoneStartPlan | null {
-    if (!t.worktree || runsAsProduct(readMeta(this.bp))) return null;
+    if (!t.worktree) return null;
     return phoneStartPlan(this.bp, 'try-it', t);
   }
 
@@ -252,7 +253,7 @@ export class TryRunner {
   private startOnPhone(t: Ticket, plan: PhoneStartPlan, language?: string): TryStatus {
     const before = this.run;
     let settle!: () => void;
-    const run: TryRun = { ticket: t.id, state: 'starting', mark: markOf(t), cwd: plan.dir, copy: t.worktree!, product: false, stop: new AbortController(), settled: new Promise<void>((r) => (settle = r)), missed: 0, onPhone: true };
+    const run: TryRun = { ticket: t.id, state: 'starting', mark: markOf(t), cwd: plan.dir, copy: t.worktree!, product: runsAsProduct(readMeta(this.bp)), stop: new AbortController(), settled: new Promise<void>((r) => (settle = r)), missed: 0, onPhone: true };
     this.run = run;
     void (async () => {
       if (before) await this.end(before, before.state === 'running' ? `Stopped the copy of the app you were trying: you started ${run.ticket}'s` : undefined);
@@ -264,6 +265,7 @@ export class TryRunner {
         by: 'Try it yourself',
         again: 'Try it yourself',
         ...(language ? { language } : {}),
+        ...(run.product ? { server: (signal: AbortSignal) => storyServer(this.bp, this.ticket(run.ticket), holderOf(run), plan.dir, { signal, ...(this.opts.waitMs ? { waitMs: this.opts.waitMs } : {}), note: (text) => this.note(run.ticket, text) }) } : {}),
         yieldAfterMs: TRY_YIELDS_AFTER_MS,
         // The person closed the window, or a story needed the phone: it stops, said on the story in plain words.
         onEnd: (words) => {
@@ -383,13 +385,15 @@ export class TryRunner {
         await this.end(run, run.state === 'running' ? moved.note : undefined);
         return;
       }
-      if (run.state !== 'running' || !run.url) return;
+      if (run.state !== 'running') return;
       // A forgotten copy never keeps the squad from its work: once a story wants the product, it ends after a while.
       if (run.product && productHold(this.bp)?.wanted && Date.now() - Date.parse(run.since ?? '') > TRY_YIELDS_AFTER_MS) {
         if (this.run === run) this.run = undefined;
         await this.end(run, `Stopped the copy of the app you were trying: ${productHold(this.bp)?.wanted ?? 'a story'} needs the product now. Press Try it yourself again later.`);
         return;
       }
+      // On the phone there is no address to look at: phone/open.ts sees its window close.
+      if (!run.url) return;
       if (await isUp(run.url)) run.missed = 0;
       else if (++run.missed >= 2 && this.run === run) {
         run.app?.stop();
