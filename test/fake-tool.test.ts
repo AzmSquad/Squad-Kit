@@ -43,8 +43,15 @@ describe('a made-up program', () => {
   });
 
   it('can be taken off the PATH, and the rest stays', () => {
-    vi.stubEnv('PATH', pathLessTools(['gh', 'az']));
-    expect(spawnSync('gh', ['--version']).error).toMatchObject({ code: 'ENOENT' });
-    expect(spawnSync('git', ['--version'], { encoding: 'utf8' }).stdout).toContain('git version');
+    // Each in a folder of its own: on Linux the real gh and git share one, and it would go with both.
+    const other = path.join(dir, 'other');
+    fs.mkdirSync(other);
+    fakeTool(dir, 'taken-off', '#!/bin/sh\necho here\n');
+    fakeTool(other, 'kept', '#!/bin/sh\necho here\n');
+    vi.stubEnv('PATH', `${other}${path.delimiter}${process.env.PATH}`);
+    expect(spawnSync('taken-off', [], { encoding: 'utf8' }).stdout).toBe('here\n');
+    vi.stubEnv('PATH', pathLessTools(['taken-off']));
+    expect(spawnSync('taken-off').error).toMatchObject({ code: 'ENOENT' });
+    expect(spawnSync('kept', [], { encoding: 'utf8' }).stdout).toBe('here\n');
   });
 });
