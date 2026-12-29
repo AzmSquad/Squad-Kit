@@ -349,6 +349,16 @@ describe.skipIf(!POSIX)('git’s own lock files', () => {
   });
 });
 
+describe('a new copy', () => {
+  it('is one git knows by its folder, on Windows too, so git itself can take it away', async () => {
+    const wt = await addWorktree(project, 'AP-1', 'main');
+    const known = sh('git worktree list --porcelain', project).split('\n').filter((l) => l.startsWith('worktree '));
+    expect(known[1]).toBe(`worktree ${fs.realpathSync(wt.dir).split(path.sep).join('/')}`);
+    sh(`git worktree remove "${wt.dir}"`, project);
+    expect(fs.existsSync(wt.dir)).toBe(false);
+  });
+});
+
 describe.skipIf(!POSIX)('removing a copy', () => {
   it('runs beside everything else, and is out of its real place at once', async () => {
     const wt = await addWorktree(project, 'AP-1', 'main');

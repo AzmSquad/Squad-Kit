@@ -764,9 +764,9 @@ export function copyGitDir(root: string, dir: string): string | null {
   return own && common && path.dirname(path.dirname(own)) === realOf(path.resolve(root, common)) ? own : null;
 }
 
-/** git's own record of where a copy is: what a move in one step leaves for it to be told. */
+/** git's own record of where a copy is: what a move in one step leaves for it to be told. Git on Windows only knows a copy again by forward slashes. */
 function tellGitWhere(gitDir: string, dir: string): void {
-  fs.writeFileSync(path.join(gitDir, 'gitdir'), `${path.join(realOf(path.dirname(dir)), path.basename(dir))}${path.sep}.git\n`);
+  fs.writeFileSync(path.join(gitDir, 'gitdir'), `${path.join(realOf(path.dirname(dir)), path.basename(dir), '.git').split(path.sep).join('/')}\n`);
 }
 
 /** A copy of this repo leaves its real place in one step, and goes with what is on its disk. False when it is not one. */
