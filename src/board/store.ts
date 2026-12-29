@@ -422,11 +422,11 @@ export function splitTicket(bp: BoardPaths, t: Ticket): { docs: Record<string, s
       .map((q) => [q.id, { ...(q.thread !== undefined ? { thread: q.thread } : {}), ...(q.thinking !== undefined ? { thinking: q.thinking } : {}) }]),
   );
   if (Object.keys(talk).length) state.questionState = talk;
-  const files = (t.attachments ?? []).filter((f) => inside(folder, f)).map((f) => path.relative(folder, f));
+  const files = (t.attachments ?? []).filter((f) => inside(folder, f)).map((f) => path.relative(folder, f).split(path.sep).join('/'));
   const localFiles = (t.attachments ?? []).filter((f) => !inside(folder, f));
   if (localFiles.length) state.localFiles = localFiles;
   delete project.attachments;
-  if (t.mockup) project.mockup = inside(folder, t.mockup) ? path.relative(folder, t.mockup) : t.mockup;
+  if (t.mockup) project.mockup = inside(folder, t.mockup) ? path.relative(folder, t.mockup).split(path.sep).join('/') : t.mockup;
   const input = { ...project, ...(t.designs?.length ? { designs: designsOnDisk(folder, t.designs) } : { designs: undefined }), ...(files.length ? { files } : {}) } as TicketDocInput;
   return { docs: ticketDocs(input), state };
 }

@@ -28,6 +28,7 @@ import { howPaid } from './payment.js';
 import { parallelLimit } from '../core/settings.js';
 import { sendTargetOf } from './requirements-tracker.js';
 import { mergeWait, mergeWaitWords } from './auto.js';
+import { fileStamp } from './read-cache.js';
 import { hasMergeMarks, isPlain, wrongField, type FieldShape } from './shape.js';
 
 /**
@@ -56,8 +57,7 @@ const cache = new Map<string, { stamp: string; value: unknown }>();
 
 function readYaml<T>(file: string): T | undefined {
   if (!fs.existsSync(file)) return undefined;
-  const st = fs.statSync(file);
-  const stamp = `${st.mtimeMs}:${st.size}`;
+  const stamp = fileStamp(file);
   const hit = cache.get(file);
   if (hit?.stamp === stamp) return structuredClone(hit.value) as T;
   const value = yaml.load(fs.readFileSync(file, 'utf8')) as T;
@@ -161,8 +161,7 @@ const looked = new Map<string, { stamp: string; problem: string | null }>();
 function breakdownFileProblem(bp: BoardPaths, key: string): string | null {
   const file = breakdownFile(bp, key);
   if (!fs.existsSync(file)) return null;
-  const st = fs.statSync(file);
-  const stamp = `${st.mtimeMs}:${st.size}`;
+  const stamp = fileStamp(file);
   const hit = looked.get(file);
   if (hit?.stamp === stamp) return hit.problem;
   let problem: string | null;

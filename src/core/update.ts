@@ -1,4 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 import process from 'node:process';
 import { changelogBlobUrl, type InstalledPackage } from './package-info.js';
 import { detectPackageManager, installCommandFor, type PackageManager } from './package-manager.js';
@@ -180,8 +182,18 @@ export const INSTALL_TIMEOUT_MS = 5 * 60_000;
 const OUTPUT_MAX = 8000;
 
 /**
+ * True when Windows would find this program. The install starts through cmd.exe there, which says a missing one only in
+ * the computer's own language, with the same exit code as any other failure.
+ */
+export function onWindowsPath(cmd: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  const ends = ['', ...(env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD').split(';')];
+  const dirs = path.win32.isAbsolute(cmd) ? [''] : (env.PATH ?? env.Path ?? '').split(';').map((d) => d.replace(/"/g, '')).filter(Boolean);
+  return dirs.some((d) => ends.some((e) => fs.existsSync(path.join(d, cmd + e))));
+}
+
+/**
  * Runs the install with its output kept, off the terminal. Past its limit the whole process group ends (the package
- * manager starts children): TERM, then KILL after 5 s.
+ * manager starts children): TERM, then KILL after 5 s. Windows has no groups: there taskkill ends the whole tree.
  */
 export function runInstall(cmd: string, args: string[], opts: { timeoutMs?: number } = {}): Promise<InstallResult> {
   return new Promise((resolve) => {
@@ -200,7 +212,8 @@ export function runInstall(cmd: string, args: string[], opts: { timeoutMs?: numb
     const kill = (signal: NodeJS.Signals) => {
       try {
         if (group && child.pid) process.kill(-child.pid, signal);
-        else child.kill(signal);
+        // The child is cmd.exe: killing it alone would leave the install running.
+        else if (child.pid) spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }).on('error', () => child.kill(signal));
       } catch {
         // Gone already.
       }
@@ -225,7 +238,10 @@ export function runInstall(cmd: string, args: string[], opts: { timeoutMs?: numb
     child.on('error', (err) => finish({ ok: false, code: null, output, timedOut, startError: err.message }));
     // The last output arrives with close; a child of the package manager may hold it open, so exit decides soon after.
     let code: number | null = null;
-    const done = () => finish({ ok: code === 0 && !timedOut, code, output, timedOut });
+    const done = () => {
+      const missing = !group && !timedOut && code !== 0 && !onWindowsPath(cmd);
+      finish({ ok: code === 0 && !timedOut, code, output, timedOut, ...(missing ? { startError: `spawn ${cmd} ENOENT` } : {}) });
+    };
     child.on('close', done);
     child.on('exit', (c) => {
       code = c;

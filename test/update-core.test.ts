@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import process from 'node:process';
-import { fetchReleaseNotes, githubRepo, isMajorBump, notesFromMarkdown, runInstall, upgradePlan, whyInstallFailed } from '../src/core/update.js';
+import { fetchReleaseNotes, githubRepo, isMajorBump, notesFromMarkdown, onWindowsPath, runInstall, upgradePlan, whyInstallFailed } from '../src/core/update.js';
 
 /** The parts `squad upgrade` and the Update button share. Nothing here reaches npm or GitHub: fetch is a fake. */
 
@@ -103,6 +106,34 @@ describe('running the install', () => {
     const missing = await runInstall('squad-kit-no-such-package-manager', ['install']);
     expect(missing.ok).toBe(false);
     expect(whyInstallFailed(missing, 'squad-kit-no-such-package-manager').reason).toBe('squad-kit could not find squad-kit-no-such-package-manager on this computer.');
+  });
+
+  it('ends the install itself past its limit, not only the shell Windows starts it in', async () => {
+    // No spaces: on Windows the words go through cmd.exe as they are.
+    const slow = await runInstall('node', ['-e', 'console.log(process.pid);setTimeout(Date,60000)'], { timeoutMs: 3000 });
+    expect(slow.timedOut).toBe(true);
+    const pid = Number(slow.output.trim());
+    expect(pid).toBeGreaterThan(0);
+    const alive = () => {
+      try {
+        return process.kill(pid, 0);
+      } catch {
+        return false;
+      }
+    };
+    await vi.waitFor(() => expect(alive()).toBe(false), { timeout: 8000, interval: 100 });
+  }, 20_000);
+
+  it('looks for a program the way Windows does, in any language', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'squad-path-'));
+    try {
+      fs.writeFileSync(path.join(dir, 'pnpm.CMD'), '');
+      const env = { PATH: `C:\\nowhere;"${dir}"`, PATHEXT: '.EXE;.CMD' };
+      expect(onWindowsPath('pnpm', env)).toBe(true);
+      expect(onWindowsPath('yarn', env)).toBe(false);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('names a network failure and any other one in plain words', () => {
