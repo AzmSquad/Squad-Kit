@@ -1016,6 +1016,9 @@ describe('tools real projects use', () => {
     await commitChecked(copy, 'Work', 'feat: work', 60_000, how());
     expect(said('key').trim()).toBe('THE KEY');
     if (guarded()) expect(fs.readFileSync(path.join(common, 'git-crypt', 'key'), 'utf8')).toBe('THE KEY\n');
+    // The throwaway folder goes with its link, never with the key the link leads to.
+    expect(leftovers()).toEqual([]);
+    expect(fs.existsSync(path.join(common, 'git-crypt', 'key'))).toBe(true);
   });
 });
 
