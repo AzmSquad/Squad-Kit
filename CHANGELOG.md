@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Duplicate keeps every variant.** Duplicating a sketch copied only the drawing in use of each screen. The copy now
+  keeps all its variants (A, B, C) and older versions, with the same drawing in use (SCRUM-42).
 - **On Windows, tools unpack when squad-kit is started from Git Bash.** Get it, and the Gradle a project asks for, said
   the download could not be unpacked: they used Git's tar, not Windows' own.
 - **On Windows, old run logs are packed again.** Only the newest five stay as plain files, as on a Mac.
