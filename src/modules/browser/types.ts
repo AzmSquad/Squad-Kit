@@ -28,6 +28,21 @@ export interface BrowserStep {
   key?: string;
   /** wait without a target: a pause, at most 5000. */
   ms?: number;
+  /**
+   * fill, instead of value: text the project's own running server answers at a path, read when the step runs (#59).
+   * A code it sent at sign-in, from its test outbox. squad-kit reads it; the module only ever gets the value.
+   */
+  from?: StepFrom;
+}
+
+/** Where a fill's text comes from: a path on the app's own address, and the part of the answer to type. */
+export interface StepFrom {
+  /** A path on the app's own address, starting with "/": "/api/dev/outbox". */
+  get: string;
+  /** A pattern to find in the answer; its first group, if it has one, is typed. Left out: the whole answer. */
+  find?: string;
+  /** The last match instead of the first: the newest, in a list that grows at its end. */
+  last?: boolean;
 }
 
 /** Why a step did not work, for squad-kit to say in words. */
