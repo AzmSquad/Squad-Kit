@@ -55,6 +55,7 @@ const LIMIT_NAME = /^MAX_|_(MS|TRIES|ROUNDS|TO_STOP|MIN|S|AFTER|LIMIT)$/;
 
 /** Limits a person doesn't need to see, by file and name, each with why. */
 const EXCUSED: Record<string, string> = {
+  'folders.ts:HELD_MS': 'How long squad-kit tries again when Windows still holds the folder of a copy it takes away. It is seconds, and then it says why.',
   'studio-pdf.ts:MAX_PAGE_PX': "Chromium's tallest PDF page. A taller screen is made smaller to fit on its one page; nothing is cut and nobody waits on it.",
   'gate-run.ts:OLD_COPY_MS': 'When a copy left by an app that ended gets cleaned up. Nobody waits on this, and it stops nothing.',
   'sandbox.ts:MAX_BLOCKED_SITES': 'How many refused sites the log on Harness → Safety keeps. A refused site stops nothing.',
