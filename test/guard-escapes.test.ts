@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { bubblewrapArgs, buildGuard, commitGuard, guardSupport, profileText, projectEnv, spawnProject, type GuardSpec } from '../src/engine/project-guard.js';
+import { noGuardHere } from './support/windows-skips.js';
 
 /**
  * What a command in the guard must not get round, with a real command in the real guard on a Mac: the copy moved away, the
@@ -371,7 +372,7 @@ describe('the shape on Linux', () => {
     for (const f of ['node_modules/x/.env', 'plain.txt']) expect(hiddenAt(args, path.join(project, f)), f).toBe(-1);
   });
 
-  it('a mount goes where a place really is: through a link bubblewrap would stop, and with it every command', () => {
+  it.skipIf(noGuardHere)('a mount goes where a place really is: through a link bubblewrap would stop, and with it every command', () => {
     const real = path.join(base, 'real-run');
     fs.mkdirSync(real);
     fs.writeFileSync(path.join(real, 'docker.sock'), '');
@@ -395,7 +396,7 @@ describe('the shape on Linux', () => {
     }
   });
 
-  it('what is hidden in temp stays hidden: the hiding comes after temp is opened', () => {
+  it.skipIf(noGuardHere)('what is hidden in temp stays hidden: the hiding comes after temp is opened', () => {
     const temp = path.join(base, 't');
     fs.mkdirSync(path.join(temp, 'podman'), { recursive: true });
     process.env.TMPDIR = temp;

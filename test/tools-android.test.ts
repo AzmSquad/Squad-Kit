@@ -8,6 +8,7 @@ import type { DetectHost } from '../src/engine/tools/detect.js';
 import type { ToolSource } from '../src/engine/tools/get.js';
 import type { ToolsView } from '../src/engine/tools/index.js';
 import type { SdkSpawn } from '../src/engine/tools/android.js';
+import { actsOutAMac } from './support/windows-skips.js';
 
 /**
  * Google's Android phone tools on the Tools page: the right files for each system, Google's license shown in full and
@@ -365,7 +366,7 @@ describe('finding the Android tools', () => {
     expect(book.tools.android).toEqual({ state: 'found', version: 'Android 16', where: path.join(dir, 'sdk'), own: true });
   });
 
-  it("an SDK of the person's with everything is used as it is; one that lacks something is left, and squad-kit gets its own", async () => {
+  it.skipIf(actsOutAMac)("an SDK of the person's with everything is used as it is; one that lacks something is left, and squad-kit gets its own", async () => {
     const sdk = '/Users/pm/Library/Android/sdk';
     const c = complete(sdk);
     expect((await detectAll(host(c), home)).tools.android).toEqual({ state: 'found', version: 'Android 15', where: sdk, note: `Your own Android SDK in ${sdk}: squad-kit uses it as it is, and never changes it.` });

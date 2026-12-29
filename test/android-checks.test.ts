@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
+import { noGuardHere } from './support/windows-skips.js';
 
 /**
  * The project's own checks and the agents' shell for an Android app: a command that builds for Android gets squad-kit's
@@ -96,7 +97,7 @@ describe("squad-kit's Android tools for the project's own commands", () => {
     expect(androidCommandEnv({})).toMatchObject({ ANDROID_HOME: '/Users/pm/Library/Android/sdk', 'ORG_GRADLE_PROJECT_android.builder.sdkDownload': 'false', ANDROID_PREFS_ROOT: path.join(home, 'caches', 'android') });
   });
 
-  it('the guard opens the SDK and the shared Gradle home for reading only, and so does the agents\' sandbox', () => {
+  it.skipIf(noGuardHere)('the guard opens the SDK and the shared Gradle home for reading only, and so does the agents\' sandbox', () => {
     ownAndroid();
     const copy = path.join(tmp, 'copy');
     fs.mkdirSync(copy);
@@ -130,7 +131,7 @@ describe("squad-kit's Android tools for the project's own commands", () => {
     });
   });
 
-  it("Gradle's own copy is linked from squad-kit's shared Gradle home, and Flutter's Android downloads come only for an Android build", () => {
+  it.skipIf(noGuardHere)("Gradle's own copy is linked from squad-kit's shared Gradle home, and Flutter's Android downloads come only for an Android build", () => {
     ownAndroid();
     const app = path.join(tmp, 'app');
     const url = 'https\\://services.gradle.org/distributions/gradle-9.3.1-all.zip';

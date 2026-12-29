@@ -5,6 +5,7 @@ import { runCommand } from '../src/engine/checks.js';
 import { flutterDownloads, flutterOnPath, precacheArgs, runsFlutter, usePrecacheRunner, type PrecacheRunner } from '../src/engine/flutter-downloads.js';
 import { buildGuard, guardSupport } from '../src/engine/project-guard.js';
 import { fakeTool } from './support/fake-tool.js';
+import { noGuardHere } from './support/windows-skips.js';
 
 /**
  * Flutter's own downloads (1.3.10): in the guard, Flutter's folder is the person's program and stays read only, so
@@ -74,7 +75,7 @@ describe('which commands and which downloads', () => {
     expect(precacheArgs(['android'], 'darwin')).toBeNull();
   });
 
-  it('the Flutter on the PATH, by its full folders only', () => {
+  it.skipIf(noGuardHere)('the Flutter on the PATH, by its full folders only', () => {
     expect(flutterOnPath(env())).toEqual({ program: path.join(sdk, 'bin', 'flutter'), root: sdk });
     // A folder named from where a command runs could be one a story writes in.
     expect(flutterOnPath({ PATH: ['bin', 'flutter/bin'].join(path.delimiter) })).toBeNull();
@@ -83,7 +84,7 @@ describe('which commands and which downloads', () => {
 });
 
 describe("squad-kit gets Flutter's downloads, once", () => {
-  it('outside the copy, with the person\'s own Flutter and no usage report', async () => {
+  it.skipIf(noGuardHere)('outside the copy, with the person\'s own Flutter and no usage report', async () => {
     expect(await get()).toBe('done');
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ program: path.join(sdk, 'bin', 'flutter'), args: ['precache', '--ios', '--web'], cwd: home });
@@ -95,7 +96,7 @@ describe("squad-kit gets Flutter's downloads, once", () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('one run for stories that start together, and again for a new Flutter', async () => {
+  it.skipIf(noGuardHere)('one run for stories that start together, and again for a new Flutter', async () => {
     expect(await Promise.all([get(), get('flutter pub get'), get()])).toEqual(['done', 'done', 'done']);
     expect(calls).toHaveLength(1);
     write(path.join(sdk, 'bin', 'internal', 'engine.version'), 'e2\n');
@@ -103,7 +104,7 @@ describe("squad-kit gets Flutter's downloads, once", () => {
     expect(calls).toHaveLength(2);
   });
 
-  it('a download that did not work stops nothing, and is tried again next time', async () => {
+  it.skipIf(noGuardHere)('a download that did not work stops nothing, and is tried again next time', async () => {
     answer = { ok: false, output: 'Failed to download https://storage.googleapis.com/...' };
     expect(await get()).toBe('failed');
     answer = { ok: true, output: '' };
@@ -123,7 +124,7 @@ describe("squad-kit gets Flutter's downloads, once", () => {
     expect(calls).toEqual([]);
   });
 
-  it("only the web's off a Mac", async () => {
+  it.skipIf(noGuardHere)("only the web's off a Mac", async () => {
     expect(await get('flutter test', { platform: 'linux' })).toBe('done');
     expect(calls[0]!.args).toEqual(['precache', '--web']);
   });

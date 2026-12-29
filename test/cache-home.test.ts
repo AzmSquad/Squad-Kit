@@ -10,6 +10,7 @@ import { bubblewrapArgs, buildGuard, guardSupport, homeCachesRefused, projectGua
 import { projectCacheDir, sandboxAsk } from '../src/engine/sandbox.js';
 import { claudeLaunch, claudeRunOptions } from '../src/modules/claude/index.js';
 import { fakeTool } from './support/fake-tool.js';
+import { noGuardHere } from './support/windows-skips.js';
 
 /**
  * The project's cache home (1.3.3): one folder per project where every tool keeps its downloads, shared by the project's
@@ -123,7 +124,7 @@ describe("one cache home for the project's stories", () => {
     expect(launch.env).toMatchObject({ XDG_CACHE_HOME: path.join(dir, 'xdg'), PUB_CACHE: path.join(dir, 'pub'), GRADLE_USER_HOME: path.join(dir, 'gradle'), PIP_CACHE_DIR: path.join(dir, 'pip') });
   });
 
-  it("starts Prisma's engines as a copy of the person's, and links their Gradle and Maven settings, once", () => {
+  it.skipIf(noGuardHere)("starts Prisma's engines as a copy of the person's, and links their Gradle and Maven settings, once", () => {
     const engine = path.join(home, '.cache', 'prisma', 'master', 'abc', 'darwin-arm64', 'libquery-engine');
     fs.mkdirSync(path.dirname(engine), { recursive: true });
     fs.writeFileSync(engine, 'engine');
@@ -157,7 +158,7 @@ describe('what this computer downloaded already', () => {
     for (const name of ['GRADLE_RO_DEP_CACHE', 'NUGET_FALLBACK_PACKAGES']) expect(bare).not.toHaveProperty(name);
   });
 
-  it("the Gradle a project's wrapper asks for is linked in once, in a folder of the project's own, without its zip", () => {
+  it.skipIf(noGuardHere)("the Gradle a project's wrapper asks for is linked in once, in a folder of the project's own, without its zip", () => {
     fs.mkdirSync(path.join(copy, 'gradle', 'wrapper'), { recursive: true });
     fs.writeFileSync(path.join(copy, 'gradle', 'wrapper', 'gradle-wrapper.properties'), 'distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-8.10.2-all.zip\n');
     // The wrapper's own folder name for that address.
@@ -231,7 +232,7 @@ describe.runIf(onMac)("the person's own caches, in the guard on a Mac", () => {
 });
 
 describe('a tool that still writes in the person\'s home', () => {
-  it("is found in what the command printed, in the person's caches or a tool's own folder, and nowhere else", () => {
+  it.skipIf(noGuardHere)("is found in what the command printed, in the person's caches or a tool's own folder, and nowhere else", () => {
     const g = guardOf();
     const out = [
       `Error: EPERM: operation not permitted, utime '${home}/.cache/prisma/master/abc/engine'`,
@@ -251,7 +252,7 @@ describe('a tool that still writes in the person\'s home', () => {
     expect(homeCachePlace(path.join(home, '.claude', 'cache', 'x'), home, [path.join(home, '.claude', '.credentials.json')])).toBeNull();
   });
 
-  it('gets a home of the project\'s own: the person\'s seen through links, keys left out, that one place its own', () => {
+  it.skipIf(noGuardHere)('gets a home of the project\'s own: the person\'s seen through links, keys left out, that one place its own', () => {
     fs.mkdirSync(path.join(home, '.ssh'));
     fs.writeFileSync(path.join(home, '.gitconfig'), '[user]\n');
     fs.mkdirSync(path.join(home, '.cache', 'other'), { recursive: true });
@@ -362,7 +363,7 @@ describe('phone apps: Flutter, Dart, CocoaPods and Xcode', () => {
     }
   });
 
-  it("a Flutter app's copy finds the Dart packages this computer has, linked in by version, and only that", () => {
+  it.skipIf(noGuardHere)("a Flutter app's copy finds the Dart packages this computer has, linked in by version, and only that", () => {
     const pub = flutterApp();
     // Not a Dart project: nothing linked.
     fs.renameSync(path.join(copy, 'pubspec.yaml'), path.join(copy, 'pubspec.off'));
@@ -501,7 +502,7 @@ describe("Flutter's own version stamps", () => {
   const refused = (root: string) => ['bin/cache/dart-sdk/bin/dart', 'bin/cache/artifacts/engine/x', 'bin/cache/flutter_tools.snapshot', 'bin/flutter', 'bin/cache/engine.stamp.bak', 'bin/cache/engine.stamp.tmp.12x', 'bin/cache/engine.realm2', 'bin/cache/lockfile', 'bin/internal/engine.version'].map((f) => path.join(root, f));
   const allowed = (root: string) => ['bin/cache/engine.stamp', 'bin/cache/engine.stamp.tmp.72843', 'bin/cache/engine.realm'].map((f) => path.join(root, f));
 
-  it('are the only files of Flutter open in the guard, each exactly, and the agents\' sandbox gets the same', () => {
+  it.skipIf(noGuardHere)('are the only files of Flutter open in the guard, each exactly, and the agents\' sandbox gets the same', () => {
     const root = sdk();
     const g = buildGuard({ cwd: copy, root: project, cache, home, platform: process.platform, flutter: root });
     expect(g.writeExactly).toHaveLength(3);
@@ -527,7 +528,7 @@ describe("Flutter's own version stamps", () => {
     for (const p of refused(root)) expect(fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : 'none', p).not.toBe('planted\n');
   });
 
-  it("on Linux they are written in a throwaway bin/cache: Flutter's own files back in, read only, and none of it opened for real", () => {
+  it.skipIf(noGuardHere)("on Linux they are written in a throwaway bin/cache: Flutter's own files back in, read only, and none of it opened for real", () => {
     const root = sdk();
     const folder = path.join(root, 'bin/cache');
     // What a stopped run left, Flutter's own lock, and a link of its own.

@@ -9,6 +9,7 @@ import type { DetectHost, Found, FoundBook, Ran } from '../src/engine/tools/dete
 import type { PlaceKinds } from '../src/engine/tools/kinds.js';
 import type { RunUpdate } from '../src/engine/tools/update.js';
 import type { ToolsView } from '../src/engine/tools/index.js';
+import { actsOutAMac } from './support/windows-skips.js';
 
 /**
  * Update Flutter: squad-kit updates the person's own Flutter only when that is safe and only after their OK, with
@@ -416,7 +417,7 @@ describe('Update Flutter on a project', () => {
     tools.useDetectHost(null);
   });
 
-  it('REST: without the OK it says the warning and changes nothing; with it, Flutter is updated and turns Ready', async () => {
+  it.skipIf(actsOutAMac)('REST: without the OK it says the warning and changes nothing; with it, Flutter is updated and turns Ready', async () => {
     const a = app();
     const before = flutterOf((await call<ToolsView>(a, 'GET', '/tools')).data);
     expect(before).toMatchObject({ state: 'too-old', update: { command: 'squad tools update flutter' } });
@@ -440,7 +441,7 @@ describe('Update Flutter on a project', () => {
     expect(again.data.error).toBe('Flutter 3.47.0 is new enough already, so there is nothing to update.');
   });
 
-  it("REST: a tool squad-kit can't update, and a Flutter that is not safe to update, say why", async () => {
+  it.skipIf(actsOutAMac)("REST: a tool squad-kit can't update, and a Flutter that is not safe to update, say why", async () => {
     const a = app();
     const xcode = await call<{ error: string }>(a, 'POST', '/tools/xcode/update', { ok: true });
     expect(xcode.status).toBe(400);
@@ -458,7 +459,7 @@ describe('Update Flutter on a project', () => {
     expect(checked.update).toBeUndefined();
   });
 
-  it('a failed update stays on the line with its steps, and Update Flutter is offered again', async () => {
+  it.skipIf(actsOutAMac)('a failed update stays on the line with its steps, and Update Flutter is offered again', async () => {
     useUpdateRun(async (_c, _a, opts) => {
       opts.onLine('Upgrading Flutter to 3.47.0 from 3.27.3 in /Users/pm/flutter...');
       opts.onLine('error: Your local changes to the following files would be overwritten by checkout:');
@@ -489,21 +490,21 @@ describe('Update Flutter on a project', () => {
       vi.restoreAllMocks();
     });
 
-    it('squad tools shows the update first, and the steps to do it yourself', async () => {
+    it.skipIf(actsOutAMac)('squad tools shows the update first, and the steps to do it yourself', async () => {
       expect(await toolsWith(bp, null, undefined, undefined)).toBe(true);
       expect(plain()).toContain('! Flutter  Too old: found 3.27.3, needs 3.44.8 or newer (Xcode 27 needs it for iPhone builds)');
       expect(plain()).toContain('squad-kit can update it: squad tools update flutter');
       expect(plain()).toContain('Or do it yourself:\n        1. Open a terminal.\n        2. Run: flutter upgrade\n        3. Come back here and press Check again.');
     });
 
-    it('with --yes: the warning, then the update runs here when squad-kit is not open', async () => {
+    it.skipIf(actsOutAMac)('with --yes: the warning, then the update runs here when squad-kit is not open', async () => {
       expect(await toolsWith(bp, null, 'update', 'flutter', { yes: true })).toBe(true);
       expect(plain()).toContain('This updates Flutter for every Flutter project on this Mac, not only this one.');
       expect(plain()).toContain('Flutter 3.47.0 is ready.');
       expect(runs).toHaveLength(1);
     });
 
-    it('says one outcome only: ready, with no failure of another tool beside it; or the failure, never ready with it', async () => {
+    it.skipIf(actsOutAMac)('says one outcome only: ready, with no failure of another tool beside it; or the failure, never ready with it', async () => {
       setTrouble('java', 'squad-kit could not get Java. Try again.');
       expect(await toolsWith(bp, null, 'update', 'flutter', { yes: true })).toBe(true);
       expect(plain()).toContain('Flutter 3.47.0 is ready.');
@@ -524,7 +525,7 @@ describe('Update Flutter on a project', () => {
       expect(plain()).not.toContain('is ready');
     });
 
-    it('without --yes it asks; no leaves Flutter as it is', async () => {
+    it.skipIf(actsOutAMac)('without --yes it asks; no leaves Flutter as it is', async () => {
       const asked: string[] = [];
       const ask = async (q: string) => {
         asked.push(q);
@@ -536,12 +537,12 @@ describe('Update Flutter on a project', () => {
       expect(runs).toEqual([]);
     });
 
-    it('without --yes and with no one to ask, it says how to say OK, and nothing runs', async () => {
+    it.skipIf(actsOutAMac)('without --yes and with no one to ask, it says how to say OK, and nothing runs', async () => {
       await expect(toolsWith(bp, null, 'update', 'flutter')).rejects.toThrow('squad-kit updates Flutter only after you say OK. To say it here: squad tools update flutter --yes');
       expect(runs).toEqual([]);
     });
 
-    it("yes goes through the open board's REST call, with the OK in it", async () => {
+    it.skipIf(actsOutAMac)("yes goes through the open board's REST call, with the OK in it", async () => {
       const a = app();
       const asked: string[] = [];
       const api = {

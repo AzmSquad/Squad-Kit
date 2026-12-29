@@ -6,6 +6,7 @@ import { execSync } from 'node:child_process';
 import { detectAll, ghVersionOf, type DetectHost, type Ran } from '../src/engine/tools/detect.js';
 import { kindsOf } from '../src/engine/tools/kinds.js';
 import { linesFor } from '../src/engine/tools/index.js';
+import { actsOutAMac } from './support/windows-skips.js';
 
 /**
  * GitHub's own tool on the Tools page (ADR-008): Recommended for a project whose code is kept on GitHub, with the steps
@@ -38,7 +39,7 @@ function mac(answers: Record<string, Ran>, gh = true): DetectHost {
 }
 
 describe("GitHub's tool on the Tools page", () => {
-  it('reads its version, and whether it is signed in from the exit code only', async () => {
+  it.skipIf(actsOutAMac)('reads its version, and whether it is signed in from the exit code only', async () => {
     expect(ghVersionOf('gh version 2.63.0 (2024-11-27)\nhttps://github.com/cli/cli/releases/tag/v2.63.0\n')).toBe('2.63.0');
     const version = { ok: true, out: 'gh version 2.63.0 (2024-11-27)\n', err: '' };
     const ready = await detectAll(mac({ 'gh --version': version, 'gh auth token --hostname github.com': { ok: true, out: 'gho_made_up', err: '' } }), tmp);

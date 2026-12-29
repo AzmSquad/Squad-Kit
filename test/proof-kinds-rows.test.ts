@@ -9,6 +9,7 @@ import { HIDDEN, HIDDEN_CHANGED, changesWords, keyColumn, rowChanges, secretName
 import { readRows, selectSql, valueProblem, type RowsAsk } from '../src/engine/db/read-rows.js';
 import { testerTools } from '../src/engine/proof-kinds/lines.js';
 import { fakeTool } from './support/fake-tool.js';
+import { cannotLink } from './support/windows-skips.js';
 
 /**
  * The Data proof's tool, read_rows: squad-kit reads a few rows of the story's own database before and after the
@@ -236,7 +237,7 @@ describe('read_rows on a real SQLite file', () => {
 });
 
 describe("which database read_rows reads: only the story's own", () => {
-  it('a SQLite file through a link to outside the copy is refused; one inside is read by its real path', async () => {
+  it.skipIf(cannotLink)('a SQLite file through a link to outside the copy is refused; one inside is read by its real path', async () => {
     const { boardPaths, readMeta, writeMeta } = await import('../src/board/store.js');
     const { seedDemoBoard } = await import('../src/board/demo.js');
     const { storyDatabase } = await import('../src/engine/proof-kinds/rows-db.js');

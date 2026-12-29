@@ -10,6 +10,7 @@ import { runRelease } from '../src/commands/board.js';
 import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
 
 import { inGuard } from './support/in-guard.js';
+import { cannotLink, needsPosix } from './support/windows-skips.js';
 /**
  * What a team adds to its harness: one file, read fresh at each step from the main folder, rules that can only add care,
  * checklists on the existing routes, and gates squad-kit runs itself. Real git and real commands; no real AI runs.
@@ -322,7 +323,7 @@ describe('looking in a folder that fights back', () => {
     expect(() => lookInFolder(path.join(tmp, 'nope'), [], {})).toThrow(/can't open that folder/);
   });
 
-  it('a folder it may not open is left out, and the rest is still found', () => {
+  it.skipIf(needsPosix)('a folder it may not open is left out, and the rest is still found', () => {
     const f = path.join(tmp, 'std');
     fs.mkdirSync(path.join(f, 'closed'), { recursive: true });
     fs.writeFileSync(path.join(f, 'AGENTS.md'), '# Style\nSmall functions.\n');
@@ -815,7 +816,7 @@ describe('a story that changes what a gate runs', () => {
 });
 
 describe('scripts/check', () => {
-  it('runs as a check when a project has one, once, and a story that changes it stops', async () => {
+  it.skipIf(needsPosix)('runs as a check when a project has one, once, and a story that changes it stops', async () => {
     script('scripts/check', 'echo checked');
     sh('git add -A && git commit -qm check');
     const copy = story();
@@ -828,7 +829,7 @@ describe('scripts/check', () => {
     expect(readTicket(bp, 'AP-1')!.stuck?.kind).toBe('weakened');
   });
 
-  it('no duplicate when a command already runs it, directly or through a script', () => {
+  it.skipIf(needsPosix)('no duplicate when a command already runs it, directly or through a script', () => {
     script('scripts/check', 'echo checked');
     expect(ownCheck(project, {})).toBe('./scripts/check');
     expect(ownCheck(project, { test: './scripts/check' })).toBeUndefined();
@@ -1141,7 +1142,7 @@ describe('from a folder', () => {
     expect(fs.existsSync(mark)).toBe(false);
   });
 
-  it('text files only, a limit on size and count, no links leading out, never keys', () => {
+  it.skipIf(cannotLink)('text files only, a limit on size and count, no links leading out, never keys', () => {
     write('AGENTS.md', '# Fine\nOK.\n');
     write('.env.md', '# Secret\nPASSWORD=hunter2\n');
     write('.env.rules/x.md', 'secret\n');

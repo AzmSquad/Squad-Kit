@@ -13,6 +13,7 @@ import { squadHome } from '../src/core/home.js';
 import { stepCaps } from '../src/engine/levels.js';
 import type { BlockedAction, SandboxAsk } from '../src/modules/ai-tool/types.js';
 import { fakeTool } from './support/fake-tool.js';
+import { noGuardHere } from './support/windows-skips.js';
 
 /**
  * The Builder's and Tester's commands in Claude Code's sandbox, and the caps on every run: the settings squad-kit
@@ -121,7 +122,7 @@ const ask: SandboxAsk = {
 const optionsOf = (launch: ReturnType<typeof claudeLaunch>) => (launch.meta as { claudeCode: { options: Record<string, unknown> } }).claudeCode.options;
 
 describe("Claude Code's sandbox settings", () => {
-  it('turn the folders and hosts squad-kit asks for into the sandbox block, with no way out of it', () => {
+  it.skipIf(noGuardHere)('turn the folders and hosts squad-kit asks for into the sandbox block, with no way out of it', () => {
     expect(claudeSandbox(ask, 'darwin', '/home/me')).toEqual({
       enabled: true,
       failIfUnavailable: false,

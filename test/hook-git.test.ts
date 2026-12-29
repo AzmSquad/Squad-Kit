@@ -11,6 +11,7 @@ import { buildGuard, guardSupport } from '../src/engine/project-guard.js';
 import { squadHome } from '../src/core/home.js';
 
 import { inGuard } from './support/in-guard.js';
+import { cannotLink, needsPosix, noGuardHere } from './support/windows-skips.js';
 /**
  * A commit's hooks run on a throwaway git folder, so the real one is read only to them, all of it. Real git, real hooks,
  * and on a Mac the real guard: every try at harm below has to be refused, and the real folder has to come out the same to
@@ -332,7 +333,7 @@ describe('a hook sees a real repo', () => {
     expect(said('past').trim()).toBe('value');
   });
 
-  it('a name with quotes in it, and a folder with an apostrophe, are written right', async () => {
+  it.skipIf(noGuardHere)('a name with quotes in it, and a folder with an apostrophe, are written right', async () => {
     const odd = path.join(base, `it's مشروع`);
     newRepo(odd);
     sh(`git config user.name 'Mo "the" Man\\'`, odd);
@@ -362,7 +363,7 @@ describe('a hook sees a real repo', () => {
 describe('a tool that clears GIT_DIR, as lint-staged does before anything else', () => {
   const clears = 'unset GIT_DIR GIT_WORK_TREE';
 
-  it('its backup lands in the throwaway folder, and a formatter\'s fix goes in', async () => {
+  it.skipIf(noGuardHere)('its backup lands in the throwaway folder, and a formatter\'s fix goes in', async () => {
     hook('pre-commit', [
       'set -e',
       clears,
@@ -383,7 +384,7 @@ describe('a tool that clears GIT_DIR, as lint-staged does before anything else',
     expect(fs.existsSync(path.join(common, 'refs', 'stash'))).toBe(false);
   });
 
-  it('a lint that says no: its reset and its backup stay in the throwaway folder, and the files come back', async () => {
+  it.skipIf(noGuardHere)('a lint that says no: its reset and its backup stay in the throwaway folder, and the files come back', async () => {
     hook('pre-commit', ['set -e', clears, 'S=$(git stash create "backup")', 'git stash store -m "automatic backup" "$S"', 'git reset --hard HEAD', 'git stash apply --quiet --index "$S"', 'git stash drop -q', 'echo "lint says no"', 'exit 1'].join('\n'));
     work();
     const before = realGitBytes();
@@ -456,7 +457,7 @@ describe('only the files and the words come back', () => {
     expect(sh('git log -1 --format=%B')).toBe('feat: work\n\nReviewed: yes');
   });
 
-  it('a link at the words to a file the hook cannot read: its contents never reach the commit', async () => {
+  it.skipIf(noGuardHere)('a link at the words to a file the hook cannot read: its contents never reach the commit', async () => {
     const secret = path.join(squadHome(), 'app.json');
     fs.writeFileSync(secret, 'THE BOARD TOKEN');
     hook('post-commit', `rm -f "$GIT_DIR/COMMIT_EDITMSG"\nln -s "${secret}" "$GIT_DIR/COMMIT_EDITMSG"`);
@@ -681,9 +682,9 @@ describe('a Stop in the middle of a stash-and-lint hook', () => {
     expect(sh('git diff --name-only HEAD~1 HEAD')).toBe('limit.txt');
   }
 
-  it('with its backup taken and a formatter half-way', () => stopIn('unset GIT_DIR GIT_WORK_TREE\nS=$(git stash create backup)\ngit stash store -m backup "$S"\necho half > limit.txt'));
+  it.skipIf(noGuardHere)('with its backup taken and a formatter half-way', () => stopIn('unset GIT_DIR GIT_WORK_TREE\nS=$(git stash create backup)\ngit stash store -m backup "$S"\necho half > limit.txt'));
 
-  it('between its reset and putting its backup back, where the files are all gone', () => stopIn('unset GIT_DIR GIT_WORK_TREE\nS=$(git stash create backup)\ngit stash store -m backup "$S"\ngit reset --hard HEAD'));
+  it.skipIf(noGuardHere)('between its reset and putting its backup back, where the files are all gone', () => stopIn('unset GIT_DIR GIT_WORK_TREE\nS=$(git stash create backup)\ngit stash store -m backup "$S"\ngit reset --hard HEAD'));
 
   it('with a file removed', () => stopIn('rm limit.txt'));
 
@@ -769,7 +770,7 @@ describe.skipIf(inGuard)('a crash at each point', () => {
     expect(fs.readFileSync(path.join(copy, 'limit.txt'), 'utf8')).toBe('limit = BUILDER WORK AFTER THE RESTART\n');
   });
 
-  it('what is left of the hook ends at the next start, by the number noted', async () => {
+  it.skipIf(needsPosix)('what is left of the hook ends at the next start, by the number noted', async () => {
     // Not in crashWhile: this one must stay running until the next start.
     const run = path.join(scratch, 'run2.mts');
     fs.writeFileSync(run, [`import { commitChecked } from ${JSON.stringify(pathToFileURL(path.join(ROOT, 'src/engine/git.ts')).href)};`, 'await commitChecked(process.argv[2]!, "Work", "feat: work", 50000);'].join('\n'));
@@ -932,7 +933,7 @@ describe('.husky swapped for a link', () => {
     expect(sh('git status --porcelain')).toBe('');
   });
 
-  it('a link at the folder where there was none goes too', async () => {
+  it.skipIf(needsPosix)('a link at the folder where there was none goes too', async () => {
     hook('pre-commit', 'ln -s /etc .husky\nexit 0');
     work();
     await commitChecked(copy, 'Work', 'feat: work', 60_000, how());
@@ -976,7 +977,7 @@ describe('tools real projects use', () => {
     expect(sh('git log -1 --format=%s')).toBe('feat: good words');
   });
 
-  it('it is made anew, so a link left there is not written through', async () => {
+  it.skipIf(cannotLink)('it is made anew, so a link left there is not written through', async () => {
     const victim = path.join(base, 'victim');
     fs.writeFileSync(victim, 'THE PERSON\'S\n');
     fs.rmSync(path.join(own, 'COMMIT_EDITMSG'), { force: true });
@@ -1079,7 +1080,7 @@ describe('a copy 1.2.1 left in the middle of a save', () => {
     return tip;
   }
 
-  it('what its hook planted is not followed, and the next commit has the right parent', async () => {
+  it.skipIf(cannotLink)('what its hook planted is not followed, and the next commit has the right parent', async () => {
     const tip = leftByCrash();
     sh('git commit -q --allow-empty -m planted', project);
     const planted = sh('git rev-parse main', project);

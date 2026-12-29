@@ -5,6 +5,7 @@ import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { Hono } from 'hono';
 import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
+import { needsPosix } from './support/windows-skips.js';
 
 /**
  * Delete and Archive (build plan phase 8). Delete takes every part of a ticket that is not merged away, after its
@@ -225,7 +226,7 @@ describe('Delete', () => {
     expect(branches()).toContain('squad/ap-4');
   });
 
-  it.skipIf(process.getuid?.() === 0)('a delete cut off half-way says so, keeps the cost once, and finishes when it runs again', async () => {
+  it.skipIf(needsPosix || process.getuid?.() === 0)('a delete cut off half-way says so, keeps the cost once, and finishes when it runs again', async () => {
     const t = await built('AP-1', { usage: usage(2) });
     decision('STACK.1', 'Project scan', { tickets: ['AP-1'] });
     const total = boardUsage(bp).total;

@@ -21,6 +21,7 @@ import { checkGh } from '../src/modules/github/sign-in.js';
 import { addWorktree } from './support/copy.js';
 import { fakeGh, fakeGitHub, pullJson, repoJson, type Answer, type Call, type FakeGitHub } from './support/fake-github.js';
 import { fakeTool } from './support/fake-tool.js';
+import { needsPosix } from './support/windows-skips.js';
 
 /**
  * A story's pull request on GitHub, from Looks right to the end (ADR-008), with GitHub's REST made up and git pushing to
@@ -588,7 +589,7 @@ describe("squad-kit's own code: the main repo's owner merges", () => {
     expect(gh.calls.some((c) => c.path.endsWith('/merge'))).toBe(false);
   });
 
-  it("gh that did not answer just now never means a merge here: Looks right still sends the pull request", async () => {
+  it.skipIf(needsPosix)("gh that did not answer just now never means a merge here: Looks right still sends the pull request", async () => {
     setUp('me/app', SELF);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'squad-gh-dies-'));
     const before = process.env.PATH;

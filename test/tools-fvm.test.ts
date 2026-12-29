@@ -7,6 +7,7 @@ import type { BoardPaths } from '../src/board/store.js';
 import type { DetectHost, Ran } from '../src/engine/tools/detect.js';
 import type { RunUpdate } from '../src/engine/tools/update.js';
 import type { ToolSource } from '../src/engine/tools/get.js';
+import { actsOutAMac } from './support/windows-skips.js';
 
 /**
  * FVM, which runs the Flutter version a project pins: squad-kit finds it and its version, commands that run fvm need
@@ -81,7 +82,7 @@ describe('finding FVM', () => {
     expect(fvmVersionOf('fvm: command not found')).toBeNull();
   });
 
-  it("finds it with its version, and that Homebrew looks after this copy", async () => {
+  it.skipIf(actsOutAMac)("finds it with its version, and that Homebrew looks after this copy", async () => {
     const book = await detectAll(mac(), path.join(tmp, 'home'));
     expect(book.tools.fvm).toEqual({ state: 'found', where: '/usr/local/bin/fvm', version: '2.4.1', managedBy: 'homebrew' });
     expect((await detectAll(mac({ brew: false }), path.join(tmp, 'home'))).tools.fvm).toEqual({ state: 'found', where: '/usr/local/bin/fvm', version: '2.4.1' });
@@ -91,7 +92,7 @@ describe('finding FVM', () => {
 describe('a project that pins its Flutter with FVM', () => {
   const pinned = () => fs.writeFileSync(path.join(bp.root, '.fvmrc'), JSON.stringify({ flutter: '3.47.9' }));
 
-  it('a .fvmrc beside plain flutter commands only recommends FVM: it stops nothing', async () => {
+  it.skipIf(actsOutAMac)('a .fvmrc beside plain flutter commands only recommends FVM: it stops nothing', async () => {
     pinned();
     writeMeta(bp, { ...readMeta(bp), commands: { test: 'flutter test' } });
     tools.useDetectHost(mac());
@@ -101,7 +102,7 @@ describe('a project that pins its Flutter with FVM', () => {
     expect(tools.blockedBy(bp, 'build')).toBeNull();
   });
 
-  it("commands that run fvm need FVM 3 or newer: FVM 2 is too old, and squad-kit gets its own with Get it", async () => {
+  it.skipIf(actsOutAMac)("commands that run fvm need FVM 3 or newer: FVM 2 is too old, and squad-kit gets its own with Get it", async () => {
     pinned();
     writeMeta(bp, { ...readMeta(bp), commands: { test: 'fvm flutter test', lint: 'fvm flutter analyze' } });
     tools.useDetectHost(mac());
@@ -116,7 +117,7 @@ describe('a project that pins its Flutter with FVM', () => {
     expect(b).toMatchObject({ text: "squad-kit can't build this story yet: FVM 2.4.1 is too old: it needs 3 or newer.", status: "Waits for a newer FVM on this computer. Goes on by itself once it's there", link: '/tools#fvm' });
   });
 
-  it('a project whose commands run fvm needs it too, before it has any file', async () => {
+  it.skipIf(actsOutAMac)('a project whose commands run fvm needs it too, before it has any file', async () => {
     writeMeta(bp, { ...readMeta(bp), commands: { test: 'fvm flutter test', build: 'fvm flutter build web' } });
     fvmVersion = '3.2.1';
     tools.useDetectHost(mac());
@@ -151,7 +152,7 @@ describe("squad-kit's own FVM", () => {
     expect(fvmSource(fetch, 'linux', 'x64').file).toBe('fvm-4.3.2-linux-x64.tar.gz');
   });
 
-  it('Get it puts it in squad-kit\'s own folder; then it is the FVM found, first on the commands\' PATH, and readable in the guard', async () => {
+  it.skipIf(actsOutAMac)('Get it puts it in squad-kit\'s own folder; then it is the FVM found, first on the commands\' PATH, and readable in the guard', async () => {
     const home = process.env.SQUAD_KIT_HOME!;
     const got = await getTool('fvm', fake(), { home, system: 'mac' });
     expect(got.binary).toBe(path.join(home, 'tools', 'fvm', '4.3.2', 'fvm', 'fvm'));

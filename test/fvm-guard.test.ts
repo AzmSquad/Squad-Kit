@@ -8,6 +8,7 @@ import { guardStamps, stampRoots } from '../src/engine/flutter-sdk.js';
 import { buildGuard } from '../src/engine/project-guard.js';
 import { toolMissing } from '../src/engine/tool-missing.js';
 import { fakeTool } from './support/fake-tool.js';
+import { noGuardHere } from './support/windows-skips.js';
 
 /**
  * FVM in squad-kit's guard: inside it FVM can't download the Flutter a project pins (its cache is outside the copy), so
@@ -93,7 +94,7 @@ describe("a project's FVM pin", () => {
 });
 
 describe('before a guarded command that runs fvm', () => {
-  it("squad-kit installs the pinned Flutter with FVM, outside the guard and the copy, once; then precaches with it", async () => {
+  it.skipIf(noGuardHere)("squad-kit installs the pinned Flutter with FVM, outside the guard and the copy, once; then precaches with it", async () => {
     const r = await flutterDownloads(copy, 'fvm install && fvm flutter pub get', { env: env(), home, platform: 'darwin' });
     expect(fvmCalls).toEqual([{ program: path.join(bin, 'fvm'), args: ['install', '3.47.9'], cwd: home, env: expect.objectContaining({ CI: 'true' }) }]);
     // The Flutter FVM runs gets the downloads, never the one on the PATH.
@@ -104,12 +105,12 @@ describe('before a guarded command that runs fvm', () => {
     expect(fvmCalls).toHaveLength(1);
   });
 
-  it('two stories at once wait for the same install', async () => {
+  it.skipIf(noGuardHere)('two stories at once wait for the same install', async () => {
     await Promise.all([fvmInstall(copy, 'fvm flutter test', { env: env(), home }), fvmInstall(copy, 'fvm flutter analyze', { env: env(), home })]);
     expect(fvmCalls).toHaveLength(1);
   });
 
-  it('an install that does not work stops nothing: the command runs and says why itself', async () => {
+  it.skipIf(noGuardHere)('an install that does not work stops nothing: the command runs and says why itself', async () => {
     installs = false;
     expect(await fvmInstall(copy, 'fvm flutter test', { env: env(), home })).toBeNull();
     // With no FVM here, or no pin, nothing is run.

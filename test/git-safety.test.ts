@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
 
 import { inGuard } from './support/in-guard.js';
+import { needsPosix, noGuardHere } from './support/windows-skips.js';
 /**
  * How the engine runs git, with real git and real hooks. One place starts git, with hooks and every program a repo can
  * name turned off; exactly one path runs the project's hooks, in their guard. What a hook or a check does there stays
@@ -399,7 +400,7 @@ describe('finding 4: only the real hooks in a repo\'s hook folder are the check'
     expect(fs.readFileSync(path.join(dir, folder, 'pre-commit'), 'utf8')).toContain('exit 0');
   });
 
-  it('a hook put back can still run, and a hook only made unable to run goes back too: git would skip it without a word', async () => {
+  it.skipIf(needsPosix)('a hook put back can still run, and a hook only made unable to run goes back too: git would skip it without a word', async () => {
     const dir = withHooksIn('hooks');
     const ran = path.join(tmp, 'ran');
     const hookFile = path.join(dir, 'hooks', 'pre-commit');
@@ -729,7 +730,7 @@ describe('finding 10: a signature that fails', () => {
 });
 
 describe('finding 11: a copy with no packages', () => {
-  it('a blocked write counts as the guard, in npm\'s words and in git\'s, and a path it may write does not', () => {
+  it.skipIf(noGuardHere)('a blocked write counts as the guard, in npm\'s words and in git\'s, and a path it may write does not', () => {
     const dir = ticket('AP-1');
     const g = guardOf(dir);
     const npx = '/opt/someone/.npm/_npx/abc';

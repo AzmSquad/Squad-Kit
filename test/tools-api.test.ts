@@ -9,6 +9,7 @@ import type { BoardPaths } from '../src/board/store.js';
 import type { DetectHost, Ran } from '../src/engine/tools/detect.js';
 import type { ToolSource } from '../src/engine/tools/get.js';
 import type { ToolsView } from '../src/engine/tools/index.js';
+import { actsOutAMac } from './support/windows-skips.js';
 
 /**
  * The Tools page through its REST calls and `squad tools`, and the first blocks: a Flutter story on a computer without
@@ -111,7 +112,7 @@ afterEach(() => {
 });
 
 describe('the Tools page over REST', () => {
-  it('lists what this Flutter project needs, Required first, and Check again finds a new install', async () => {
+  it.skipIf(actsOutAMac)('lists what this Flutter project needs, Required first, and Check again finds a new install', async () => {
     const a = app();
     const first = await call<ToolsView>(a, 'GET', '/tools');
     expect(first.status).toBe(200);
@@ -170,7 +171,7 @@ describe('squad tools', () => {
     expect(plain()).toContain('squad-kit gets it: squad tools get maestro');
   });
 
-  it("goes through the open board's REST call, the same as the button", async () => {
+  it.skipIf(actsOutAMac)("goes through the open board's REST call, the same as the button", async () => {
     const a = app();
     const asked: string[] = [];
     const api = {
@@ -204,7 +205,7 @@ describe('a story waits for its tools, and goes on by itself', () => {
     });
   };
 
-  it('before its build: a plain message, a line in its activity, the link, and nothing failed', async () => {
+  it.skipIf(actsOutAMac)('before its build: a plain message, a line in its activity, the link, and nothing failed', async () => {
     const t = story('build');
     const { squad, ran } = squadOf();
     squad.tick();
@@ -247,7 +248,7 @@ describe('a story waits for its tools, and goes on by itself', () => {
     expect(ran()).toEqual([t.id]);
   });
 
-  it("with nothing checked yet, it waits for the check, then decides", async () => {
+  it.skipIf(actsOutAMac)("with nothing checked yet, it waits for the check, then decides", async () => {
     fs.rmSync(path.join(process.env.SQUAD_KIT_HOME!, 'tools', 'found.json'));
     hasFlutter = true;
     const t = story('build');

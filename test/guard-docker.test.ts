@@ -5,6 +5,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { GUARD_BLOCKED_DOCKER, blockedDocker, bubblewrapArgs, buildGuard, guardBlockedDetail, guardBlockedPath, guardSupport, profileText, spawnProject, type GuardSpec } from '../src/engine/project-guard.js';
+import { noGuardHere } from './support/windows-skips.js';
 
 /**
  * A container runtime is a way round the guard: a command that reaches its socket can start a container with any folder
@@ -268,7 +269,7 @@ describe.runIf(onMac && Boolean(dockerHere()))('with Docker answering on this co
 });
 
 describe('Finch on a Mac keeps its machine in the app\'s own folder', () => {
-  it('its socket and the keys into its machine are shut, and only on a Mac', () => {
+  it.skipIf(noGuardHere)('its socket and the keys into its machine are shut, and only on a Mac', () => {
     const on = (platform: NodeJS.Platform) => buildGuard({ cwd: copy, root: base, home: '/home/me', platform });
     expect(on('darwin').noConnect).toContain('/Applications/Finch/lima/data/finch/sock');
     expect(on('darwin').noRead).toContain('/Applications/Finch/lima/data/_config');
@@ -280,7 +281,7 @@ describe('Finch on a Mac keeps its machine in the app\'s own folder', () => {
 describe('a refusal reads plainly', () => {
   const guard = () => buildGuard({ cwd: '/w/copy', root: '/w', home: '/home/me', platform: 'linux' });
 
-  it.each([
+  it.skipIf(noGuardHere).each([
     ['the docker command, on a socket', 'permission denied while trying to connect to the Docker daemon socket at unix:///home/me/.docker/run/docker.sock: Head "http://%2Fhome%2Fme%2F.docker%2Frun%2Fdocker.sock/_ping": dial unix /home/me/.docker/run/docker.sock: connect: operation not permitted', '/home/me/.docker/run/docker.sock'],
     ['the docker command, with nothing there', 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?', '/var/run/docker.sock'],
     ['the docker command, on its port', 'Cannot connect to the Docker daemon at tcp://localhost:2375. Is the docker daemon running?', 'localhost:2375'],
@@ -306,7 +307,7 @@ describe('a refusal reads plainly', () => {
     expect(guardBlockedPath('Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?', allowed)).toBeNull();
   });
 
-  it('a library that does not say where is no such refusal once a person allowed a socket', () => {
+  it.skipIf(noGuardHere)('a library that does not say where is no such refusal once a person allowed a socket', () => {
     const allowed = buildGuard({ cwd: '/w/copy', root: '/w', home: '/home/me', platform: 'linux', allow: { allowWrite: ['/home/me/.docker/run'] } });
     expect(guardBlockedPath('Error: Could not find a working container runtime strategy', allowed)).toBeNull();
   });
@@ -323,7 +324,7 @@ describe('the shape on Linux: read only is no bar to a connection, so the socket
     return args.findIndex((a, i) => a === place && args[i - 1] === flag);
   }
 
-  it('a socket goes behind an empty file, a folder behind an empty mount, before anything is opened', () => {
+  it.skipIf(noGuardHere)('a socket goes behind an empty file, a folder behind an empty mount, before anything is opened', () => {
     const uhome = path.join(base, 'u');
     const socket = path.join(uhome, '.rd', 'docker.sock');
     fs.mkdirSync(path.dirname(socket), { recursive: true });
@@ -340,7 +341,7 @@ describe('the shape on Linux: read only is no bar to a connection, so the socket
     expect(at(args, '--tmpfs', path.join(uhome, '.colima'))).toBeGreaterThan(at(args, '--bind', copy));
   });
 
-  it('a socket with no dot in its name does not stop bubblewrap: it never takes a folder\'s mount', async () => {
+  it.skipIf(noGuardHere)('a socket with no dot in its name does not stop bubblewrap: it never takes a folder\'s mount', async () => {
     const uhome = path.join(base, 'u');
     const socket = path.join(uhome, '.rd', 'docker');
     await serve(socket);
@@ -360,7 +361,7 @@ describe('the shape on Linux: read only is no bar to a connection, so the socket
     expect(at(args, '--ro-bind-try', allowed)).toBeGreaterThan(at(args, '--tmpfs', path.join(uhome, '.colima')));
   });
 
-  it('the rootless place and the system\'s places are on the list', () => {
+  it.skipIf(noGuardHere)('the rootless place and the system\'s places are on the list', () => {
     const was = process.env.XDG_RUNTIME_DIR;
     process.env.XDG_RUNTIME_DIR = '/run/user/1234';
     try {

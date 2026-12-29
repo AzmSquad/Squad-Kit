@@ -8,6 +8,7 @@ import { CODE_HOSTS, forkHostFor, remoteKind } from '../src/modules/registry.js'
 import type { RepoHost } from '../src/modules/code-host/types.js';
 import { fakeGh, fakeGitHub, pullJson, repoJson, type Answer, type Call, type FakeGitHub } from './support/fake-github.js';
 import { fakeTool } from './support/fake-tool.js';
+import { needsPosix } from './support/windows-skips.js';
 
 /**
  * GitHub as a code host (ADR-008), with GitHub's REST made up: the team's own repo, a fork too (open, one look at the
@@ -67,7 +68,7 @@ describe("the sign-in, through GitHub's own tool", () => {
     expect(ghState()).toBe('signed-out');
   });
 
-  it("gh that does not answer is never a sign-out: the last answer stays, else 'unknown', and squad-kit still tries", async () => {
+  it.skipIf(needsPosix)("gh that does not answer is never a sign-out: the last answer stays, else 'unknown', and squad-kit still tries", async () => {
     const fs = await import('node:fs');
     const os = await import('node:os');
     const path = await import('node:path');
