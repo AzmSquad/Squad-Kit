@@ -60,8 +60,8 @@ describe('a release with a short-lived code host sign-in', () => {
     const project = path.join(tmp, 'app');
     const remote = path.join(tmp, 'remote.git');
     fs.mkdirSync(project);
-    sh(`git init -q --bare -b main ${remote}`, tmp);
-    sh(`git init -q -b main && git remote add origin ${remote}`, project);
+    sh(`git init -q --bare -b main "${remote}"`, tmp);
+    sh(`git init -q -b main && git remote add origin "${remote}"`, project);
     fs.writeFileSync(path.join(project, 'package.json'), JSON.stringify({ name: 'app', version: '1.4.2' }, null, 2));
     sh('git add -A && git -c user.name=t -c user.email=t@t commit -qm start && git push -q origin main', project);
     const bp = boardPaths(path.join(project, '.squad'));

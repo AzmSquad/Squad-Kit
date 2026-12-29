@@ -24,6 +24,7 @@ import { mountAppApi } from '../src/console/api/app.js';
 import type { OpenProjects } from '../src/console/open-projects.js';
 import { stopLeftovers } from '../src/engine/leftovers.js';
 import { freePort } from './support/tiny-app.js';
+import { fakeTool } from './support/fake-tool.js';
 
 /**
  * A project of any size: the long git steps run beside everything else, so no page waits for them, and half a copy of
@@ -74,7 +75,7 @@ function slowGit(...matches: string[]): void {
   const bin = path.join(tmp, 'bin');
   fs.mkdirSync(bin, { recursive: true });
   const cases = matches.map((m) => `  *" ${m} "*) sleep ${SLOW_S} ;;`).join('\n');
-  fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\necho "$*" >> "${log}"\ncase " $* " in\n${cases || '  *zzz*) ;;'}\nesac\nexec "${realGit}" "$@"\n`, { mode: 0o755 });
+  fakeTool(bin, 'git', `#!/bin/sh\necho "$*" >> "${log}"\ncase " $* " in\n${cases || '  *zzz*) ;;'}\nesac\nexec "${realGit}" "$@"\n`);
   process.env.PATH = `${bin}${path.delimiter}${startPath}`;
 }
 
@@ -854,7 +855,7 @@ describe.skipIf(!POSIX)('the folder browser', () => {
   it('adding a new project does not look at every process on the computer for its copies, as it has none', async () => {
     const bin = path.join(tmp, 'bin');
     fs.mkdirSync(bin, { recursive: true });
-    fs.writeFileSync(path.join(bin, 'ps'), `#!/bin/sh\necho ps >> "${log}"\n`, { mode: 0o755 });
+    fakeTool(bin, 'ps', `#!/bin/sh\necho ps >> "${log}"\n`);
     process.env.PATH = `${bin}${path.delimiter}${startPath}`;
     expect(await stopLeftovers([path.join(tmp, 'no-copies-yet')])).toEqual([]);
     expect(asked()).toEqual([]);
@@ -919,7 +920,7 @@ describe.skipIf(!POSIX)('git’s output on a big project', () => {
   it('a merge that says more than the old limit is still a clash, not a failure', () => {
     const bin = path.join(tmp, 'bin');
     fs.mkdirSync(bin, { recursive: true });
-    fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\ncase " $* " in\n  *" merge-tree "*) head -c 40000000 /dev/zero; exit 1 ;;\nesac\nexec "${realGit}" "$@"\n`, { mode: 0o755 });
+    fakeTool(bin, 'git', `#!/bin/sh\ncase " $* " in\n  *" merge-tree "*) head -c 40000000 /dev/zero; exit 1 ;;\nesac\nexec "${realGit}" "$@"\n`);
     process.env.PATH = `${bin}${path.delimiter}${startPath}`;
     sh(`"${realGit}" branch other`, project);
     put(path.join(project, 'x.txt'), 'x\n');
@@ -1005,7 +1006,7 @@ describe.skipIf(!POSIX)('room on the disk for a first copy', () => {
     fakeDisk(FREE);
     const bin = path.join(tmp, 'bin');
     fs.mkdirSync(bin, { recursive: true });
-    fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\ncase " $* " in\n  *" ls-tree "*) exit 1 ;;\nesac\nexec "${realGit}" "$@"\n`, { mode: 0o755 });
+    fakeTool(bin, 'git', `#!/bin/sh\ncase " $* " in\n  *" ls-tree "*) exit 1 ;;\nesac\nexec "${realGit}" "$@"\n`);
     process.env.PATH = `${bin}${path.delimiter}${startPath}`;
     expect(fs.existsSync(path.join((await addWorktree(project, 'AP-1', 'main')).dir, 'big.bin'))).toBe(true);
   });
@@ -1013,7 +1014,7 @@ describe.skipIf(!POSIX)('room on the disk for a first copy', () => {
   it('a disk that fills up during the copy says so plainly too', async () => {
     const bin = path.join(tmp, 'bin');
     fs.mkdirSync(bin, { recursive: true });
-    fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\ncase " $* " in\n  *" worktree add "*) echo "fatal: cannot write: No space left on device" >&2; exit 128 ;;\nesac\nexec "${realGit}" "$@"\n`, { mode: 0o755 });
+    fakeTool(bin, 'git', `#!/bin/sh\ncase " $* " in\n  *" worktree add "*) echo "fatal: cannot write: No space left on device" >&2; exit 128 ;;\nesac\nexec "${realGit}" "$@"\n`);
     process.env.PATH = `${bin}${path.delimiter}${startPath}`;
     const err = await addWorktree(project, 'AP-1', 'main').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(NoRoomForCopy);

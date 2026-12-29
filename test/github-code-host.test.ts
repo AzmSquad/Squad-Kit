@@ -7,6 +7,7 @@ import { ModuleError } from '../src/modules/errors.js';
 import { CODE_HOSTS, forkHostFor, remoteKind } from '../src/modules/registry.js';
 import type { RepoHost } from '../src/modules/code-host/types.js';
 import { fakeGh, fakeGitHub, pullJson, repoJson, type Answer, type Call, type FakeGitHub } from './support/fake-github.js';
+import { fakeTool } from './support/fake-tool.js';
 
 /**
  * GitHub as a code host (ADR-008), with GitHub's REST made up: the team's own repo, a fork too (open, one look at the
@@ -77,7 +78,7 @@ describe("the sign-in, through GitHub's own tool", () => {
       fs.rmSync(dir, { recursive: true, force: true });
     });
     // gh is killed before it answers: no exit code, so no answer.
-    fs.writeFileSync(path.join(dir, 'gh'), '#!/bin/sh\nkill -9 $$\n', { mode: 0o755 });
+    fakeTool(dir, 'gh', '#!/bin/sh\nkill -9 $$\n');
     undo.push(fakeGh('ready'));
     process.env.PATH = `${dir}${path.delimiter}${process.env.PATH}`;
     const { forgetGhState } = await import('../src/modules/github/sign-in.js');
@@ -96,7 +97,7 @@ describe("the sign-in, through GitHub's own tool", () => {
     process.env.PATH = before;
     undo.push(fakeGh('signed-out'));
     expect(await checkGh()).toBe('signed-out');
-    fs.writeFileSync(path.join(dir, 'gh'), '#!/bin/sh\nkill -9 $$\n', { mode: 0o755 });
+    fakeTool(dir, 'gh', '#!/bin/sh\nkill -9 $$\n');
     process.env.PATH = `${dir}${path.delimiter}${process.env.PATH}`;
     const { ghState } = await import('../src/modules/github/sign-in.js');
     expect(ghState(Date.now() + 120_000)).toBe('signed-out');

@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { azFolder } from '../../src/modules/azure/az.js';
 import { azureConnection } from '../../src/modules/azure/connection.js';
 import { forgetMicrosoftFlow } from '../../src/modules/azure/device-sign-in.js';
+import { fakeTool } from './fake-tool.js';
 
 /**
  * Microsoft's sign-in for a test (ADR-011): a made-up az first on the PATH, which prints what the real az 2.88 prints and
@@ -75,9 +76,7 @@ export function forgetAzure(): void {
 export function fakeAz(): FakeAz {
   const before = process.env.PATH;
   const bin = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'squad-fake-az-')));
-  fs.writeFileSync(path.join(bin, 'az'), AZ, { mode: 0o755 });
-  // A file written without the run bit runs through sh on Linux: set it plainly.
-  fs.chmodSync(path.join(bin, 'az'), 0o755);
+  fakeTool(bin, 'az', AZ, { cmd: true });
   process.env.PATH = `${bin}${path.delimiter}${before ?? ''}`;
   forgetAzure();
   const log = path.join(bin, 'calls.log');

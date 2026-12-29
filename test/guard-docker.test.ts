@@ -95,7 +95,7 @@ describe.runIf(onMac)('on a Mac, a real connect in the real guard', () => {
     const docker = path.join(home, '.docker', 'run', 'docker.sock');
     await serve(docker);
     fs.symlinkSync(docker, path.join(copy, 'l.sock'));
-    fs.symlinkSync(path.dirname(docker), path.join(copy, 'd'));
+    fs.symlinkSync(path.dirname(docker), path.join(copy, 'd'), 'junction');
     const guard = guardFor();
     expect(await connect(guard, path.join(copy, 'l.sock'))).toBe('EPERM');
     expect(await connect(guard, path.join(copy, 'd', 'docker.sock'))).toBe('EPERM');

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fileURLToPath } from 'node:url';
 import { wayOptions } from '../../src/board/actions.js';
 import type { StuckChoice } from '../../src/board/types.js';
 
@@ -8,7 +9,7 @@ import type { StuckChoice } from '../../src/board/types.js';
  * it has words. With a fault named, it goes at once.
  */
 
-const file = (f: string) => new URL(`../../console-ui/${f}`, import.meta.url).pathname;
+const file = (f: string) => fileURLToPath(new URL(`../../console-ui/${f}`, import.meta.url));
 const { JSDOM } = (await import(/* @vite-ignore */ file('node_modules/jsdom/lib/api.js'))) as { JSDOM: new (html: string, opts: object) => { window: any } };
 const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://127.0.0.1:4809/p/shop/board', pretendToBeVisual: true });
 const page = dom.window.document;

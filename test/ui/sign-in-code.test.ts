@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fileURLToPath } from 'node:url';
 
 /**
  * The sign-in code window on the Connections page. Real React in a jsdom page, with the board's answers made up. The
@@ -7,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * endless wait.
  */
 
-const file = (f: string) => new URL(`../../console-ui/${f}`, import.meta.url).pathname;
+const file = (f: string) => fileURLToPath(new URL(`../../console-ui/${f}`, import.meta.url));
 const { JSDOM } = (await import(/* @vite-ignore */ file('node_modules/jsdom/lib/api.js'))) as { JSDOM: new (html: string, opts: object) => { window: any } };
 const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://127.0.0.1:4809/p/squad-kit/connections', pretendToBeVisual: true });
 const page = dom.window.document;

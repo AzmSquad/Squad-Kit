@@ -14,6 +14,7 @@ import { LiveSquad } from '../src/engine/live.js';
 import { checkGitVersion } from '../src/commands/doctor-engine.js';
 import { mountBoardApi } from '../src/console/api/board.js';
 import { buildPaths } from '../src/core/paths.js';
+import { fakeTool, whereIs } from './support/fake-tool.js';
 
 /**
  * No lost work: a ticket accepted while a release goes out stays in main and goes out next time; a push that fails
@@ -41,8 +42,8 @@ beforeEach(() => {
   project = path.join(tmp, 'app');
   remote = path.join(tmp, 'remote.git');
   fs.mkdirSync(project);
-  sh(`git init -q --bare -b main ${remote}`, tmp);
-  sh(`git init -q -b main && git remote add origin ${remote}`, project);
+  sh(`git init -q --bare -b main "${remote}"`, tmp);
+  sh(`git init -q -b main && git remote add origin "${remote}"`, project);
   fs.writeFileSync(path.join(project, 'package.json'), JSON.stringify({ name: 'app', version: '1.4.2' }, null, 2));
   fs.writeFileSync(path.join(project, 'limit.txt'), 'limit = 2\n');
   commit(project, 'start');
@@ -99,7 +100,7 @@ function proofReady(id: string, file: string, text: string, extra: Partial<Ticke
 /** Someone else pushes to the remote's main from their own clone. */
 function teammatePushes(file: string, text: string): string {
   const other = path.join(tmp, `other-${file}`);
-  sh(`git clone -q ${remote} ${other}`, tmp);
+  sh(`git clone -q "${remote}" "${other}"`, tmp);
   fs.writeFileSync(path.join(other, file), text);
   commit(other, `teammate adds ${file}`);
   sh('git push -q origin main', other);
@@ -138,7 +139,7 @@ describe('a release and "Looks right" at the same time', () => {
     expect(sh('git show main:two.txt', project)).toBe('two');
     expect(release.log?.some((l) => l.ok && /accepted while the release went out, so the release was merged into it/.test(l.text))).toBe(true);
     // The remote got the release itself, not AP-2.
-    expect(sh('git rev-parse main', remote)).toBe(sh('git rev-parse v1.5.0^{commit}', project));
+    expect(sh('git rev-parse main', remote)).toBe(sh('git rev-parse "v1.5.0^{commit}"', project));
     if (!elsewhere) expect(fs.readFileSync(path.join(project, 'two.txt'), 'utf8')).toBe('two\n');
   }, 30_000);
 
@@ -170,7 +171,7 @@ describe('a push that fails keeps the release open', () => {
   it('keeps the tickets and the tracker item open until Push again sends it', async () => {
     proofReady('AP-1', 'one.txt', 'one\n', { source: { type: 'azure', id: '35', ref: 'AB#35' } });
     actions.approve(bp, 'AP-1');
-    sh(`git remote set-url origin ${path.join(tmp, 'gone.git')}`, project);
+    sh(`git remote set-url origin "${path.join(tmp, 'gone.git')}"`, project);
 
     const release = await actions.releaseVersion(bp);
     expect(release.status).toBe('released');
@@ -192,7 +193,7 @@ describe('a push that fails keeps the release open', () => {
     expect(readTicket(bp, 'AP-1')!.stage).toBe('release');
 
     // Back online: Push again on the board sends it, and only then the tickets and the tracker item close.
-    sh(`git remote set-url origin ${remote}`, project);
+    sh(`git remote set-url origin "${remote}"`, project);
     const a = new Hono();
     mountBoardApi(a, { paths: buildPaths(project) });
     const res = await a.request('/api/v1/releases/v1.5.0/push', { method: 'POST' });
@@ -210,10 +211,10 @@ describe('a push that fails keeps the release open', () => {
   it('Push again still works after a later release took its commit to the remote: only the tag was left', async () => {
     proofReady('AP-1', 'one.txt', 'one\n');
     actions.approve(bp, 'AP-1');
-    sh(`git remote set-url origin ${path.join(tmp, 'gone.git')}`, project);
+    sh(`git remote set-url origin "${path.join(tmp, 'gone.git')}"`, project);
     const first = await actions.releaseVersion(bp);
     expect(first.unpushed).toHaveLength(1);
-    sh(`git remote set-url origin ${remote}`, project);
+    sh(`git remote set-url origin "${remote}"`, project);
     proofReady('AP-2', 'two.txt', 'two\n');
     actions.approve(bp, 'AP-2');
     const second = await actions.releaseVersion(bp);
@@ -283,14 +284,14 @@ describe('only a real clash is a clash', () => {
     let path0: string | undefined;
     beforeEach(() => {
       path0 = process.env.PATH;
-      const real = sh('command -v git', tmp);
+      const real = whereIs('git');
       const bin = path.join(tmp, 'old-git');
       fs.mkdirSync(bin);
       // git 2.30 has no `merge-tree --write-tree`: it says so and exits 129.
-      fs.writeFileSync(
-        path.join(bin, 'git'),
+      fakeTool(
+        bin,
+        'git',
         `#!/bin/sh\nfor a in "$@"; do\n  case "$a" in\n    --version) echo "git version 2.30.1"; exit 0;;\n    merge-tree) echo "error: unknown option \\\`write-tree'" >&2; exit 129;;\n  esac\ndone\nexec "${real}" "$@"\n`,
-        { mode: 0o755 },
       );
       process.env.PATH = `${bin}${path.delimiter}${path0}`;
     });

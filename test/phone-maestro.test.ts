@@ -6,6 +6,7 @@ import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import type { ChildProcess } from 'node:child_process';
 import type { BrowserStep } from '../src/modules/browser/types.js';
+import { shPath } from './support/fake-tool.js';
 
 /**
  * Maestro behind squad-kit's tapping interface, with a made-up Maestro: no Java, no phone. One Maestro in its MCP mode
@@ -278,7 +279,7 @@ describe('Maestro on Android', () => {
 describe("Maestro's own stop", () => {
   it('asks its whole group to end, kills one that stays, and ends only once it has ended', async () => {
     // A Java that ignores the request to end, like one stuck in its own shutdown.
-    const child = spawn('/bin/sh', ['-c', 'trap "" TERM; while :; do sleep 0.2; done'], { detached: true, stdio: 'ignore' });
+    const child = spawn(shPath(), ['-c', 'trap "" TERM; while :; do sleep 0.2; done'], { detached: true, stdio: 'ignore' });
     await new Promise((r) => setTimeout(r, 200));
     const t0 = Date.now();
     await stopChild(child);

@@ -8,6 +8,7 @@ import type { RowsReader, RowsRecord } from '../src/engine/proof-kinds/rows.js';
 import { HIDDEN, HIDDEN_CHANGED, changesWords, keyColumn, rowChanges, secretName, shownRows, shownValue } from '../src/engine/proof-kinds/rows-show.js';
 import { readRows, selectSql, valueProblem, type RowsAsk } from '../src/engine/db/read-rows.js';
 import { testerTools } from '../src/engine/proof-kinds/lines.js';
+import { fakeTool } from './support/fake-tool.js';
 
 /**
  * The Data proof's tool, read_rows: squad-kit reads a few rows of the story's own database before and after the
@@ -191,7 +192,7 @@ describe('read_rows across rounds, and what it hides', () => {
     const bin = path.join(tmp, 'bin');
     fs.mkdirSync(bin);
     const fake = `#!/bin/sh\necho "$PGOPTIONS" > "$SK_FAKE_OUT/options"\nIN=$(cat)\necho "$IN" >> "$SK_FAKE_OUT/sql"\ncase "$IN" in *json_agg\\(r\\)*) echo '[{"id":1}]';; *) echo '{"tables":["bookings"],"columns":["id"]}';; esac\n`;
-    for (const tool of ['psql', 'pg_dump']) fs.writeFileSync(path.join(bin, tool), fake, { mode: 0o755 });
+    for (const tool of ['psql', 'pg_dump']) fakeTool(bin, tool, fake);
     const was = { dirs: process.env.SQUAD_DB_TOOL_DIRS, out: process.env.SK_FAKE_OUT };
     process.env.SQUAD_DB_TOOL_DIRS = bin;
     process.env.SK_FAKE_OUT = tmp;

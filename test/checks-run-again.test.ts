@@ -7,6 +7,7 @@ import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
 import { DRAG, installPlaywright, quickNpx, runsIn } from './support/fake-playwright.js';
 
 import { inGuard } from './support/in-guard.js';
+import { fakeTool } from './support/fake-tool.js';
 /**
  * A check that failed once for no reason in the code, or that already failed before the story started, does not send
  * a small story on a long detour. A failed check runs once more first. When the same command already failed on code
@@ -254,7 +255,7 @@ describe('the second try runs only the tests that failed', () => {
     installPlaywright(wt, log());
     shelves('fine');
     // Vitest fails first, so Playwright never runs.
-    fs.writeFileSync(path.join(wt, 'node_modules', '.bin', 'vitest'), `#!/bin/sh\necho "vitest $*" >> '${log()}'\nprintf ' FAIL  src/sum.test.ts > sums > adds\\n Test Files  1 failed (1)\\n      Tests  1 failed | 3 passed (4)\\n'\nexit 1\n`, { mode: 0o755 });
+    fakeTool(path.join(wt, 'node_modules', '.bin'), 'vitest', `#!/bin/sh\necho "vitest $*" >> '${log()}'\nprintf ' FAIL  src/sum.test.ts > sums > adds\\n Test Files  1 failed (1)\\n      Tests  1 failed | 3 passed (4)\\n'\nexit 1\n`);
     const [r] = await runChecks(wt, { test: 'npx vitest run && npx playwright test' });
     expect(r!.ok).toBe(false);
     expect(runsIn(log())).toEqual(['vitest run', 'vitest run']);

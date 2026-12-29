@@ -7,6 +7,7 @@ import { fvmCache, fvmFlutterRoot, fvmInstall, fvmPin, runsFvm, useFvmRunner, ty
 import { guardStamps, stampRoots } from '../src/engine/flutter-sdk.js';
 import { buildGuard } from '../src/engine/project-guard.js';
 import { toolMissing } from '../src/engine/tool-missing.js';
+import { fakeTool } from './support/fake-tool.js';
 
 /**
  * FVM in squad-kit's guard: inside it FVM can't download the Flutter a project pins (its cache is outside the copy), so
@@ -51,8 +52,8 @@ beforeEach(() => {
   cache = path.join(home, 'fvm', 'versions');
   bin = path.join(base, 'bin');
   fs.mkdirSync(home, { recursive: true });
-  write(path.join(bin, 'fvm'), '#!/bin/sh\n');
-  fs.chmodSync(path.join(bin, 'fvm'), 0o755);
+  fs.mkdirSync(bin, { recursive: true });
+  fakeTool(bin, 'fvm', '#!/bin/sh\n');
   write(path.join(copy, 'pubspec.yaml'), 'name: shop\ndependencies:\n  flutter:\n    sdk: flutter\n');
   write(path.join(copy, 'ios', 'Runner.xcodeproj', 'project.pbxproj'));
   write(path.join(copy, '.fvmrc'), JSON.stringify({ flutter: '3.47.9' }));

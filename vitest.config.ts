@@ -15,6 +15,6 @@ export default defineConfig({
     hookTimeout: 60_000,
     setupFiles: ['test/support/env-isolation.ts'],
     // Says once why some tests skip inside squad-kit's own guard (test/support/in-guard.ts).
-    globalSetup: ['test/support/guard-note.ts'],
+    globalSetup: ['test/support/guard-note.ts', 'test/support/fake-tool-setup.ts'],
   },
 });

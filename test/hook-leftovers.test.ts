@@ -145,7 +145,7 @@ describe('what a hook leaves behind does not steer the real commit', () => {
     const outside = path.join(tmp, 'outside');
     fs.mkdirSync(outside);
     fs.mkdirSync(path.join(copy, '.husky'), { recursive: true });
-    fs.symlinkSync(outside, path.join(copy, '.husky', '_'));
+    fs.symlinkSync(outside, path.join(copy, '.husky', '_'), 'junction');
     bringHookRunner(copy);
     expect(fs.readdirSync(outside)).toEqual([]);
     expect(fs.lstatSync(path.join(copy, '.husky', '_')).isSymbolicLink()).toBe(false);

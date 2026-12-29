@@ -2,6 +2,7 @@ import { afterAll, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fakeTool, testShell } from './fake-tool.js';
 
 // squad-kit keeps each project's local files in ~/.squad-kit (ADR-001). Tests use a temp folder instead, never the
 // developer's own.
@@ -40,17 +41,48 @@ afterAll(() => {
 const standIns = path.join(process.env.SQUAD_KIT_HOME, 'stand-in-bin');
 fs.mkdirSync(standIns, { recursive: true });
 for (const tool of ['pbcopy', 'xclip', 'xsel', 'wl-copy', 'termux-clipboard-set']) {
-  fs.writeFileSync(path.join(standIns, tool), '#!/bin/sh\ncat > "$SQUAD_KIT_HOME/clipboard.txt"\n', { mode: 0o755 });
+  fakeTool(standIns, tool, '#!/bin/sh\ncat > "$SQUAD_KIT_HOME/clipboard.txt"\n');
 }
 // A test never reaches GitHub with the developer's own sign-in: this gh is not signed in, and its settings folder is
 // empty. A test that wants gh puts its own made-up one first on the PATH.
-fs.writeFileSync(path.join(standIns, 'gh'), '#!/bin/sh\necho "not signed in (test)" >&2\nexit 1\n', { mode: 0o755 });
+fakeTool(standIns, 'gh', '#!/bin/sh\necho "not signed in (test)" >&2\nexit 1\n');
 process.env.GH_CONFIG_DIR = path.join(standIns, 'gh-config');
 fs.mkdirSync(process.env.GH_CONFIG_DIR, { recursive: true });
 // Nor with Microsoft's: this az answers nothing, and squad-kit's own az folder is inside the test's home (ADR-011). A
 // test that wants az puts its own made-up one first on the PATH.
-fs.writeFileSync(path.join(standIns, 'az'), "#!/bin/sh\necho \"ERROR: Please run 'az login' to setup account. (test)\" >&2\nexit 1\n", { mode: 0o755 });
+fakeTool(standIns, 'az', "#!/bin/sh\necho \"ERROR: Please run 'az login' to setup account. (test)\" >&2\nexit 1\n", { cmd: true });
 process.env.PATH = `${standIns}${path.delimiter}${process.env.PATH ?? ''}`;
+
+if (process.platform === 'win32') {
+  // The person's home folder comes from here on Windows, whatever HOME says: a test never reads or writes the real one.
+  process.env.USERPROFILE = path.join(home, 'user');
+  fs.mkdirSync(process.env.USERPROFILE, { recursive: true });
+  // A project's commands run in the computer's own shell. The made-up projects here have commands written for sh
+  // ("echo no >&2; exit 3"), so on Windows the shell is the sh that comes with Git. The tests about cmd.exe name it.
+  process.env.COMSPEC = testShell();
+  // Windows keeps a folder a moment after the program that ran in it was stopped, and lets go only while the test's own
+  // process is not held up. So a test's temp folder that will not go yet goes after the test, and still has to go.
+  const temps = [os.tmpdir(), fs.realpathSync(os.tmpdir()), fs.realpathSync.native(os.tmpdir())];
+  const left = new Set<string>();
+  const rmSync = fs.rmSync.bind(fs);
+  fs.rmSync = (target, opts) => {
+    try {
+      rmSync(target, opts);
+    } catch (e) {
+      if (!opts?.recursive || !temps.includes(path.dirname(String(target)))) throw e;
+      left.add(String(target));
+    }
+  };
+  const clear = async () => {
+    for (const dir of [...left]) {
+      left.delete(dir);
+      await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 12, retryDelay: 100 });
+    }
+  };
+  // Hooks of this file run after the test file's own.
+  afterEach(clear);
+  afterAll(clear);
+}
 
 // A locale for git, as a person's terminal has. Started with none (an app opened from the Dock, an editor's test
 // runner), git on a Mac asks the system for the person's languages on every start, through one shared system service:

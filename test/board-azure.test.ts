@@ -82,7 +82,7 @@ function fakeAzure() {
       if ((body as { status?: string }).status === 'completed') {
         // What Azure does when a PR completes: a merge commit on main, and the branch is deleted.
         const work = path.join(tmp, 'azure-side');
-        sh(`git clone -q ${remote} ${work}`, tmp);
+        sh(`git clone -q "${remote}" "${work}"`, tmp);
         sh('git -c user.name=Azure -c user.email=a@a merge -q --no-ff -m "Merged PR 7" origin/squad/ab-35', work);
         sh('git push -q origin main && git push -q origin --delete squad/ab-35', work);
         prStatus = 'completed';
@@ -101,11 +101,11 @@ beforeEach(() => {
   project = path.join(tmp, 'app');
   remote = path.join(tmp, 'remote.git');
   fs.mkdirSync(project);
-  sh(`git init -q --bare -b main ${remote}`, tmp);
+  sh(`git init -q --bare -b main "${remote}"`, tmp);
   sh(`git init -q -b main && git remote add origin ${AZURE_URL}`, project);
   // The repo says Azure; git really talks to the local bare repo.
   // pushInsteadOf too: in squad-kit's guard (a story on squad-kit's own code) a push is checked by the address it was given.
-  sh(`git config url.${remote}.insteadOf ${AZURE_URL} && git config url.${remote}.pushInsteadOf ${AZURE_URL}`, project);
+  sh(`git config "url.${remote}.insteadOf" ${AZURE_URL} && git config "url.${remote}.pushInsteadOf" ${AZURE_URL}`, project);
   fs.writeFileSync(path.join(project, 'package.json'), JSON.stringify({ name: 'mawid', version: '0.0.0' }, null, 2));
   sh('git add -A && git -c user.name=t -c user.email=t@t commit -qm start', project);
   fs.mkdirSync(path.join(project, '.squad'), { recursive: true });

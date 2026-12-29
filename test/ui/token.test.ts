@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fileURLToPath } from 'node:url';
 
 /**
  * The link's token stays in the browser so a new tab opens the board, and goes when the board says no to it: it runs
  * with a new one now. An old tab never takes away a newer token.
  */
 
-const file = (f: string) => new URL(`../../console-ui/${f}`, import.meta.url).pathname;
+const file = (f: string) => fileURLToPath(new URL(`../../console-ui/${f}`, import.meta.url));
 const { JSDOM } = (await import(/* @vite-ignore */ file('node_modules/jsdom/lib/api.js'))) as { JSDOM: new (html: string, opts: object) => { window: any } };
 const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://127.0.0.1:4809/p/mawid/board?t=OLD' });
 vi.stubGlobal('window', dom.window);

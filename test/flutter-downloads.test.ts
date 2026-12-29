@@ -4,6 +4,7 @@ import path from 'node:path';
 import { runCommand } from '../src/engine/checks.js';
 import { flutterDownloads, flutterOnPath, precacheArgs, runsFlutter, usePrecacheRunner, type PrecacheRunner } from '../src/engine/flutter-downloads.js';
 import { buildGuard, guardSupport } from '../src/engine/project-guard.js';
+import { fakeTool } from './support/fake-tool.js';
 
 /**
  * Flutter's own downloads (1.3.10): in the guard, Flutter's folder is the person's program and stays read only, so
@@ -39,8 +40,8 @@ beforeEach(() => {
   sdk = path.join(base, 'flutter');
   copy = path.join(base, 'copy');
   fs.mkdirSync(home);
-  write(path.join(sdk, 'bin', 'flutter'), '#!/bin/sh\necho "Flutter 3.38.0"\n');
-  fs.chmodSync(path.join(sdk, 'bin', 'flutter'), 0o755);
+  fs.mkdirSync(path.join(sdk, 'bin'), { recursive: true });
+  fakeTool(path.join(sdk, 'bin'), 'flutter', '#!/bin/sh\necho "Flutter 3.38.0"\n');
   write(path.join(sdk, 'bin', 'internal', 'engine.version'), 'e1\n');
   write(path.join(copy, 'pubspec.yaml'), 'name: wasl\ndependencies:\n  flutter:\n    sdk: flutter\n');
   write(path.join(copy, 'ios', 'Runner.xcodeproj', 'project.pbxproj'));

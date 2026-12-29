@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fakeTool } from './fake-tool.js';
 
 /**
  * A stand-in for Playwright, put in a folder's node_modules/.bin as the real one is. Its drag test fails while
@@ -38,7 +39,7 @@ echo "  1 passed (3.0s)"
 export function installPlaywright(dir: string, log: string): void {
   const bin = path.join(dir, 'node_modules', '.bin');
   fs.mkdirSync(bin, { recursive: true });
-  fs.writeFileSync(path.join(bin, 'playwright'), playwrightScript(log), { mode: 0o755 });
+  fakeTool(bin, 'playwright', playwrightScript(log));
 }
 
 /**
@@ -47,7 +48,7 @@ export function installPlaywright(dir: string, log: string): void {
  */
 export function quickNpx(dir: string): () => void {
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'npx'), '#!/bin/sh\nexec "./node_modules/.bin/$@"\n', { mode: 0o755 });
+  fakeTool(dir, 'npx', '#!/bin/sh\nexec "./node_modules/.bin/$@"\n');
   const was = process.env.PATH;
   process.env.PATH = `${dir}${path.delimiter}${was ?? ''}`;
   return () => {

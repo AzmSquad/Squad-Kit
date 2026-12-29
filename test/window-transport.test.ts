@@ -5,6 +5,7 @@ import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import type { RunWindow } from '../src/modules/ai-tool/types.js';
+import { fakeTool } from './support/fake-tool.js';
 
 /**
  * How an agent reaches its window: over ACP, MCP over HTTP when the agent takes it, else squad-kit's stdio bridge; in
@@ -84,7 +85,7 @@ beforeAll(() => {
   fs.writeFileSync(path.join(dir, 'stdio.mjs'), ADAPTER(false));
   bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
-  fs.writeFileSync(path.join(bin, 'claude'), CLAUDE, { mode: 0o755 });
+  fakeTool(bin, 'claude', CLAUDE);
   // The bridge from the source, as `squad mcp-bridge` runs it once built.
   fs.writeFileSync(path.join(dir, 'bridge.mts'), `import { runMcpBridge } from ${JSON.stringify(path.join(ROOT, 'src/commands/mcp-bridge.ts'))};\nawait runMcpBridge();\n`);
 });

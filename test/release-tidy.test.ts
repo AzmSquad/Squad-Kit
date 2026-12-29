@@ -46,8 +46,8 @@ beforeEach(() => {
   project = path.join(tmp, 'app');
   remote = path.join(tmp, 'remote.git');
   fs.mkdirSync(project);
-  sh(`git init -q --bare -b main ${remote}`, tmp);
-  sh(`git init -q -b main && git remote add origin ${remote}`, project);
+  sh(`git init -q --bare -b main "${remote}"`, tmp);
+  sh(`git init -q -b main && git remote add origin "${remote}"`, project);
   fs.writeFileSync(path.join(project, 'package.json'), JSON.stringify({ name: 'app', version: '1.4.2' }, null, 2));
   fs.writeFileSync(path.join(project, 'limit.txt'), 'limit = 2\n');
   commit(project, 'start');
@@ -128,7 +128,7 @@ describe('take a ticket out of the next release', () => {
     expect(sh('git show v1.5.0:CHANGELOG.md', project)).not.toContain('two.txt');
     expect(sh('git show main:two.txt', remote)).toBe('two');
     expect(sh('git show main:two.txt', project)).toBe('two');
-    expect(sh('git rev-parse v1.5.0^{commit}', remote)).toBe(sh('git rev-parse v1.5.0^{commit}', project));
+    expect(sh('git rev-parse "v1.5.0^{commit}"', remote)).toBe(sh('git rev-parse "v1.5.0^{commit}"', project));
     expect(fs.readFileSync(path.join(project, 'two.txt'), 'utf8')).toBe('two\n');
 
     expect(readTicket(bp, 'AP-1')!.stage).toBe('done');
@@ -215,7 +215,7 @@ describe('old ticket branches after a release', () => {
     const late = addWorktree(project, 'AP-1', 'main');
     fs.writeFileSync(path.join(late.dir, 'late.txt'), 'late\n');
     commit(late.dir, 'late work');
-    sh(`git worktree remove --force ${late.dir}`, project);
+    sh(`git worktree remove --force "${late.dir}"`, project);
     sh('git push -q origin squad/ap-1', project);
 
     const plan = oldBranches(bp);
@@ -286,7 +286,7 @@ describe('a release cut off by a restart', () => {
 
     const again = await actions.releaseVersion(bp);
     expect(again.status).toBe('released');
-    expect(sh('git rev-parse main', remote)).toBe(sh('git rev-parse v1.5.0^{commit}', project));
+    expect(sh('git rev-parse main', remote)).toBe(sh('git rev-parse "v1.5.0^{commit}"', project));
     expect(sh('git tag', remote)).toBe('v1.5.0');
   }, 60_000);
 
@@ -309,7 +309,7 @@ describe('a release cut off by a restart', () => {
     expect(settled!.log?.[0]?.text).toBe('v1.5.0 was cut off while it went out (the app closed or the computer restarted).');
     expect(settled!.log?.some((l) => l.text === "It had reached your team's shared copy of the code already, so squad-kit finished it")).toBe(true);
     expect(sh('git tag', remote)).toBe('v1.5.0');
-    expect(sh('git rev-parse v1.5.0^{commit}', remote)).toBe(head);
+    expect(sh('git rev-parse "v1.5.0^{commit}"', remote)).toBe(head);
     expect(sh('git rev-parse main', project)).toBe(head);
     expect(readTicket(bp, 'AP-1')).toMatchObject({ stage: 'done', status: 'Released in v1.5.0' });
     expect(readJournal(bp)).toBeNull();

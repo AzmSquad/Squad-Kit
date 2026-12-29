@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { failedTests, fileAlone, inChanged, slashed, testAlone, testKey, testTitle, wholeNamePattern, type FailedTest } from '../src/engine/failed-tests.js';
 import { testCount } from '../src/engine/checks.js';
+import { fakeTool, shPath } from './support/fake-tool.js';
 
 /**
  * The failed tests a check's output names, and the command that runs one of them on its own with the project's own
@@ -321,8 +322,8 @@ describe('the command that runs one failed test on its own', () => {
     // A stand-in for npx says the words it got: the name arrives whole, as one word, and nothing else ran.
     const bin = path.join(dir, 'stand-in');
     fs.mkdirSync(bin);
-    fs.writeFileSync(path.join(bin, 'npx'), '#!/bin/sh\nfor a in "$@"; do printf "[%s]\\n" "$a"; done\n', { mode: 0o755 });
-    const said = execFileSync('/bin/sh', ['-c', command], { cwd: dir, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } }).toString();
+    fakeTool(bin, 'npx', '#!/bin/sh\nfor a in "$@"; do printf "[%s]\\n" "$a"; done\n');
+    const said = execFileSync(shPath(), ['-c', command], { cwd: dir, env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` } }).toString();
     expect(said.trim().split('\n')).toEqual(['[vitest]', '[run]', '[src/a.test.ts]', '[-t]', `[^ ?x'; touch pwned; echo '\\$\\(touch pwned2\\) \`touch pwned3\`$]`]);
     for (const f of ['pwned', 'pwned2', 'pwned3']) expect(fs.existsSync(path.join(dir, f))).toBe(false);
     // A name or file that starts like an option is never passed at all.

@@ -428,7 +428,7 @@ describe('a symbolic link under .squad/studio/', () => {
     // A link to a file beside the saved ones, and a link to a whole folder as if it were a design system.
     fs.symlinkSync(path.join(outside, 'secret.html'), path.join(bp.studioDir, 'design-systems/brand/v1/components/secret.html'));
     fs.symlinkSync(path.join(outside, 'secret.html'), path.join(bp.studioDir, 'sketches/checkout/screens/payment/v1/mobile.html'));
-    fs.symlinkSync(outside, path.join(bp.studioDir, 'design-systems/elsewhere'));
+    fs.symlinkSync(outside, path.join(bp.studioDir, 'design-systems/elsewhere'), 'junction');
 
     const read = readStudio(bp);
     expect(read.designSystems.map((d) => d.id)).toEqual(['brand']);

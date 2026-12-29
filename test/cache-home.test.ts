@@ -9,6 +9,7 @@ import { outsideTheGuard, runCommand, startApp } from '../src/engine/checks.js';
 import { bubblewrapArgs, buildGuard, guardSupport, homeCachesRefused, projectGuardFor, ticketGuard, type GuardSpec } from '../src/engine/project-guard.js';
 import { projectCacheDir, sandboxAsk } from '../src/engine/sandbox.js';
 import { claudeLaunch, claudeRunOptions } from '../src/modules/claude/index.js';
+import { fakeTool } from './support/fake-tool.js';
 
 /**
  * The project's cache home (1.3.3): one folder per project where every tool keeps its downloads, shared by the project's
@@ -36,6 +37,7 @@ beforeEach(() => {
   cache = path.join(base, 'cache');
   for (const d of [home, project, copy, cache]) fs.mkdirSync(d);
   vi.stubEnv('HOME', home);
+  vi.stubEnv('USERPROFILE', home);
 });
 
 afterEach(() => {
@@ -68,7 +70,7 @@ describe("one cache home for the project's stories", () => {
     fs.mkdirSync(path.dirname(dir), { recursive: true });
     const elsewhere = path.join(base, 'elsewhere');
     fs.mkdirSync(elsewhere);
-    fs.symlinkSync(elsewhere, dir);
+    fs.symlinkSync(elsewhere, dir, 'junction');
     const g = ticketGuard(bp, { cwd: copy, id: 'AP-1', home });
     expect(fs.lstatSync(dir).isSymbolicLink()).toBe(false);
     expect(g.write).not.toContain(elsewhere);
@@ -257,7 +259,7 @@ describe('a tool that still writes in the person\'s home', () => {
     fs.writeFileSync(path.join(home, '.cache', 'tool', 'had.txt'), 'had');
     // A link a command left where the project's own place goes.
     fs.mkdirSync(path.join(cache, 'home', '.cache'), { recursive: true });
-    fs.symlinkSync(path.join(base, 'p'), path.join(cache, 'home', '.cache', 'tool'));
+    fs.symlinkSync(path.join(base, 'p'), path.join(cache, 'home', '.cache', 'tool'), 'junction');
     const own = healHome(cache, [path.join(home, '.cache', 'tool')], { home, hidden: [path.join(home, '.ssh')] });
     expect(own).toBe(path.join(cache, 'home'));
     expect(fs.readlinkSync(path.join(own, '.gitconfig'))).toBe(path.join(home, '.gitconfig'));
@@ -470,7 +472,7 @@ describe("Xcode's own builds, by the one rule", () => {
     const bin = path.join(base, 'bin');
     fs.mkdirSync(bin);
     const outside = path.join(base, 'outside.txt');
-    fs.writeFileSync(path.join(bin, 'xcodebuild'), `#!/bin/sh\npwd\necho "pub=$PUB_CACHE pods=$CP_REPOS_DIR push=$GIT_CONFIG_VALUE_0"\necho made > "${outside}"\n`, { mode: 0o755 });
+    fakeTool(bin, 'xcodebuild', `#!/bin/sh\npwd\necho "pub=$PUB_CACHE pods=$CP_REPOS_DIR push=$GIT_CONFIG_VALUE_0"\necho made > "${outside}"\n`);
     vi.stubEnv('PATH', `${bin}${path.delimiter}${process.env.PATH ?? ''}`);
     const g = { ...guardOf(), noPush: true };
     const r = await runCommand(copy, xcode, 30_000, { guard: g });

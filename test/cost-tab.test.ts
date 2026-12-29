@@ -5,6 +5,7 @@ import path from 'node:path';
 import { Hono } from 'hono';
 import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
 import type { AiTool, Billing } from '../src/modules/ai-tool/types.js';
+import { fakeTool } from './support/fake-tool.js';
 
 /**
  * The Cost tab, the way the person pays (phase 12): squad-kit finds how Claude is paid through the Claude module and
@@ -81,9 +82,7 @@ describe('how Claude is paid', () => {
   });
 
   it('asks the installed Claude Code without running a model, in the environment the agents get', async () => {
-    const bin = path.join(tmp, 'claude');
-    fs.writeFileSync(bin, `#!/usr/bin/env node\nconst key = process.env.ANTHROPIC_API_KEY;\nconsole.log(JSON.stringify({ loggedIn: true, args: process.argv.slice(2), authMethod: key ? 'api_key' : 'claude.ai', apiKeySource: key ? 'ANTHROPIC_API_KEY' : undefined, subscriptionType: 'max' }));\n`);
-    fs.chmodSync(bin, 0o755);
+    const bin = fakeTool(tmp, 'claude', `#!/usr/bin/env node\nconst key = process.env.ANTHROPIC_API_KEY;\nconsole.log(JSON.stringify({ loggedIn: true, args: process.argv.slice(2), authMethod: key ? 'api_key' : 'claude.ai', apiKeySource: key ? 'ANTHROPIC_API_KEY' : undefined, subscriptionType: 'max' }));\n`);
     fakeBin = bin;
     // A key in the shell the board started from never reaches the agents, so it does not change how they are paid.
     vi.stubEnv('ANTHROPIC_API_KEY', 'sk-ant-test');
