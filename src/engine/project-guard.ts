@@ -208,10 +208,10 @@ export function allowPath(p: string, home: string = os.homedir()): string {
   return path.resolve(p.trim().replace(/^~(?=$|\/)/, home));
 }
 
-/** The same, as the team's settings file keeps it: a place in this person's home stays "~/…", so it works on any computer. */
+/** The same, as the team's settings file keeps it: a place in this person's home stays "~/…", so it works on any computer. On Windows, a teammate's "/opt/tools" stays as it is, with no "C:" in front. */
 export function sharedPath(p: string, home: string = os.homedir()): string {
-  const full = allowPath(p, home);
-  return full === home || full.startsWith(`${home}${path.sep}`) ? `~${full.slice(home.length).split(path.sep).join('/')}` : full;
+  const [full, top] = [allowPath(p, home), path.resolve(home)];
+  return full === top || full.startsWith(`${top}${path.sep}`) ? `~${full.slice(top.length).split(path.sep).join('/')}` : process.platform === 'win32' && /^\/(?!\/)/.test(p.trim()) ? p.trim() : full;
 }
 
 /** Keys and sign-ins in the person's home folder: no project command and no agent reads them. */

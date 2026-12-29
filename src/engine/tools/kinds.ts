@@ -161,7 +161,7 @@ export function placesOf(root: string, meta: BoardMeta | null, story?: Pick<Tick
     const top = copies.find((c) => c.repo.path === r.path)?.dir ?? path.join(root, r.path);
     const inRepo = parts.filter((p) => (p.repo ?? '.') === r.path && (!wanted || wanted.has(p.id)));
     if (!inRepo.length) out.push({ dir: top, place: r.path });
-    for (const p of inRepo) out.push({ dir: path.join(top, p.folder ?? ''), place: path.join(r.path, p.folder ?? ''), part: p.name });
+    for (const p of inRepo) out.push({ dir: path.join(top, p.folder ?? ''), place: path.join(r.path, p.folder ?? '').split(path.sep).join('/'), part: p.name });
   }
   const seen = new Set<string>();
   return out.filter((p) => (seen.has(p.dir) ? false : (seen.add(p.dir), true)));
