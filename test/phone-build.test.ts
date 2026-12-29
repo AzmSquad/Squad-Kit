@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { BuildRun } from '../src/engine/phone/build.js';
+import { actsOutAMac } from './support/windows-skips.js';
 
 /**
  * Building the story's app for the iPhone simulator, in its own copy, by kind: Flutter, React Native (after CocoaPods)
@@ -60,13 +61,13 @@ afterEach(() => {
 });
 
 describe('the build command for each kind of app', () => {
-  it('Flutter builds for the simulator with its own command', () => {
+  it.skipIf(actsOutAMac)('Flutter builds for the simulator with its own command', () => {
     const plan = buildPlan('/c', 'flutter')!;
     expect(plan.steps.map((s) => `${s.cmd} ${s.args.join(' ')}`)).toEqual(['flutter build ios --simulator --debug']);
     expect(plan.products).toBe('/c/build/ios/iphonesimulator');
   });
 
-  it('React Native: CocoaPods first, then Xcode on its workspace, Release so the app carries its own code', () => {
+  it.skipIf(actsOutAMac)('React Native: CocoaPods first, then Xcode on its workspace, Release so the app carries its own code', () => {
     const dir = path.join(tmp, 'rn');
     fs.mkdirSync(path.join(dir, 'ios', 'Wasl.xcworkspace'), { recursive: true });
     fs.mkdirSync(path.join(dir, 'ios', 'Wasl.xcodeproj'), { recursive: true });
@@ -79,7 +80,7 @@ describe('the build command for each kind of app', () => {
     expect(plan.products).toBe(`${dir}/${BUILD_DIR}/xcode/Build/Products/Release-iphonesimulator`);
   });
 
-  it('a native iPhone app builds its Xcode project, with no CocoaPods when it has no Podfile', () => {
+  it.skipIf(actsOutAMac)('a native iPhone app builds its Xcode project, with no CocoaPods when it has no Podfile', () => {
     const dir = path.join(tmp, 'native');
     fs.mkdirSync(path.join(dir, 'Notes.xcodeproj'), { recursive: true });
     const plan = buildPlan(dir, 'ios')!;

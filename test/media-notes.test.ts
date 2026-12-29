@@ -7,6 +7,7 @@ import { seedDemoBoard } from '../src/board/demo.js';
 import { loadSecrets, mergeSecrets, saveSecrets } from '../src/core/secrets.js';
 import { prepareMedia, transcriptOf, videoNotesWork } from '../src/engine/media.js';
 import { MUNSIT_URL, munsitKey } from '../src/modules/munsit/speech.js';
+import { fakeTool } from './support/fake-tool.js';
 
 let tmp: string;
 let bp: BoardPaths;
@@ -107,8 +108,8 @@ describe('a video note', () => {
     const bin = path.join(tmp, 'bin');
     fs.mkdirSync(bin);
     const sleep = `perl -e 'select(undef,undef,undef,${ms / 1000})'`;
-    fs.writeFileSync(path.join(bin, 'avconvert'), `#!/bin/sh\n${sleep}\n${fails ? 'echo boom >&2; exit 3' : 'while [ "$1" != "-o" ]; do shift; done; echo sound > "$2"'}\n`, { mode: 0o755 });
-    fs.writeFileSync(path.join(bin, 'swift'), `#!/bin/sh\n${sleep}\n`, { mode: 0o755 });
+    fakeTool(bin, 'avconvert', `#!/bin/sh\n${sleep}\n${fails ? 'echo boom >&2; exit 3' : 'while [ "$1" != "-o" ]; do shift; done; echo sound > "$2"'}\n`);
+    fakeTool(bin, 'swift', `#!/bin/sh\n${sleep}\n`);
     process.env.PATH = `${bin}${path.delimiter}${process.env.PATH}`;
   }
   const realPath = process.env.PATH;

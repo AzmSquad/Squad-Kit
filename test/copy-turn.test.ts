@@ -8,6 +8,7 @@ import { fakeBrowser } from './fakes/browser.js';
 import { freePort } from './support/tiny-app.js';
 
 import { inGuard } from './support/in-guard.js';
+import { LAST_PID, shPath } from './support/fake-tool.js';
 /**
  * One turn per copy (MA-18: the Builder's tests started `next dev` in the story's copy, and at the same moment it asked
  * for the app, which Next.js refused: one dev server per folder). In a copy, a check run and an app start never
@@ -59,7 +60,7 @@ async function until(what: string, check: () => boolean | Promise<boolean>, ms =
 
 /** A program left running the way a finished test run leaves one: the shell that started it is gone. */
 function orphan(cwd: string): number {
-  const out = execFileSync('/bin/sh', ['-c', `"${process.execPath}" -e "setInterval(() => {}, 1000)" >/dev/null 2>&1 & echo $!`], { cwd, encoding: 'utf8' });
+  const out = execFileSync(shPath(), ['-c', `"${process.execPath}" -e "setInterval(() => {}, 1000)" >/dev/null 2>&1 & echo ${LAST_PID}`], { cwd, encoding: 'utf8' });
   const pid = Number(out.trim());
   started.push(pid);
   return pid;
@@ -129,7 +130,7 @@ describe('the turn', () => {
   it('is one folder under either spelling', async () => {
     const link = path.join(tmp, 'link');
     fs.mkdirSync(path.join(tmp, 'real'));
-    fs.symlinkSync(path.join(tmp, 'real'), link);
+    fs.symlinkSync(path.join(tmp, 'real'), link, 'junction');
     const t = await takeTurn(path.join(tmp, 'real'), 'checks');
     expect(turnHolder(link)).toBe('checks');
     t.release();

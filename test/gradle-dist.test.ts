@@ -6,6 +6,7 @@ import { zip } from '../src/core/zip.js';
 import { cacheHomeEnv } from '../src/engine/cache-home.js';
 import { ANDROID_CHECK_MS, ANDROID_SILENT_MS, gradleDownloads, limitFor, useGradleFetch, wrapperDist, type GradleFetch } from '../src/engine/gradle-dist.js';
 import { CHECK_MS, CHECK_SILENT_MS } from '../src/engine/checks.js';
+import { noGuardHere } from './support/windows-skips.js';
 
 /**
  * The Gradle a project's wrapper asks for, got by squad-kit before a check that builds the Android app: from Gradle's
@@ -54,7 +55,7 @@ describe("the Gradle a project's wrapper asks for", () => {
     expect(wrapperDist(path.join(base, 'nothing'))).toBeNull();
   });
 
-  it('squad-kit gets it before an Android build, checked against Gradle\'s SHA-256, once, and the check\'s cache home links it in', async () => {
+  it.skipIf(noGuardHere)('squad-kit gets it before an Android build, checked against Gradle\'s SHA-256, once, and the check\'s cache home links it in', async () => {
     expect(await gradleDownloads(copy, 'fvm flutter build apk --debug', { home, env: { HOME: path.join(base, 'h') } })).toBe('done');
     expect(asked).toEqual([`${URL}.sha256`, URL]);
     const shared = path.join(home, 'caches', 'gradle', HASH_DIR);

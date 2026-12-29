@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { fileURLToPath } from 'node:url';
 
 /**
  * Two things found trying the Studio for real: a new screen being drawn showed over the tab that was open (Sign in),
  * with no tab of its own; and a link in a drawing, clicked, loaded 127.0.0.1 in the frame ("refused to connect").
  */
 
-const work = await import(/* @vite-ignore */ new URL('../../console-ui/src/lib/studio-work.ts', import.meta.url).pathname);
-const studio = await import(/* @vite-ignore */ new URL('../../console-ui/src/lib/studio.ts', import.meta.url).pathname);
+const work = await import(/* @vite-ignore */ fileURLToPath(new URL('../../console-ui/src/lib/studio-work.ts', import.meta.url)));
+const studio = await import(/* @vite-ignore */ fileURLToPath(new URL('../../console-ui/src/lib/studio.ts', import.meta.url)));
 
 const view = (drafts: object[]) => ({ state: 'working', drafts }) as never;
 

@@ -13,6 +13,7 @@ import { forgetGhConnect, useConnectPace } from '../src/modules/github/connect.j
 import { fakeGitHub, pathWithoutTools, type FakeGitHub } from './support/fake-github.js';
 import { forgetAzure } from './support/fake-azure.js';
 import { useAtlassianApp } from '../src/modules/jira/atlassian-app.js';
+import { fakeTool } from './support/fake-tool.js';
 
 /**
  * The Connections page's GitHub row: Sign in runs GitHub's own tool, `gh auth login`, reads its one-time code and page
@@ -55,7 +56,7 @@ function project(opts: { signedIn?: boolean; projects?: boolean; self?: boolean 
   tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'squad-connect-')));
   bin = path.join(tmp, 'bin');
   fs.mkdirSync(bin);
-  fs.writeFileSync(path.join(bin, 'gh'), GH, { mode: 0o755 });
+  fakeTool(bin, 'gh', GH);
   if (opts.signedIn) fs.writeFileSync(path.join(bin, 'signed-in'), '');
   before = process.env.PATH;
   process.env.PATH = `${bin}${path.delimiter}${before ?? ''}`;
@@ -165,7 +166,7 @@ describe('Connections: GitHub sign-in through its own tool', () => {
 
   it('gh says no (the code expired): the sign-in failed, in plain words', async () => {
     const bp = project();
-    fs.writeFileSync(path.join(bin, 'gh'), GH.replace('    touch "$D/signed-in"\n    echo "✓ Logged in as sara" >&2\n    exit 0;;', '    echo "error: the code expired" >&2\n    exit 1;;'), { mode: 0o755 });
+    fakeTool(bin, 'gh', GH.replace('    touch "$D/signed-in"\n    echo "✓ Logged in as sara" >&2\n    exit 0;;', '    echo "error: the code expired" >&2\n    exit 1;;'));
     approve();
     await startSignIn(bp, 'github');
     await until(() => signInNow('github')?.state === 'failed');

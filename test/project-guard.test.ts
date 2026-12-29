@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { inGuard } from './support/in-guard.js';
+import { noGuardHere } from './support/windows-skips.js';
 /**
  * squad-kit's own guard for the project's own commands (decision 8 of the agent's room plan): the checks, the app and
  * the setup commands run in Seatbelt on a Mac and bubblewrap on Linux, where they work normally and may reach the
@@ -61,7 +62,7 @@ describe('the Seatbelt profile', () => {
     for (const file of ['.pypirc', '.composer/auth.json', '.config/composer/auth.json', '.gem/credentials']) expect(places).toContain(path.join(home, file));
   });
 
-  it('starts from allow default, denies the private places, and allows the copy and the caches', () => {
+  it.skipIf(noGuardHere)('starts from allow default, denies the private places, and allows the copy and the caches', () => {
     const text = profileText(guard());
     expect(text).toContain('(allow default)');
     // Private reads denied.
@@ -90,7 +91,7 @@ describe('the Seatbelt profile', () => {
     expect(firstAllowRead).toBeGreaterThan(lastDenyRead);
   });
 
-  it('adds what an engineer allowed, for reading and writing', () => {
+  it.skipIf(noGuardHere)('adds what an engineer allowed, for reading and writing', () => {
     const extra = path.join(os.tmpdir(), 'shared-xyz');
     const text = profileText(guard({ allowRead: [extra], allowWrite: [extra] }));
     expect(text).toContain(`(allow file-read* (subpath "${extra}"))`);
@@ -127,7 +128,7 @@ describe("the network level for the project's own commands", () => {
     expect(guard()).not.toHaveProperty('offline');
   });
 
-  it('a connection Off refused is never taken for a file the guard blocked, so it never stops a story with a card', () => {
+  it.skipIf(noGuardHere)('a connection Off refused is never taken for a file the guard blocked, so it never stops a story with a card', () => {
     const spec = guard(undefined, 'off');
     const said = [
       "Error: connect EPERM 104.16.1.35:443\n    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1611:16) {\n  errno: -1,\n  code: 'EPERM',\n  syscall: 'connect',\n  address: '104.16.1.35',\n  port: 443\n}",
@@ -191,7 +192,7 @@ describe('the bubblewrap arguments (Linux)', () => {
     expect(args.slice(-3)).toEqual(['/bin/sh', '-c', 'npm test']);
   });
 
-  it("the setup after a merge reads its own checkout's .env files, and the project's others stay hidden", () => {
+  it.skipIf(noGuardHere)("the setup after a merge reads its own checkout's .env files, and the project's others stay hidden", () => {
     const checkout = path.join(root, 'web');
     fs.mkdirSync(checkout);
     fs.writeFileSync(path.join(checkout, '.env'), 'DATABASE_URL=file:./dev.db');
@@ -239,7 +240,7 @@ describe('is the guard here', () => {
 });
 
 describe('a file the guard blocked', () => {
-  it('finds a denied path in the command output, and ignores an ordinary failure', () => {
+  it.skipIf(noGuardHere)('finds a denied path in the command output, and ignores an ordinary failure', () => {
     const g = guard();
     const ssh = path.join(home, '.ssh', 'id_rsa');
     expect(guardBlockedPath(`Error: EPERM: operation not permitted, open '${ssh}'`, g)).toBe(ssh);

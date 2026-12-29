@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
+import { fakeTool, whereIs } from './support/fake-tool.js';
 
 /**
  * The squad itself, making a first copy on a big project: the card says so, Stop lands during it, a delete and a restart
@@ -110,7 +111,7 @@ afterEach(async () => {
 });
 
 describe.skipIf(process.platform === 'win32')('a first save of a big folder with no git', () => {
-  const realGit = execSync('command -v git', { encoding: 'utf8' }).trim();
+  const realGit = whereIs('git');
   const startPath = process.env.PATH;
   const SLOW_S = 2;
 
@@ -126,7 +127,7 @@ describe.skipIf(process.platform === 'win32')('a first save of a big folder with
     fs.writeFileSync(path.join(dir, 'app.py'), 'print(1)\n');
     const bin = path.join(tmp, 'bin');
     fs.mkdirSync(bin);
-    fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\ncase " $* " in\n  *" add -A "*) sleep ${SLOW_S} ;;\nesac\nexec "${realGit}" "$@"\n`, { mode: 0o755 });
+    fakeTool(bin, 'git', `#!/bin/sh\ncase " $* " in\n  *" add -A "*) sleep ${SLOW_S} ;;\nesac\nexec "${realGit}" "$@"\n`);
     process.env.PATH = `${bin}${path.delimiter}${startPath}`;
     return dir;
   }

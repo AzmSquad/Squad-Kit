@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fakePhone } from './fakes/phone.js';
 import type { Ran, SimRun } from '../src/modules/ios-simulator/index.js';
+import { actsOutAMac } from './support/windows-skips.js';
 
 /**
  * squad-kit's own phones: a "squad-kit iPhone" and a "squad-kit iPad", made once on the newest iOS and used again by
@@ -181,7 +182,7 @@ describe('the iPhone simulator module', () => {
     ]);
   });
 
-  it("reads the built app's id and its own link names from its Info.plist", async () => {
+  it.skipIf(actsOutAMac)("reads the built app's id and its own link names from its Info.plist", async () => {
     const r = recorded({ 'plutil -convert json -o - /c/Runner.app/Info.plist': { ok: true, out: JSON.stringify({ CFBundleIdentifier: 'dev.test.app', CFBundleURLTypes: [{ CFBundleURLSchemes: ['wasl', 'bad scheme'] }] }), err: '' } });
     expect(await iosSimulatorWith(r.run, 'darwin').appInfo('/c/Runner.app')).toEqual({ appId: 'dev.test.app', schemes: ['wasl'] });
   });

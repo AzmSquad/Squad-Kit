@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { netGitLater } from '../src/engine/git.js';
+import { fakeTool } from './support/fake-tool.js';
 
 /**
  * squad-kit's pushes run no hook of the project's, so git-lfs's own `pre-push` does not run either. Its large files must
@@ -21,9 +22,7 @@ const push = () => netGitLater(repo, ['push', 'origin', 'main'], { env: env() })
 const onRemote = () => sh('git rev-parse main', remote);
 
 function fakeLfs(exit = 0): void {
-  const file = path.join(bin, 'git-lfs');
-  fs.writeFileSync(file, `#!/bin/sh\necho "args: $*" >> "${said}"\ncat >> "${said}"\nexit ${exit}\n`);
-  fs.chmodSync(file, 0o755);
+  fakeTool(bin, 'git-lfs', `#!/bin/sh\necho "args: $*" >> "${said}"\ncat >> "${said}"\nexit ${exit}\n`);
 }
 
 function useLfs(): void {

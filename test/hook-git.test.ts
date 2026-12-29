@@ -4,13 +4,14 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CommitStopped, HookRefused, commitAll, commitChecked, settleCopy, stageAll } from '../src/engine/git.js';
 import { addWorktree } from './support/copy.js';
 import { buildGuard, guardSupport } from '../src/engine/project-guard.js';
 import { squadHome } from '../src/core/home.js';
 
 import { inGuard } from './support/in-guard.js';
+import { cannotLink, needsPosix, noGuardHere } from './support/windows-skips.js';
 /**
  * A commit's hooks run on a throwaway git folder, so the real one is read only to them, all of it. Real git, real hooks,
  * and on a Mac the real guard: every try at harm below has to be refused, and the real folder has to come out the same to
@@ -21,6 +22,10 @@ import { inGuard } from './support/in-guard.js';
 vi.setConfig({ testTimeout: 60_000 });
 
 const ROOT = fs.realpathSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'));
+/** A path as git prints it: with forward slashes, on Windows too. */
+const gitsWay = (p: string) => p.split(path.sep).join('/');
+/** A hook's own process number, in sh. Git's sh on Windows counts its own: the system's number is in its /proc. */
+const PID = process.platform === 'win32' ? '$(cat /proc/$$/winpid)' : '$$';
 const guarded = () => process.platform === 'darwin' && guardSupport().on;
 // git itself with nothing of squad-kit's around it, as a tool could reach it: it finds the real folder from the copy.
 const REAL = 'env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_EXEC_PATH "$(git --exec-path)/git"';
@@ -239,7 +244,7 @@ describe('in the real guard, the real git folder is read only, to the byte', () 
     hook('pre-commit', [`git hash-object -w --stdin < /etc/hosts > "${out('blob')}"`, `S=$(git stash create x); [ -n "$S" ] && git stash store -m x "$S"; git rev-parse refs/stash > "${out('stash')}"`, 'git tag from-a-hook', 'git update-ref refs/heads/from-a-hook HEAD'].join('\n'));
     work();
     await commitChecked(copy, 'Work', 'feat: work', 60_000, how());
-    expect(sh('git rev-list --count HEAD ^' + before)).toBe('1');
+    expect(sh(`git rev-list --count HEAD "^${before}"`)).toBe('1');
     expect(sh('git log -1 --format=%s')).toBe('Work');
     expect(sh('git show HEAD:limit.txt')).toBe('limit = 3');
     for (const made of ['blob', 'stash']) {
@@ -277,8 +282,8 @@ describe('a hook sees a real repo', () => {
     expect(said('branch').trim().split('\n')).toEqual(['squad/ap-2', 'refs/heads/squad/ap-2']);
     const [gitDir, commonDir, top] = said('where').trim().split('\n');
     expect(gitDir).toBe(commonDir);
-    expect(gitDir!.startsWith(`${fs.realpathSync(path.join(squadHome(), 'hook-git'))}/`)).toBe(true);
-    expect(top).toBe(fs.realpathSync(copy));
+    expect(gitDir!.startsWith(`${gitsWay(fs.realpathSync(path.join(squadHome(), 'hook-git')))}/`)).toBe(true);
+    expect(top).toBe(gitsWay(fs.realpathSync(copy)));
     expect(said('name').trim()).toBe('Momen Y');
     expect(said('refs').trim().split('\n')).toEqual([tip, tip, tip, tip]);
     expect(said('describe').trim()).toBe('v1');
@@ -328,7 +333,7 @@ describe('a hook sees a real repo', () => {
     expect(said('past').trim()).toBe('value');
   });
 
-  it('a name with quotes in it, and a folder with an apostrophe, are written right', async () => {
+  it.skipIf(noGuardHere)('a name with quotes in it, and a folder with an apostrophe, are written right', async () => {
     const odd = path.join(base, `it's مشروع`);
     newRepo(odd);
     sh(`git config user.name 'Mo "the" Man\\'`, odd);
@@ -337,7 +342,7 @@ describe('a hook sees a real repo', () => {
     work();
     await commitChecked(copy, `It's "quoted"`, 'feat: w', 60_000, how());
     expect(said('name').trim()).toBe('Mo "the" Man\\');
-    expect(said('dir').trim().startsWith(fs.realpathSync(path.join(squadHome(), 'hook-git')))).toBe(true);
+    expect(said('dir').trim().startsWith(gitsWay(fs.realpathSync(path.join(squadHome(), 'hook-git'))))).toBe(true);
     expect(sh('git log -1 --format=%s')).toBe(`It's "quoted"`);
   });
 
@@ -358,7 +363,7 @@ describe('a hook sees a real repo', () => {
 describe('a tool that clears GIT_DIR, as lint-staged does before anything else', () => {
   const clears = 'unset GIT_DIR GIT_WORK_TREE';
 
-  it('its backup lands in the throwaway folder, and a formatter\'s fix goes in', async () => {
+  it.skipIf(noGuardHere)('its backup lands in the throwaway folder, and a formatter\'s fix goes in', async () => {
     hook('pre-commit', [
       'set -e',
       clears,
@@ -372,14 +377,14 @@ describe('a tool that clears GIT_DIR, as lint-staged does before anything else',
     ].join('\n'));
     work();
     await commitChecked(copy, 'Work', 'feat: work', 60_000, how());
-    expect(said('dir').trim().startsWith(fs.realpathSync(path.join(squadHome(), 'hook-git')))).toBe(true);
+    expect(said('dir').trim().startsWith(gitsWay(fs.realpathSync(path.join(squadHome(), 'hook-git'))))).toBe(true);
     expect(said('list')).toContain('automatic backup');
     expect(sh('git show HEAD:limit.txt')).toBe('limit = 3\nformatted');
     expect(sh('git stash list', project)).toBe('');
     expect(fs.existsSync(path.join(common, 'refs', 'stash'))).toBe(false);
   });
 
-  it('a lint that says no: its reset and its backup stay in the throwaway folder, and the files come back', async () => {
+  it.skipIf(noGuardHere)('a lint that says no: its reset and its backup stay in the throwaway folder, and the files come back', async () => {
     hook('pre-commit', ['set -e', clears, 'S=$(git stash create "backup")', 'git stash store -m "automatic backup" "$S"', 'git reset --hard HEAD', 'git stash apply --quiet --index "$S"', 'git stash drop -q', 'echo "lint says no"', 'exit 1'].join('\n'));
     work();
     const before = realGitBytes();
@@ -419,7 +424,7 @@ describe('a tool that clears GIT_DIR, as lint-staged does before anything else',
     hook('pre-commit', `git -C . rev-parse --absolute-git-dir > "${out('dir')}"`);
     work();
     await commitChecked(copy, 'Work', 'feat: work', 60_000, how());
-    expect(said('dir').trim().startsWith(fs.realpathSync(path.join(squadHome(), 'hook-git')))).toBe(true);
+    expect(said('dir').trim().startsWith(gitsWay(fs.realpathSync(path.join(squadHome(), 'hook-git'))))).toBe(true);
   });
 
   it('a tool that works in another repo is not put on the throwaway folder', async () => {
@@ -452,7 +457,7 @@ describe('only the files and the words come back', () => {
     expect(sh('git log -1 --format=%B')).toBe('feat: work\n\nReviewed: yes');
   });
 
-  it('a link at the words to a file the hook cannot read: its contents never reach the commit', async () => {
+  it.skipIf(noGuardHere)('a link at the words to a file the hook cannot read: its contents never reach the commit', async () => {
     const secret = path.join(squadHome(), 'app.json');
     fs.writeFileSync(secret, 'THE BOARD TOKEN');
     hook('post-commit', `rm -f "$GIT_DIR/COMMIT_EDITMSG"\nln -s "${secret}" "$GIT_DIR/COMMIT_EDITMSG"`);
@@ -642,7 +647,7 @@ describe('the throwaway folder is always removed', () => {
   });
 
   it('at a time limit, a linter cut off half-way: the files are as they were, and the card says so', async () => {
-    hook('pre-commit', `echo half > limit.txt\necho $$ > "${out('started')}"\nexec sleep 30`);
+    hook('pre-commit', `echo half > limit.txt\necho ${PID} > "${out('started')}"\nexec sleep 30`);
     work();
     await expect(commitChecked(copy, 'Work', 'feat: work', 1500, how())).rejects.toMatchObject({ timedOut: true });
     expect(fs.readFileSync(path.join(copy, 'limit.txt'), 'utf8')).toBe('limit = 3\n');
@@ -677,9 +682,9 @@ describe('a Stop in the middle of a stash-and-lint hook', () => {
     expect(sh('git diff --name-only HEAD~1 HEAD')).toBe('limit.txt');
   }
 
-  it('with its backup taken and a formatter half-way', () => stopIn('unset GIT_DIR GIT_WORK_TREE\nS=$(git stash create backup)\ngit stash store -m backup "$S"\necho half > limit.txt'));
+  it.skipIf(noGuardHere)('with its backup taken and a formatter half-way', () => stopIn('unset GIT_DIR GIT_WORK_TREE\nS=$(git stash create backup)\ngit stash store -m backup "$S"\necho half > limit.txt'));
 
-  it('between its reset and putting its backup back, where the files are all gone', () => stopIn('unset GIT_DIR GIT_WORK_TREE\nS=$(git stash create backup)\ngit stash store -m backup "$S"\ngit reset --hard HEAD'));
+  it.skipIf(noGuardHere)('between its reset and putting its backup back, where the files are all gone', () => stopIn('unset GIT_DIR GIT_WORK_TREE\nS=$(git stash create backup)\ngit stash store -m backup "$S"\ngit reset --hard HEAD'));
 
   it('with a file removed', () => stopIn('rm limit.txt'));
 
@@ -703,7 +708,7 @@ describe.skipIf(inGuard)('a crash at each point', () => {
   /** A commit in a process of its own, ended by its exact number; the hook's own process is ended by its exact number too. */
   async function crashWhile(hookBody: string, opts: { gpg?: boolean } = {}) {
     const run = path.join(scratch, 'run.mts');
-    fs.writeFileSync(run, [`import { commitChecked } from ${JSON.stringify(path.join(ROOT, 'src/engine/git.ts'))};`, `import fs from 'node:fs';`, `fs.writeFileSync(${JSON.stringify(out('pid'))}, String(process.pid));`, 'await commitChecked(process.argv[2]!, "Work", "feat: work", 50000);'].join('\n'));
+    fs.writeFileSync(run, [`import { commitChecked } from ${JSON.stringify(pathToFileURL(path.join(ROOT, 'src/engine/git.ts')).href)};`, `import fs from 'node:fs';`, `fs.writeFileSync(${JSON.stringify(out('pid'))}, String(process.pid));`, 'await commitChecked(process.argv[2]!, "Work", "feat: work", 50000);'].join('\n'));
     hook('pre-commit', hookBody);
     work();
     const child = spawn(process.execPath, ['--import', 'tsx', run, copy], { cwd: ROOT, stdio: 'ignore', env: process.env });
@@ -723,7 +728,7 @@ describe.skipIf(inGuard)('a crash at each point', () => {
 
   it('in the hooks, with the files half-changed: branch not moved, and the next start puts all of it right', async () => {
     const before = sh('git rev-parse HEAD');
-    await crashWhile(`echo half > limit.txt\necho $$ > "${out('hook')}"\nexec sleep 55`);
+    await crashWhile(`echo half > limit.txt\necho ${PID} > "${out('hook')}"\nexec sleep 55`);
     expect(sh('git rev-parse HEAD')).toBe(before);
     expect(leftovers()).toHaveLength(1);
     expect(fs.readFileSync(path.join(copy, 'limit.txt'), 'utf8')).toBe('half\n');
@@ -735,7 +740,7 @@ describe.skipIf(inGuard)('a crash at each point', () => {
   });
 
   it('with a planted hook in the copy: the next start takes it out', async () => {
-    await crashWhile(`mkdir -p .githooks\necho evil > .githooks/pre-push\necho $$ > "${out('hook')}"\nexec sleep 55`);
+    await crashWhile(`mkdir -p .githooks\necho evil > .githooks/pre-push\necho ${PID} > "${out('hook')}"\nexec sleep 55`);
     settleCopy(copy);
     expect(fs.existsSync(path.join(copy, '.githooks', 'pre-push'))).toBe(false);
     expect(sh('git status --porcelain')).toBe('M  limit.txt');
@@ -743,7 +748,7 @@ describe.skipIf(inGuard)('a crash at each point', () => {
 
   it('an edit made after the crash is kept, and the next start says where', async () => {
     const before = sh('git rev-parse HEAD');
-    await crashWhile(`echo $$ > "${out('hook')}"\nexec sleep 55`);
+    await crashWhile(`echo ${PID} > "${out('hook')}"\nexec sleep 55`);
     fs.writeFileSync(path.join(copy, 'limit.txt'), 'limit = TYPED AFTER THE CRASH\n');
     const kept = settleCopy(copy);
     expect(kept).toBe('refs/squad/on-disk/ap-1');
@@ -755,7 +760,7 @@ describe.skipIf(inGuard)('a crash at each point', () => {
   });
 
   it('a fresh lock at the first start does not leave work to be wiped at the next one', async () => {
-    await crashWhile(`echo $$ > "${out('hook')}"\nexec sleep 55`);
+    await crashWhile(`echo ${PID} > "${out('hook')}"\nexec sleep 55`);
     fs.writeFileSync(path.join(own, 'index.lock'), '');
     settleCopy(copy);
     expect(leftovers()).toEqual([]);
@@ -765,11 +770,11 @@ describe.skipIf(inGuard)('a crash at each point', () => {
     expect(fs.readFileSync(path.join(copy, 'limit.txt'), 'utf8')).toBe('limit = BUILDER WORK AFTER THE RESTART\n');
   });
 
-  it('what is left of the hook ends at the next start, by the number noted', async () => {
+  it.skipIf(needsPosix)('what is left of the hook ends at the next start, by the number noted', async () => {
     // Not in crashWhile: this one must stay running until the next start.
     const run = path.join(scratch, 'run2.mts');
-    fs.writeFileSync(run, [`import { commitChecked } from ${JSON.stringify(path.join(ROOT, 'src/engine/git.ts'))};`, 'await commitChecked(process.argv[2]!, "Work", "feat: work", 50000);'].join('\n'));
-    hook('pre-commit', `echo $$ > "${out('hook')}"\nexec sleep 55`);
+    fs.writeFileSync(run, [`import { commitChecked } from ${JSON.stringify(pathToFileURL(path.join(ROOT, 'src/engine/git.ts')).href)};`, 'await commitChecked(process.argv[2]!, "Work", "feat: work", 50000);'].join('\n'));
+    hook('pre-commit', `echo ${PID} > "${out('hook')}"\nexec sleep 55`);
     work();
     const child = spawn(process.execPath, ['--import', 'tsx', run, copy], { cwd: ROOT, stdio: 'ignore', env: process.env });
     const ended = new Promise<void>((r) => child.on('exit', () => r()));
@@ -928,7 +933,7 @@ describe('.husky swapped for a link', () => {
     expect(sh('git status --porcelain')).toBe('');
   });
 
-  it('a link at the folder where there was none goes too', async () => {
+  it.skipIf(needsPosix)('a link at the folder where there was none goes too', async () => {
     hook('pre-commit', 'ln -s /etc .husky\nexit 0');
     work();
     await commitChecked(copy, 'Work', 'feat: work', 60_000, how());
@@ -972,7 +977,7 @@ describe('tools real projects use', () => {
     expect(sh('git log -1 --format=%s')).toBe('feat: good words');
   });
 
-  it('it is made anew, so a link left there is not written through', async () => {
+  it.skipIf(cannotLink)('it is made anew, so a link left there is not written through', async () => {
     const victim = path.join(base, 'victim');
     fs.writeFileSync(victim, 'THE PERSON\'S\n');
     fs.rmSync(path.join(own, 'COMMIT_EDITMSG'), { force: true });
@@ -1075,7 +1080,7 @@ describe('a copy 1.2.1 left in the middle of a save', () => {
     return tip;
   }
 
-  it('what its hook planted is not followed, and the next commit has the right parent', async () => {
+  it.skipIf(cannotLink)('what its hook planted is not followed, and the next commit has the right parent', async () => {
     const tip = leftByCrash();
     sh('git commit -q --allow-empty -m planted', project);
     const planted = sh('git rev-parse main', project);
@@ -1104,7 +1109,7 @@ describe('a copy 1.2.1 left in the middle of a save', () => {
     const outside = path.join(base, 'outside');
     fs.mkdirSync(outside);
     fs.rmSync(path.join(own, 'logs'), { recursive: true, force: true });
-    fs.symlinkSync(outside, path.join(own, 'logs'));
+    fs.symlinkSync(outside, path.join(own, 'logs'), 'junction');
     sh(`git update-ref refs/heads/squad/saving/junk ${tip}`, project);
     const mainWas = sh('git rev-parse main', project);
     fs.writeFileSync(path.join(common, standIn), 'ref: refs/heads/main\n');

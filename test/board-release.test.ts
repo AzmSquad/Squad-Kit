@@ -22,8 +22,8 @@ beforeEach(() => {
   project = path.join(tmp, 'app');
   remote = path.join(tmp, 'remote.git');
   fs.mkdirSync(project);
-  sh(`git init -q --bare -b main ${remote}`, tmp);
-  sh(`git init -q -b main && git remote add origin ${remote}`, project);
+  sh(`git init -q --bare -b main "${remote}"`, tmp);
+  sh(`git init -q -b main && git remote add origin "${remote}"`, project);
   fs.writeFileSync(path.join(project, 'package.json'), JSON.stringify({ name: 'app', version: '1.4.2' }, null, 2));
   commit(project, 'start');
   sh('git push -q origin main', project);

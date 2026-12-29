@@ -16,6 +16,7 @@ import {
   type DetectHost,
   type Ran,
 } from '../src/engine/tools/detect.js';
+import { actsOutAMac } from './support/windows-skips.js';
 
 /**
  * Finding each tool and its version. The outputs are real ones, kept from a Mac on 2026-11-10 (Flutter 3.27.3 with Dart
@@ -118,7 +119,7 @@ afterEach(() => {
 });
 
 describe('checking a computer', () => {
-  it("finds this Mac's tools: Flutter from its version file, Xcode, its simulators, CocoaPods and Java", async () => {
+  it.skipIf(actsOutAMac)("finds this Mac's tools: Flutter from its version file, Xcode, its simulators, CocoaPods and Java", async () => {
     const h = mac({
       path: { flutter: '/usr/local/bin/flutter', pod: '/Users/pm/.rvm/bin/pod', java: '/Users/pm/.sdkman/java/bin/java' },
       links: { '/usr/local/bin/flutter': '/Users/pm/Applications/flutter/bin/flutter' },
@@ -147,7 +148,7 @@ describe('checking a computer', () => {
     expect(ran.some((r) => r.startsWith('flutter'))).toBe(false);
   });
 
-  it("CocoaPods from Homebrew says so, so its update steps are Homebrew's", async () => {
+  it.skipIf(actsOutAMac)("CocoaPods from Homebrew says so, so its update steps are Homebrew's", async () => {
     const h = mac({
       path: { pod: '/opt/homebrew/bin/pod' },
       links: { '/opt/homebrew/bin/pod': '/opt/homebrew/Cellar/cocoapods/1.15.2/bin/pod' },
@@ -156,7 +157,7 @@ describe('checking a computer', () => {
     expect((await detectAll(h, home)).tools.cocoapods).toEqual({ state: 'found', version: '1.15.2', where: '/opt/homebrew/bin/pod', managedBy: 'homebrew' });
   });
 
-  it('a Flutter that is here but not on the PATH is not usable yet, and says where it is', async () => {
+  it.skipIf(actsOutAMac)('a Flutter that is here but not on the PATH is not usable yet, and says where it is', async () => {
     const h = mac({ files: { '/Users/pm/Applications/flutter/bin/flutter': '', '/Users/pm/Applications/flutter/bin/cache/flutter.version.json': FLUTTER_JSON } });
     const f = (await detectAll(h, home)).tools.flutter!;
     expect(f.state).toBe('missing');

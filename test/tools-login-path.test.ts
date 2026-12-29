@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { detectAll, type DetectHost } from '../src/engine/tools/detect.js';
 import { PRINT_PATH, loginShell, mergePath, pathBetweenMarks, readLoginPath } from '../src/engine/tools/login-path.js';
+import { actsOutAMac } from './support/windows-skips.js';
 
 /**
  * Check again sees a tool installed while squad-kit runs: the PATH of the person's login shell is read between two
@@ -91,7 +92,7 @@ describe("reading the login shell's PATH", () => {
 });
 
 describe('a check finds a tool installed since squad-kit started', () => {
-  it("adds the login shell's new folders to the PATH the checks and the agents use", async () => {
+  it.skipIf(actsOutAMac)("adds the login shell's new folders to the PATH the checks and the agents use", async () => {
     const env: NodeJS.ProcessEnv = { PATH: '/usr/bin:/bin' };
     const h: DetectHost = {
       system: 'mac',

@@ -6,6 +6,7 @@ import type { BrowserModule } from '../src/modules/browser/types.js';
 import { fakeBrowser, type FakeBrowser } from './fakes/browser.js';
 import { freePort, tinyApp } from './support/tiny-app.js';
 import { savedFiles, textOf } from './support/window.js';
+import { cannotLink } from './support/windows-skips.js';
 
 /**
  * The window's safety, as an independent review asked (2026-11-04): nothing it starts outlives its run, a picture is
@@ -112,7 +113,7 @@ describe('nothing the window starts outlives its run', () => {
 });
 
 describe('a picture is never written through a link', () => {
-  it('a link to nowhere in the proof folder is skipped: the picture gets the next free name, and nothing outside is written', async () => {
+  it.skipIf(cannotLink)('a link to nowhere in the proof folder is skipped: the picture gets the next free name, and nothing outside is written', async () => {
     const outside = path.join(tmp, 'outside');
     fs.mkdirSync(outside);
     fs.mkdirSync(proof, { recursive: true });
@@ -127,7 +128,7 @@ describe('a picture is never written through a link', () => {
     expect(fs.lstatSync(path.join(proof, 'ro-7-after-3.png')).isFile()).toBe(true);
   }, 15_000);
 
-  it('writes only new files, never through a link', () => {
+  it.skipIf(cannotLink)('writes only new files, never through a link', () => {
     const file = path.join(tmp, 'a.png');
     expect(writeNew(file, Buffer.from('one'))).toBe(true);
     expect(writeNew(file, Buffer.from('two'))).toBe(false);
@@ -137,7 +138,7 @@ describe('a picture is never written through a link', () => {
     expect(fs.existsSync(path.join(tmp, 'nowhere.png'))).toBe(false);
   });
 
-  it("the first run's picture replaces a link at its name instead of writing through it", async () => {
+  it.skipIf(cannotLink)("the first run's picture replaces a link at its name instead of writing through it", async () => {
     const app = await tinyApp();
     const { startApp } = await import('../src/engine/checks.js');
     const running = await startApp(tmp, app.start, app.url, 15_000);

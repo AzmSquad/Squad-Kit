@@ -157,10 +157,10 @@ describe('the breakdown in git', () => {
     // The team's main, on the remote, already has the breakdown (a story merged from another computer); this
     // computer's main does not have it yet.
     const remote = path.join(tmp, 'remote.git');
-    sh(`git init -q --bare -b main ${remote}`, tmp);
-    sh(`git remote add origin ${remote} && git push -q origin main`, project);
+    sh(`git init -q --bare -b main "${remote}"`, tmp);
+    sh(`git remote add origin "${remote}" && git push -q origin main`, project);
     const other = path.join(tmp, 'other');
-    sh(`git clone -q ${remote} ${other}`, tmp);
+    sh(`git clone -q "${remote}" "${other}"`, tmp);
     fs.mkdirSync(path.join(other, '.squad', 'requirements', 'BR-1'), { recursive: true });
     fs.writeFileSync(path.join(other, '.squad', 'requirements', 'BR-1', 'breakdown.yaml'), 'id: BR-1\ntitle: As the team merged it\n');
     sh('git add -A && git -c user.name=t -c user.email=t@t commit -qm "S-9 from another computer" && git push -q origin main', other);
