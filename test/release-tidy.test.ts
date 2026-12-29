@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execSync, spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { execFileSync, execSync, spawn } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Hono } from 'hono';
 import { boardPaths, draftRelease, readRelease, readTicket, writeMeta, writeTicket, type BoardPaths } from '../src/board/store.js';
 import type { Ticket } from '../src/board/types.js';
@@ -241,16 +241,18 @@ async function releaseCutAt(marker: string): Promise<void> {
   fs.writeFileSync(
     script,
     [
-      `import { boardPaths } from ${JSON.stringify(path.join(ROOT, 'src/board/store.ts'))};`,
-      `import { releaseVersion } from ${JSON.stringify(path.join(ROOT, 'src/board/actions.ts'))};`,
+      `import { boardPaths } from ${JSON.stringify(pathToFileURL(path.join(ROOT, 'src/board/store.ts')).href)};`,
+      `import { releaseVersion } from ${JSON.stringify(pathToFileURL(path.join(ROOT, 'src/board/actions.ts')).href)};`,
       'await releaseVersion(boardPaths(process.argv[2]!));',
     ].join('\n'),
   );
   const child = spawn(process.execPath, ['--import', 'tsx', script, bp.squadDir], { cwd: ROOT, detached: true, stdio: 'ignore', env: process.env });
   const ended = new Promise<void>((resolve) => child.on('exit', () => resolve()));
-  for (let i = 0; i < 400 && !fs.existsSync(marker); i += 1) await new Promise((r) => setTimeout(r, 50));
+  for (let i = 0; i < 1200 && !fs.existsSync(marker); i += 1) await new Promise((r) => setTimeout(r, 50));
   expect(fs.existsSync(marker), 'the release reached the hook').toBe(true);
-  process.kill(-child.pid!, 'SIGKILL');
+  // Windows has no process groups: the tree goes, by the number of the one at its top.
+  if (process.platform === 'win32') execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+  else process.kill(-child.pid!, 'SIGKILL');
   await ended;
 }
 
@@ -288,7 +290,7 @@ describe('a release cut off by a restart', () => {
     expect(again.status).toBe('released');
     expect(sh('git rev-parse main', remote)).toBe(sh('git rev-parse "v1.5.0^{commit}"', project));
     expect(sh('git tag', remote)).toBe('v1.5.0');
-  }, 60_000);
+  }, 150_000);
 
   it('cut off after main reached the remote: finished on the next start, the tag pushed and main moved here', async () => {
     accepted('AP-1', 'one.txt', 'one\n');
@@ -316,14 +318,14 @@ describe('a release cut off by a restart', () => {
     expect(sh('git branch --list "release/*"', project)).toBe('');
     // Nothing to do on a second start.
     expect(await resumeCutRelease(bp)).toBeNull();
-  }, 60_000);
+  }, 150_000);
 
   it('a release that goes out in one go leaves no journal behind', async () => {
     accepted('AP-1', 'one.txt', 'one\n');
     await actions.releaseVersion(bp);
     expect(readJournal(bp)).toBeNull();
     expect(sh('git branch --list "release/*"', project)).toBe('');
-  }, 60_000);
+  }, 150_000);
 });
 
 describe('terminal commands', () => {
@@ -352,5 +354,5 @@ describe('terminal commands', () => {
       chooseProject(null);
       for (const q of quiet) q.mockRestore();
     }
-  }, 60_000);
+  }, 150_000);
 });

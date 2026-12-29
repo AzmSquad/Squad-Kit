@@ -88,5 +88,6 @@ describe('the sample squad builds a breakdown by itself', () => {
     await play(() => !readBreakdownState(bp, 'BR-1').build?.on);
     expect([...states().values()].every((p) => p.state === 'merged')).toBe(true);
     expect(readBreakdownState(bp, 'BR-1').activity[0]).toMatchObject({ who: 'squad', text: 'All 20 stories are merged. Send the release out from Releases.' });
-  }, 120_000);
+    // The whole squad with real git: two minutes on Windows, where each git takes longer to start.
+  }, 300_000);
 });

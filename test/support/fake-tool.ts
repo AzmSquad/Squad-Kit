@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -52,7 +52,17 @@ export function whereIs(name: string): string {
 }
 
 /** The number of the program sh just started with `&`. Git's sh on Windows counts its own: the system's is in its /proc. */
-export const LAST_PID = WINDOWS ? '$(cat /proc/$!/winpid)' : '$!';
+export const LAST_PID = WINDOWS ? '$(sleep 0.5; cat /proc/$!/winpid)' : '$!';
+
+/** A hook that says its process number, then waits. In Git's sh on Windows a program taken over by exec gets a new number: there it waits beside. */
+export const hangingHook = (file: string, seconds: number) =>
+  WINDOWS ? `sleep ${seconds} &\necho ${LAST_PID} > "${file}"\nwait $!` : `echo $$ > "${file}"\nexec sleep ${seconds}`;
+
+/** What this process runs, as `ps` says it. */
+export function commandOf(pid: number): string {
+  const [cmd, args] = WINDOWS ? ['tasklist', ['/fi', `PID eq ${pid}`, '/nh']] : ['ps', ['-o', 'command=', '-p', String(pid)]];
+  return spawnSync(cmd as string, args as string[], { encoding: 'utf8' }).stdout;
+}
 
 /** The sh that comes with Git for Windows; /bin/sh everywhere else. */
 export function shPath(): string {

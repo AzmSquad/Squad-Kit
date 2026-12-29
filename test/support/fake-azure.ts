@@ -42,7 +42,7 @@ case "$1 $2" in
     for a in "$@"; do if [ "$prev" = "--tenant" ]; then TENANT="$a"; fi; prev="$a"; done
     if [ -f "$D/silent" ]; then sleep 10; exit 1; fi
     echo "To sign in, use a web browser to open the page https://login.microsoft.com/device and enter the code GZ3SDVTBE to authenticate." >&2
-    sh -c 'echo $$ > "$1/inner.pid"; i=0; while [ ! -f "$1/approve" ]; do sleep 0.05; i=$((i+1)); if [ $i -gt 600 ]; then exit 1; fi; done' inner "$D"
+    sh -c 'echo ${process.platform === 'win32' ? '$(cat /proc/$$/winpid)' : '$$'} > "$1/inner.pid"; i=0; while [ ! -f "$1/approve" ]; do sleep 0.05; i=$((i+1)); if [ $i -gt 600 ]; then exit 1; fi; done' inner "$D"
     if [ $? -ne 0 ]; then echo "ERROR: The code expired." >&2; exit 1; fi
     if [ -f "$D/decline" ]; then echo "ERROR: AADSTS70016: The person declined the sign-in." >&2; exit 1; fi
     printf '\\357\\273\\277{"installationId": "x", "subscriptions": [{"id": "%s", "name": "N/A(tenant level account)", "state": "Enabled", "user": {"name": "sara@contoso.com", "type": "user"}, "isDefault": true, "tenantId": "%s", "environmentName": "AzureCloud"}]}' "\${TENANT:-$TENANT_HOME}" "\${TENANT:-$TENANT_HOME}" > "$P"

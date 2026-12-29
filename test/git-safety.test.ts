@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { LAST_PID, commandOf, hangingHook } from './support/fake-tool.js';
 import { execSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
 
 import { inGuard } from './support/in-guard.js';
@@ -300,7 +301,11 @@ describe('finding 2: a command in the guard cannot repoint git, and git starts n
   it('a Builder step that rewrites the .git link gets it put back first, and stops', async () => {
     const dir = ticket('AP-1', { stage: 'implement', sessions: { build: 's' } });
     const was = fs.readFileSync(path.join(dir, '.git'), 'utf8');
-    work = (cwd) => fs.writeFileSync(path.join(cwd, '.git'), `gitdir: ${tmp}/fake\n`);
+    // git hides this file on Windows, and a hidden one cannot be written over there: it is made again.
+    work = (cwd) => {
+      fs.rmSync(path.join(cwd, '.git'));
+      fs.writeFileSync(path.join(cwd, '.git'), `gitdir: ${tmp}/fake\n`);
+    };
     await expect((new LiveSquad(bp) as unknown as { runBuilder(id: string, prompt: string, resume: boolean, step?: string): Promise<void> }).runBuilder('AP-1', 'do it', true, 'build')).rejects.toThrow(/squad-kit stopped it/);
     expect(fs.readFileSync(path.join(dir, '.git'), 'utf8')).toBe(was);
     expect(sh('git rev-parse --abbrev-ref HEAD', dir)).toBe('squad/ap-1');
@@ -573,7 +578,7 @@ describe('finding 7: a hook never holds up the app, and ends with all it started
   it('a Stop ends it there too, with its children, and nothing is saved on the real branch', async () => {
     const dir = ticket('AP-1');
     const tip = sh('git rev-parse squad/ap-1', project);
-    hook('pre-commit', `sleep 30 &\necho $! > "${tmp}/pid"\nwait`);
+    hook('pre-commit', `sleep 30 &\necho ${LAST_PID} > "${tmp}/pid"\nwait`);
     const stop = new AbortController();
     const saving = commitAll(dir, 'Work so far', 'chore: work so far', { ...(guardSupport().on ? { guard: guardOf(dir) } : {}), signal: stop.signal });
     await until(() => exists(path.join(tmp, 'pid')));
@@ -595,7 +600,7 @@ describe('finding 7: a hook never holds up the app, and ends with all it started
   it('at its limit, in the guard, the same', async () => {
     const dir = ticket('AP-1');
     stageAll(dir);
-    hook('pre-commit', `sleep 30 &\necho $! > "${tmp}/pid"\nwait`);
+    hook('pre-commit', `sleep 30 &\necho ${LAST_PID} > "${tmp}/pid"\nwait`);
     await expect(commitChecked(dir, 'm', 'chore: m', 800, guardSupport().on ? { guard: guardOf(dir) } : {})).rejects.toMatchObject({ timedOut: true });
     const pid = Number(fs.readFileSync(path.join(tmp, 'pid'), 'utf8'));
     await until(() => {
@@ -621,9 +626,9 @@ describe.skipIf(inGuard)('finding 8: a crash while the hooks look at the whole c
     sh('git -c core.hooksPath=/dev/null push -q origin squad/ap-1', dir);
     const tip = sh('git rev-parse HEAD', dir);
     const base = sh('git rev-parse main', project);
-    hook('pre-commit', `echo $$ > "${tmp}/hook"\nexec sleep 120`);
+    hook('pre-commit', hangingHook(path.join(tmp, 'hook'), 120));
     const run = path.join(tmp, 'whole.mts');
-    fs.writeFileSync(run, [`import { commitChecked } from ${JSON.stringify(path.join(ROOT, 'src/engine/git.ts'))};`, 'await commitChecked(process.argv[2]!, "Whole", "feat: whole", 110000, { from: process.argv[3]! });'].join('\n'));
+    fs.writeFileSync(run, [`import { commitChecked } from ${JSON.stringify(pathToFileURL(path.join(ROOT, 'src/engine/git.ts')).href)};`, 'await commitChecked(process.argv[2]!, "Whole", "feat: whole", 110000, { from: process.argv[3]! });'].join('\n'));
     const child = spawn(process.execPath, ['--import', 'tsx', run, dir, base], { cwd: ROOT, stdio: 'ignore', env: process.env });
     const ended = new Promise<void>((r) => child.on('exit', () => r()));
     await until(() => exists(path.join(tmp, 'hook')));
@@ -631,7 +636,7 @@ describe.skipIf(inGuard)('finding 8: a crash while the hooks look at the whole c
     await ended;
     const hookPid = Number(fs.readFileSync(path.join(tmp, 'hook'), 'utf8'));
     // It writes its number just before it becomes the sleep: on a slow computer, a look can fall in between.
-    await until(() => sh(`ps -o command= -p ${hookPid}`, tmp).includes('sleep 120'));
+    await until(() => commandOf(hookPid).includes('sleep'));
     process.kill(hookPid, 'SIGKILL');
     // The real branch is where it was, whatever the copy's HEAD says.
     expect(sh('git rev-parse squad/ap-1', project)).toBe(tip);

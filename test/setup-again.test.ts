@@ -49,7 +49,7 @@ describe('Try again after a setup Docker refused', () => {
       speed: 1,
       map: [],
       lessons: [],
-      commands: { setup: `test -f ${allowed} && echo ran >> ${ran} || { echo docker refused; exit 1; }` },
+      commands: { setup: `test -f "${allowed}" && echo ran >> "${ran}" || { echo docker refused; exit 1; }` },
       git: { base: 'main', remote: '' },
       scan: { status: 'done', empty: false },
     });

@@ -63,7 +63,7 @@ describe('conversations in ACP format', () => {
       { content: 'Sign-up form', priority: 'medium', status: 'in_progress' },
       { content: 'Tests', priority: 'medium', status: 'pending' },
     ]);
-    expect(edit).toMatchObject({ toolCallId: 't2', kind: 'edit', title: 'Editing src/app.ts', locations: [{ path: `${work}/src/app.ts` }] });
+    expect(edit).toMatchObject({ toolCallId: 't2', kind: 'edit', title: `Editing ${path.join('src', 'app.ts')}`, locations: [{ path: `${work}/src/app.ts` }] });
     expect(edit.content).toEqual([{ type: 'diff', path: `${work}/src/app.ts`, oldText: 'a = 1', newText: 'a = 2' }]);
     expect(editDone).toMatchObject({ toolCallId: 't2', status: 'completed' });
     expect(bash).toMatchObject({ kind: 'execute', rawInput: { command: 'npx playwright screenshot http://localhost:3000 shots/home.png' } });

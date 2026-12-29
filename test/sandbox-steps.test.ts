@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { noGuardHere } from './support/windows-skips.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -259,7 +260,7 @@ describe('the sandbox', () => {
     expect(activity()).not.toContain(expect.stringContaining('blocked'));
   });
 
-  it('says on the ticket in plain words what it refused, each thing once', async () => {
+  it.skipIf(noGuardHere)('says on the ticket in plain words what it refused, each thing once', async () => {
     h.run = (opts) => {
       for (let i = 0; i < 3; i += 1) opts.onBlocked?.({ kind: 'host', target: 'example.com' });
       opts.onBlocked?.({ kind: 'read', target: path.join(os.homedir(), '.ssh', 'id_rsa') });

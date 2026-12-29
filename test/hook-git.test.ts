@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { LAST_PID, commandOf, hangingHook } from './support/fake-tool.js';
 import { execSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -282,7 +283,7 @@ describe('a hook sees a real repo', () => {
     expect(said('branch').trim().split('\n')).toEqual(['squad/ap-2', 'refs/heads/squad/ap-2']);
     const [gitDir, commonDir, top] = said('where').trim().split('\n');
     expect(gitDir).toBe(commonDir);
-    expect(gitDir!.startsWith(`${gitsWay(fs.realpathSync(path.join(squadHome(), 'hook-git')))}/`)).toBe(true);
+    expect(gitsWay(gitDir!).startsWith(`${gitsWay(fs.realpathSync(path.join(squadHome(), 'hook-git')))}/`)).toBe(true);
     expect(top).toBe(gitsWay(fs.realpathSync(copy)));
     expect(said('name').trim()).toBe('Momen Y');
     expect(said('refs').trim().split('\n')).toEqual([tip, tip, tip, tip]);
@@ -302,10 +303,13 @@ describe('a hook sees a real repo', () => {
     copy = addWorktree(project, 'AP-2', 'main').dir;
     work();
     await commitChecked(copy, 'Work', 'feat: work', 60_000, how());
-    expect(said('zero').trim()).toBe(path.join(fs.realpathSync(copy), '.githooks', 'pre-commit'));
-    expect(said('pwd').trim()).toBe(fs.realpathSync(copy));
+    // Git's sh on Windows writes C:/ as /c/.
+    const top = gitsWay(fs.realpathSync(copy));
+    const shTop = process.platform === 'win32' ? top.replace(/^(\w):/, (_, d: string) => `/${d.toLowerCase()}`) : top;
+    expect(gitsWay(said('zero').trim())).toBe(`${top}/.githooks/pre-commit`);
+    expect(said('pwd').trim()).toBe(shTop);
     expect(said('prefix').trim()).toBe('sub/');
-    expect(said('cleared').trim().split('\n')).toEqual(['../', fs.realpathSync(copy)]);
+    expect(said('cleared').trim().split('\n')).toEqual(['../', top]);
     expect(sh('git log -1 --format=%s')).toBe('Work');
   });
 
@@ -720,15 +724,15 @@ describe.skipIf(inGuard)('a crash at each point', () => {
     await ended;
     const hookPid = Number(said('hook').trim());
     // It writes its number just before it becomes the sleep: on a slow computer, a look can fall in between.
-    for (let i = 0; i < 100 && !sh(`ps -o command= -p ${hookPid}`, scratch).includes('sleep 55'); i += 1) await new Promise((r) => setTimeout(r, 50));
-    expect(sh(`ps -o command= -p ${hookPid}`, scratch)).toContain('sleep 55');
+    for (let i = 0; i < 100 && !commandOf(hookPid).includes('sleep'); i += 1) await new Promise((r) => setTimeout(r, 50));
+    expect(commandOf(hookPid)).toContain(process.platform === 'win32' ? 'sleep.exe' : 'sleep 55');
     process.kill(hookPid, 'SIGKILL');
     return ended;
   }
 
   it('in the hooks, with the files half-changed: branch not moved, and the next start puts all of it right', async () => {
     const before = sh('git rev-parse HEAD');
-    await crashWhile(`echo half > limit.txt\necho ${PID} > "${out('hook')}"\nexec sleep 55`);
+    await crashWhile(`echo half > limit.txt\n${hangingHook(out('hook'), 55)}`);
     expect(sh('git rev-parse HEAD')).toBe(before);
     expect(leftovers()).toHaveLength(1);
     expect(fs.readFileSync(path.join(copy, 'limit.txt'), 'utf8')).toBe('half\n');
@@ -740,7 +744,7 @@ describe.skipIf(inGuard)('a crash at each point', () => {
   });
 
   it('with a planted hook in the copy: the next start takes it out', async () => {
-    await crashWhile(`mkdir -p .githooks\necho evil > .githooks/pre-push\necho ${PID} > "${out('hook')}"\nexec sleep 55`);
+    await crashWhile(`mkdir -p .githooks\necho evil > .githooks/pre-push\n${hangingHook(out('hook'), 55)}`);
     settleCopy(copy);
     expect(fs.existsSync(path.join(copy, '.githooks', 'pre-push'))).toBe(false);
     expect(sh('git status --porcelain')).toBe('M  limit.txt');
@@ -748,7 +752,7 @@ describe.skipIf(inGuard)('a crash at each point', () => {
 
   it('an edit made after the crash is kept, and the next start says where', async () => {
     const before = sh('git rev-parse HEAD');
-    await crashWhile(`echo ${PID} > "${out('hook')}"\nexec sleep 55`);
+    await crashWhile(hangingHook(out('hook'), 55));
     fs.writeFileSync(path.join(copy, 'limit.txt'), 'limit = TYPED AFTER THE CRASH\n');
     const kept = settleCopy(copy);
     expect(kept).toBe('refs/squad/on-disk/ap-1');
@@ -760,7 +764,7 @@ describe.skipIf(inGuard)('a crash at each point', () => {
   });
 
   it('a fresh lock at the first start does not leave work to be wiped at the next one', async () => {
-    await crashWhile(`echo ${PID} > "${out('hook')}"\nexec sleep 55`);
+    await crashWhile(hangingHook(out('hook'), 55));
     fs.writeFileSync(path.join(own, 'index.lock'), '');
     settleCopy(copy);
     expect(leftovers()).toEqual([]);
@@ -829,7 +833,7 @@ describe('signing', () => {
   it('only the real commit is signed, and it is, with a setting that is the person\'s own for all their repos', async () => {
     const gpg = fakeGpg(SIGNS);
     const settings = path.join(scratch, 'gitconfig');
-    fs.writeFileSync(settings, `[user]\n\tname = Momen\n\temail = momen@example.com\n[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = ${gpg}\n`);
+    fs.writeFileSync(settings, `[user]\n\tname = Momen\n\temail = momen@example.com\n[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = ${gitsWay(gpg)}\n`);
     const was = process.env.GIT_CONFIG_GLOBAL;
     process.env.GIT_CONFIG_GLOBAL = settings;
     try {
@@ -889,7 +893,7 @@ describe.skipIf(inGuard)('what a hook leaves running', () => {
   const alive = (pid: number) => spawnSync('ps', ['-o', 'pid=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim() !== '';
 
   it('its process group ends when the commit does', async () => {
-    hook('pre-commit', `nohup sleep 40 >/dev/null 2>&1 &\necho $! > "${out('pid')}"\nexit 0`);
+    hook('pre-commit', `nohup sleep 40 >/dev/null 2>&1 &\necho ${LAST_PID} > "${out('pid')}"\nexit 0`);
     work();
     await commitChecked(copy, 'Work', 'feat: work', 60_000, how());
     for (let i = 0; i < 100 && alive(Number(said('pid'))); i += 1) await new Promise((r) => setTimeout(r, 50));

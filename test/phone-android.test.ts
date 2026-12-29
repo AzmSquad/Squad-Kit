@@ -163,6 +163,11 @@ describe('which phone', () => {
 describe('Android builds', () => {
   let ran: { cmd: string; args: string[]; cwd: string; env: NodeJS.ProcessEnv }[];
 
+  /** Gradle's start scripts, both, as a real project has them. */
+  function gradlew(dir: string): void {
+    for (const f of ['gradlew', 'gradlew.bat']) fs.writeFileSync(path.join(dir, f), '#!/bin/sh\n');
+  }
+
   /** A copy under git like a story's: a Flutter app with its android folder. */
   function flutterCopy(): string {
     const dir = path.join(tmp, 'copy');
@@ -171,7 +176,7 @@ describe('Android builds', () => {
     fs.writeFileSync(path.join(dir, 'pubspec.yaml'), 'name: app\ndependencies:\n  flutter:\n    sdk: flutter\n');
     fs.writeFileSync(path.join(dir, 'pubspec.lock'), 'packages: {}\n');
     fs.writeFileSync(path.join(dir, 'analysis_options.yaml'), 'include: package:flutter_lints/flutter.yaml\n');
-    fs.writeFileSync(path.join(dir, 'android', 'gradlew'), '#!/bin/sh\n');
+    gradlew(path.join(dir, 'android'));
     fs.writeFileSync(path.join(dir, 'lib', 'main.dart'), 'void main() {}\n');
     fs.writeFileSync(path.join(dir, '.gitignore'), '/build/\n');
     git(dir, 'init', '-q');
@@ -182,7 +187,7 @@ describe('Android builds', () => {
 
   /** A made-up build: Flutter's makes the APK and, like the real one, rewrites the lock and the analysis options. */
   const fake: BuildRun = async (cmd, args, o) => {
-    ran.push({ cmd: path.basename(cmd), args, cwd: o.cwd, env: o.env });
+    ran.push({ cmd: path.basename(cmd, '.bat'), args, cwd: o.cwd, env: o.env });
     if (cmd === 'flutter') {
       fs.mkdirSync(path.join(o.cwd, 'build', 'app', 'outputs', 'flutter-apk'), { recursive: true });
       fs.writeFileSync(path.join(o.cwd, 'build', 'app', 'outputs', 'flutter-apk', 'app-debug.apk'), 'apk');
@@ -193,7 +198,7 @@ describe('Android builds', () => {
     if (cmd === 'npx') {
       // Expo makes the folder, and changes the app's own scripts on the way.
       fs.mkdirSync(path.join(o.cwd, 'android', 'app'), { recursive: true });
-      fs.writeFileSync(path.join(o.cwd, 'android', 'gradlew'), '#!/bin/sh\n');
+      gradlew(path.join(o.cwd, 'android'));
       fs.writeFileSync(path.join(o.cwd, 'android', 'app', 'build.gradle'), 'apply plugin: "com.android.application"\n');
       fs.writeFileSync(path.join(o.cwd, 'package.json'), JSON.stringify({ dependencies: { expo: '54', 'react-native': '0.81' }, scripts: { android: 'expo run:android' } }));
     }
@@ -252,7 +257,7 @@ describe('Android builds', () => {
     expect(build.androidPlan(rn, 'react-native', 'win32')?.steps[0]!.cmd).toBe(path.join(rn, 'android', 'gradlew.bat'));
     const native = path.join(tmp, 'native');
     fs.mkdirSync(path.join(native, 'app'), { recursive: true });
-    fs.writeFileSync(path.join(native, 'gradlew'), '');
+    gradlew(native);
     await build.buildForPhone(native, 'android', { system: 'android', home });
     expect(ran.map((r) => `${r.cmd} ${r.args.join(' ')}`)).toEqual(['gradlew assembleDebug', 'gradlew --stop']);
     expect(build.lastBuild(native, 'android')?.app).toBe(path.join(native, 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk'));

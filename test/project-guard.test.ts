@@ -99,12 +99,12 @@ describe('the Seatbelt profile', () => {
   });
 
   it('reads ~ as the home folder in what an engineer allowed, wherever it was saved from', () => {
-    expect(allowPath('~/shared', '/Users/sara')).toBe('/Users/sara/shared');
-    expect(allowPath('~', '/Users/sara')).toBe('/Users/sara');
-    expect(allowPath(' /opt/data ', '/Users/sara')).toBe('/opt/data');
+    expect(allowPath('~/shared', '/Users/sara')).toBe(path.resolve('/Users/sara/shared'));
+    expect(allowPath('~', '/Users/sara')).toBe(path.resolve('/Users/sara'));
+    expect(allowPath(' /opt/data ', '/Users/sara')).toBe(path.resolve('/opt/data'));
     const text = profileText(guard({ allowRead: ['~/shared-xyz'], allowWrite: ['~/shared-xyz'] }));
     expect(text).not.toContain('~/shared-xyz');
-    expect(text).toContain(`(allow file-read* (subpath "${allowPath('~/shared-xyz', home)}"))`);
+    expect(text).toContain(`(allow file-read* (subpath ${JSON.stringify(allowPath('~/shared-xyz', home))}))`);
     expect(bubblewrapArgs(guard({ allowWrite: ['~/shared-xyz'] }), 'true').join(' ')).not.toContain('~/shared-xyz');
   });
 });

@@ -175,7 +175,7 @@ describe('Connections: GitHub sign-in through its own tool', () => {
 
   it('gh is not on this computer: the row says so with the steps and no Sign in, and a sign-in from the terminal says to install it first', async () => {
     const bp = project();
-    fs.rmSync(path.join(bin, 'gh'));
+    for (const f of ['gh', 'gh.exe']) fs.rmSync(path.join(bin, f), { force: true });
     process.env.PATH = pathWithoutTools(bin);
     forgetGhConnect();
     const row = (await connectionsOf(bp)).rows[0]!;

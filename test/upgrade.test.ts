@@ -192,7 +192,7 @@ describe('detectPackageManager', () => {
 
   it('detects pnpm from install path when no user-agent', () => {
     delete process.env.npm_config_user_agent;
-    const root = `/Users/me/Library/pnpm/global/5/node_modules/squad-kit`;
+    const root = path.normalize('/Users/me/Library/pnpm/global/5/node_modules/squad-kit');
     expect(detectPackageManager(root).pm).toBe('pnpm');
   });
 

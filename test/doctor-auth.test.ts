@@ -266,6 +266,13 @@ describe('doctor — api-key workspace', () => {
     }
     const fixture = JSON.parse(fs.readFileSync(FIXTURE_PATH, 'utf8')) as DoctorFixture;
 
+    // Windows has no file permissions to look at: that one row says so.
+    if (process.platform === 'win32') {
+      const at = checks.findIndex((c) => c.id === 'secrets-perms');
+      expect(checks[at]).toMatchObject({ status: 'skip', detail: 'Windows' });
+      checks[at] = fixture.current.find((c) => c.id === 'secrets-perms')!;
+    }
+
     // Drift in any row — new detail text, changed hint, reordered checks — fails here.
     expect(checks).toEqual(fixture.current);
 

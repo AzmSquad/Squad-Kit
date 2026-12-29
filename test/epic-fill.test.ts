@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import path from 'node:path';
 import fs from 'node:fs';
 import { allKeys, allStories, findItem, readBreakdown, readBreakdownState } from '../src/board/requirements.js';
 import { answerBreakdown, approveBreakdown, redoItem } from '../src/board/requirements-actions.js';
@@ -54,7 +55,7 @@ describe('the read of a run from the tracker', () => {
     expect(asks).toHaveLength(1);
     expect(asks[0]!.prompt).toContain('build a whole epic or\nfeature from their tracker');
     expect(asks[0]!.prompt).toContain('you add no story, split none and join');
-    expect(asks[0]!.prompt).toContain('text/part-01.md');
+    expect(asks[0]!.prompt).toContain(path.join('text', 'part-01.md'));
     const after = readBreakdown(e.bp, b.id)!;
     expect(after.status).toBe('questions');
     expect(after.questions[0]).toMatchObject({ id: 'q1', kind: 'gap', text: 'Who may hold a room?' });

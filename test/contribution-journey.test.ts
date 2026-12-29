@@ -220,7 +220,7 @@ describe('the journey of a contribution', () => {
     undo.push(fakeGh('ready'));
     const bp = clone('https://github.com/AzmSquad/squad-kit.git');
     // The copy GitHub makes is reached in the same folder too: nothing goes to the real GitHub.
-    sh(`git config --add url.${path.join(tmp, 'remote.git')}.insteadOf https://github.com/sara/squad-kit.git && git config --add url.${path.join(tmp, 'remote.git')}.pushInsteadOf https://github.com/sara/squad-kit.git`, project);
+    sh(`git config --add "url.${path.join(tmp, 'remote.git')}.insteadOf" https://github.com/sara/squad-kit.git && git config --add "url.${path.join(tmp, 'remote.git')}.pushInsteadOf" https://github.com/sara/squad-kit.git`, project);
     github();
     const r = await setUpForMe(bp);
     expect(r.line).toBe(
@@ -237,7 +237,7 @@ describe('the journey of a contribution', () => {
   it('Do both for me: the copy is made but GitHub refuses the sync: the copy is said, with the reason, never hidden', async () => {
     undo.push(fakeGh('ready'));
     const bp = clone('https://github.com/AzmSquad/squad-kit.git');
-    sh(`git config --add url.${path.join(tmp, 'remote.git')}.insteadOf https://github.com/sara/squad-kit.git && git config --add url.${path.join(tmp, 'remote.git')}.pushInsteadOf https://github.com/sara/squad-kit.git`, project);
+    sh(`git config --add "url.${path.join(tmp, 'remote.git')}.insteadOf" https://github.com/sara/squad-kit.git && git config --add "url.${path.join(tmp, 'remote.git')}.pushInsteadOf" https://github.com/sara/squad-kit.git`, project);
     github({ behind: 3, syncRefused: true });
     const r = await setUpForMe(bp);
     expect(r.line).toMatch(/^Made your own copy, sara\/squad-kit\. origin is your copy now, and upstream is AzmSquad\/squad-kit\. It was not brought up to date: GitHub could not bring main of your copy up to date/);

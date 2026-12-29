@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import process from 'node:process';
+import { CMD } from './support/fake-tool.js';
 import { fetchReleaseNotes, githubRepo, isMajorBump, notesFromMarkdown, runInstall, upgradePlan, whyInstallFailed } from '../src/core/update.js';
 
 /** The parts `squad upgrade` and the Update button share. Nothing here reaches npm or GitHub: fetch is a fake. */
@@ -65,7 +69,7 @@ describe('the install command', () => {
     delete process.env.npm_config_user_agent;
     try {
       expect(upgradePlan({ name: 'squad-kit', root: '/usr/local/lib/node_modules/squad-kit' }, '1.0.2').text).toBe('npm install -g squad-kit@1.0.2');
-      expect(upgradePlan({ name: 'squad-kit', root: '/Users/me/Library/pnpm/global/5/node_modules/squad-kit' }).text).toBe('pnpm add -g squad-kit@latest');
+      expect(upgradePlan({ name: 'squad-kit', root: path.normalize('/Users/me/Library/pnpm/global/5/node_modules/squad-kit') }).text).toBe('pnpm add -g squad-kit@latest');
     } finally {
       if (before !== undefined) process.env.npm_config_user_agent = before;
     }
@@ -78,22 +82,39 @@ describe('the install command', () => {
 });
 
 describe('running the install', () => {
-  const node = process.execPath;
+  // squad-kit runs npm by its name, and on Windows in the real cmd.exe, which reads the words as they are: a script goes in a file.
+  const windows = process.platform === 'win32';
+  const node = windows ? 'node' : process.execPath;
+  let scripts: string;
+  const script = (text: string) => {
+    const file = path.join(scripts, `${fs.readdirSync(scripts).length}.cjs`);
+    fs.writeFileSync(file, text);
+    return [windows ? `"${file}"` : file];
+  };
+  const shell = process.env.COMSPEC;
+  beforeEach(() => {
+    scripts = fs.mkdtempSync(path.join(os.tmpdir(), 'squad-install-'));
+    if (windows) process.env.COMSPEC = CMD;
+  });
+  afterEach(() => {
+    if (windows) process.env.COMSPEC = shell;
+    fs.rmSync(scripts, { recursive: true, force: true });
+  });
 
   it('keeps what it printed and its exit code', async () => {
-    const ok = await runInstall(node, ['-e', 'console.log("added 1 package"); console.error("a warning")']);
+    const ok = await runInstall(node, script('console.log("added 1 package"); console.error("a warning")'));
     expect(ok).toMatchObject({ ok: true, code: 0, timedOut: false });
     expect(ok.output).toContain('added 1 package');
     expect(ok.output).toContain('a warning');
 
-    const denied = await runInstall(node, ['-e', 'console.error("npm ERR! code EACCES\\nnpm ERR! permission denied, mkdir /usr/local/lib"); process.exit(243)']);
+    const denied = await runInstall(node, script('console.error("npm ERR! code EACCES\\nnpm ERR! permission denied, mkdir /usr/local/lib"); process.exit(243)'));
     expect(denied).toMatchObject({ ok: false, code: 243 });
     expect(whyInstallFailed(denied, 'npm')).toEqual({ reason: 'This computer needs your permission to install.', permission: true });
   });
 
   it('stops an install past its limit, children too', async () => {
     const started = Date.now();
-    const slow = await runInstall(node, ['-e', 'require("child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "inherit" }); setTimeout(() => {}, 60000)'], { timeoutMs: 300 });
+    const slow = await runInstall(node, script('require("child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "inherit" }); setTimeout(() => {}, 60000)'), { timeoutMs: 300 });
     expect(slow).toMatchObject({ ok: false, timedOut: true });
     expect(Date.now() - started).toBeLessThan(8000);
     expect(whyInstallFailed(slow, 'npm').reason).toContain('longer than 5 minutes');

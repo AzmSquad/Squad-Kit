@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { pathToFileURL } from 'node:url';
 import { execFileSync, spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
@@ -178,8 +179,8 @@ describe('the last net under the app', () => {
     const script = path.join(tmp, 'pipe.mts');
     fs.writeFileSync(
       script,
-      `import { installCrashNet } from ${JSON.stringify(path.resolve('src/core/crash-net.ts'))};
-       import { log, printErrors } from ${JSON.stringify(path.resolve('src/core/app-log.ts'))};
+      `import { installCrashNet } from ${JSON.stringify(pathToFileURL('src/core/crash-net.ts').href)};
+       import { log, printErrors } from ${JSON.stringify(pathToFileURL('src/core/app-log.ts').href)};
        printErrors(true);
        let said = 0;
        installCrashNet(process, (t) => { said += 1; log.error(t); });

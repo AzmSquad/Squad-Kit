@@ -87,7 +87,7 @@ beforeAll(() => {
   fs.mkdirSync(bin);
   fakeTool(bin, 'claude', CLAUDE);
   // The bridge from the source, as `squad mcp-bridge` runs it once built.
-  fs.writeFileSync(path.join(dir, 'bridge.mts'), `import { runMcpBridge } from ${JSON.stringify(path.join(ROOT, 'src/commands/mcp-bridge.ts'))};\nawait runMcpBridge();\n`);
+  fs.writeFileSync(path.join(dir, 'bridge.mts'), `import { runMcpBridge } from ${JSON.stringify(pathToFileURL(path.join(ROOT, 'src/commands/mcp-bridge.ts')).href)};\nawait runMcpBridge();\n`);
 });
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 

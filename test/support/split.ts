@@ -18,7 +18,7 @@ export const PAYMENT_PARTS = [
 
 /** A long business text with no requirement numbers (test/fixtures/size). */
 export function businessPaste(): string {
-  return fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'size', 'business-paste.md'), 'utf8');
+  return fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'size', 'business-paste.md'), 'utf8').replace(/\r\n/g, '\n');
 }
 
 /** A requirements document in the usual shape: numbered sections, requirement numbers and "shall" lines. */

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LAST_PID } from './support/fake-tool.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -313,7 +314,7 @@ describe('the update itself', () => {
     const sdk = path.join(tmp, 'flutter');
     const pidFile = path.join(tmp, 'left.pid');
     fs.mkdirSync(path.join(sdk, 'bin'), { recursive: true });
-    fs.writeFileSync(path.join(sdk, 'bin', 'flutter'), `#!/bin/sh\necho "Upgrading Flutter to 9.9.9 from 1.0.0"\nsleep 60 &\necho $! > "${pidFile}"\necho "Flutter 9.9.9 • channel stable"\nexit 0\n`, { mode: 0o755 });
+    fs.writeFileSync(path.join(sdk, 'bin', 'flutter'), `#!/bin/sh\necho "Upgrading Flutter to 9.9.9 from 1.0.0"\nsleep 60 &\necho ${LAST_PID} > "${pidFile}"\necho "Flutter 9.9.9 • channel stable"\nexit 0\n`, { mode: 0o755 });
     const t0 = Date.now();
     await updateTool('flutter', sdk, { system: 'mac', version: versions('1.0.0', '9.9.9') });
     expect(Date.now() - t0).toBeLessThan(LET_GO_MS + 3000);

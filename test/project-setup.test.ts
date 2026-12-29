@@ -95,7 +95,7 @@ describe('starting squad-kit in a project', () => {
     expect(fs.readFileSync(path.join(squad, 'knowledge', 'project.before-squad-kit.md'), 'utf8')).toBe('# Our own project notes\n');
     expect(fs.existsSync(path.join(squad, 'secrets.yaml'))).toBe(false);
     expect(bp.secretsFile).toBe(path.join(bp.localDir, 'secrets.yaml'));
-    expect(fs.statSync(bp.secretsFile).mode & 0o777).toBe(0o600);
+    if (process.platform !== 'win32') expect(fs.statSync(bp.secretsFile).mode & 0o777).toBe(0o600);
 
     // The project's own notes in the board's folders are not the board's records.
     expect(listReleases(bp)).toEqual([]);

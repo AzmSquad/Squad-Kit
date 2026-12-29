@@ -321,7 +321,7 @@ describe('what the sandbox refused', () => {
     expect(claudeBlocked('<sandbox_violations>\ndeny network-outbound [2001:db8::1]:443 (not_allowlisted)\n</sandbox_violations>')).toEqual([{ kind: 'host', target: '2001:db8::1' }]);
   });
 
-  it('is said in plain words; a site asks nothing of the person', () => {
+  it.skipIf(noGuardHere)('is said in plain words; a site asks nothing of the person', () => {
     expect(blockedLine({ kind: 'host', target: 'example.com' })).toBe('A download from example.com was not allowed for this project; the work goes on without it.');
     expect(blockedLine({ kind: 'read', target: '/Users/me/.ssh/id_rsa' }, '/Users/me')).toBe('Reading ~/.ssh/id_rsa was blocked: keys and sign-ins stay private.');
     expect(blockedLine({ kind: 'read', target: '/Users/me/app/.env.local' }, '/Users/me')).toBe("Reading ~/app/.env.local was blocked: the project's .env files stay private.");

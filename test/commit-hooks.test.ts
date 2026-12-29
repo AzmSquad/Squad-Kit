@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { LAST_PID } from './support/fake-tool.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -200,7 +201,7 @@ describe('Looks right on a repo with commit hooks', () => {
     const copy = proofReady();
     fs.writeFileSync(path.join(copy, 'x'), 'x');
     sh('git add -A', copy);
-    hook('pre-commit', `sleep 30 & echo $! > "${tmp}/pid"; wait`);
+    hook('pre-commit', `sleep 30 & echo ${LAST_PID} > "${tmp}/pid"; wait`);
     // Long enough for the hook to start on a busy computer: the limit is what ends it, not what stops it starting.
     await expect(commitChecked(copy, 'm', 'chore: m', 4000)).rejects.toMatchObject({ timedOut: true });
     const pid = Number(fs.readFileSync(path.join(tmp, 'pid'), 'utf8'));

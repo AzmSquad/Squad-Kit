@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { LAST_PID } from './support/fake-tool.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -475,9 +476,12 @@ describe('a gate run', () => {
     expect((await runGate(dir(), 'echo ok')).result).toBe('passed');
     expect((await runGate(dir(), 'echo no; exit 3'))).toMatchObject({ result: 'failed', output: 'no' });
     expect(await runGate(dir(), 'no-such-tool-here --x')).toMatchObject({ result: 'cant-run', why: CANT_RUN.missing });
-    script('not-runnable', 'exit 0');
-    fs.chmodSync(path.join(project, 'not-runnable'), 0o644);
-    expect(await runGate(dir(), './not-runnable')).toMatchObject({ result: 'cant-run', why: CANT_RUN.missing });
+    // Windows has no run bit to take away.
+    if (!needsPosix) {
+      script('not-runnable', 'exit 0');
+      fs.chmodSync(path.join(project, 'not-runnable'), 0o644);
+      expect(await runGate(dir(), './not-runnable')).toMatchObject({ result: 'cant-run', why: CANT_RUN.missing });
+    }
     fs.writeFileSync(path.join(project, 'package.json'), '{"scripts":{}}');
     expect(await runGate(dir(), 'npm run nope')).toMatchObject({ result: 'cant-run', why: CANT_RUN.missing });
   });
@@ -491,7 +495,7 @@ describe('a gate run', () => {
 
   it('runs once more after a failure, as a project check does', async () => {
     const mark = path.join(tmp, 'flaky');
-    const r = await runGate(dir(), `test -f ${mark} && exit 0; touch ${mark}; echo first; exit 1`);
+    const r = await runGate(dir(), `test -f "${mark}" && exit 0; touch "${mark}"; echo first; exit 1`);
     expect(r.result).toBe('passed');
     expect(r.failedFirst).toContain('first');
   });
@@ -519,7 +523,7 @@ describe('a gate run', () => {
 
   it('leaves no process behind', async () => {
     const pidFile = path.join(tmp, 'left.pid');
-    const r = await runGate(dir(), `sleep 300 > /dev/null 2>&1 & echo $! > ${pidFile}; exit 0`);
+    const r = await runGate(dir(), `sleep 300 > /dev/null 2>&1 & echo ${LAST_PID} > "${pidFile}"; exit 0`);
     expect(r.result).toBe('passed');
     const pid = Number(fs.readFileSync(pidFile, 'utf8'));
     await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), { timeout: 8000, interval: 100 });

@@ -192,6 +192,8 @@ describe('Connections: Sign in with Microsoft through its own tool, in squad-kit
     expect(f).toMatchObject({ state: 'failed', line: "Microsoft's tool gave no sign-in code. Try again, or use a token instead." });
     await until(() => !running(f.pid!));
     fs.rmSync(path.join(az!.bin, 'silent'));
+    // This az does print its code, and a slow computer may take longer than that to start it.
+    useAzurePace({ codeWaitMs: 45_000 });
     az!.touch('decline');
     az!.touch('approve');
     await startSignIn(bp, 'azure');
@@ -219,7 +221,7 @@ describe('Connections: Sign in with Microsoft through its own tool, in squad-kit
     expect(row.state).toBe('missing');
     expect(row.steps[0]).toMatchObject({ page: '/tools#az', text: { en: "Install Microsoft's Azure tool" } });
     expect(row.steps[0]!.done).toBeUndefined();
-    expect(row.steps[0]!.command).toBe(process.platform === 'darwin' ? 'brew install azure-cli' : undefined);
+    expect(row.steps[0]!.command).toBe({ darwin: 'brew install azure-cli', win32: 'winget install --exact --id Microsoft.AzureCLI' }[process.platform as string]);
     expect(row.steps[1]!.command).toBe('squad connect azure');
     expect(row.tracker).toBe('azure');
     expect(row.actions.map((a) => a.id)).toEqual(['check']);
