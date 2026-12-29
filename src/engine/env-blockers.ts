@@ -23,7 +23,7 @@ const DRIVER_PACKAGES: Record<string, string> = { sqlite: 'php-sqlite3', mysql: 
 
 /** What blocks this failed check, or null when it may well be the code's. */
 export function envBlockerIn(output: string, command: string): EnvBlocker | null {
-  if (/Cannot connect to the Docker daemon|Is the docker daemon running\?|error during connect:[^\n]*docker|permission denied while trying to connect to the Docker daemon/i.test(output)) {
+  if (/Cannot connect to the Docker daemon|failed to connect to the docker API|Is the docker daemon running\?|error during connect:[^\n]*docker|permission denied while trying to connect to the Docker daemon/i.test(output)) {
     return {
       what: 'Docker is not running',
       words: "Docker is not running on this computer, and the project's checks need it. Start Docker (Docker Desktop, or sudo systemctl start docker on Linux), then press Try again. No change to the code can fix this, so the Builder was not sent.",

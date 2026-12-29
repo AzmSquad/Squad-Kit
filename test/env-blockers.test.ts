@@ -9,6 +9,11 @@ describe('a check that fails for a reason outside the code (#37)', () => {
     expect(b?.words).toContain('Start Docker');
   });
 
+  it('knows it in the words of a newer Docker, on Windows too', () => {
+    const b = envBlockerIn('failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; check if the path is correct and if the daemon is running: open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.', 'docker compose run api npm test');
+    expect(b?.what).toBe('Docker is not running');
+  });
+
   it("knows PHP has no database driver, and which one", () => {
     const b = envBlockerIn('Illuminate\\Database\\QueryException: could not find driver (Connection: sqlite, SQL: select * from "users")', 'php artisan test');
     expect(b?.what).toBe('PHP has no sqlite driver');

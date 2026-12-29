@@ -46,6 +46,32 @@ export function dockerSocket(env: NodeJS.ProcessEnv = process.env, home = os.hom
   return null;
 }
 
+/** The folder Windows lists its named pipes in. Listing it wakes nobody; asking whether one pipe is there would connect to it. */
+function openPipes(): string[] {
+  try {
+    return fs.readdirSync('\\\\.\\pipe\\');
+  } catch {
+    return [];
+  }
+}
+
+/** Where Docker listens on Windows, as a DOCKER_HOST: a named pipe, the one the person names or Docker Desktop's own. */
+export function dockerPipe(env: NodeJS.ProcessEnv = process.env, pipes: string[] = openPipes()): string | null {
+  const named = /^npipe:[\\/]{4}\.[\\/]pipe[\\/](.+)$/i.exec(env.DOCKER_HOST?.trim() ?? '')?.[1];
+  for (const name of [named, 'docker_engine', 'dockerDesktopLinuxEngine']) {
+    const open = name && pipes.find((p) => p.toLowerCase() === name.toLowerCase());
+    if (open) return `npipe:////./pipe/${open}`;
+  }
+  return null;
+}
+
+/** Docker's address on this computer, as a DOCKER_HOST, or null when it is not running. */
+function dockerAddress(): string | null {
+  if (process.platform === 'win32') return dockerPipe();
+  const socket = dockerSocket();
+  return socket && `unix://${socket}`;
+}
+
 /**
  * What squad-kit may run for a start command: null when it is no compose command, and it stays as closed as any other. A
  * compose command it cannot open says why, in words for an engineer.
@@ -71,10 +97,11 @@ export function composeRun(meta: BoardMeta, repo: string, command: string, dir: 
   const files = named.length ? named : [...OWN_COMPOSE_FILES.filter(inFolder).slice(0, 1), ...OWN_OVERRIDES.filter(inFolder)];
   if (!files.length) return cannot('it has no compose file.');
   const safe = (meta.lockedFiles ?? []).concat(meta.localFiles ?? []).filter((f) => f.repo === repo).map((f) => f.path);
-  const open = files.filter((f) => !safe.includes(path.normalize(f)));
+  // Locked files are saved with "/", on Windows too.
+  const open = files.filter((f) => !safe.includes(path.posix.normalize(f)));
   if (open.length) return cannot(`${open.join(', ')} ${open.length === 1 ? 'is' : 'are'} not locked, so a story could change what it mounts. An engineer can lock the Docker files in Settings.`);
-  const socket = dockerSocket();
-  if (!socket) return cannot('Docker is not running on this computer, or squad-kit cannot find it.');
+  const address = dockerAddress();
+  if (!address) return cannot('Docker is not running on this computer, or squad-kit cannot find it.');
   const name = `squad-${createHash('sha1').update(`${root}\n${repo}`).digest('hex').slice(0, 10)}`;
   const config = path.join(squadHome(), 'docker-config');
   fs.mkdirSync(config, { recursive: true });
@@ -84,7 +111,7 @@ export function composeRun(meta: BoardMeta, repo: string, command: string, dir: 
   return {
     command: [...before, 'up', ...after].join(' '),
     stop: [...before, 'stop'].join(' '),
-    env: { COMPOSE_PROJECT_NAME: name, DOCKER_HOST: `unix://${socket}`, DOCKER_CONFIG: config },
+    env: { COMPOSE_PROJECT_NAME: name, DOCKER_HOST: address, DOCKER_CONFIG: config },
   };
 }
 

@@ -1,15 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import type { BoardMeta } from '../src/board/types.js';
-import { composeRun, dockerGuard, dockerSocket, type ComposeRun } from '../src/engine/compose-run.js';
+import { composeRun, dockerGuard, dockerPipe, dockerSocket, type ComposeRun } from '../src/engine/compose-run.js';
 import { buildGuard, profileText } from '../src/engine/project-guard.js';
 
 /** The one opening in the guard for Docker: squad-kit's own compose command, from files no story can change. */
 
 let dir: string;
 let fakeSocket: string;
+/** Where the made-up Docker listens: a socket file, or a real named pipe on Windows. */
+let address: string;
+let pipe: net.Server | null = null;
+const onWindows = process.platform === 'win32';
 const before = process.env.DOCKER_HOST;
 const meta = (locked: string[] = ['docker-compose.yml'], local: string[] = []) => ({ lockedFiles: locked.map((path) => ({ repo: 'api', path })), localFiles: local.map((path) => ({ repo: 'api', path })) }) as unknown as BoardMeta;
 const run = (command: string, m = meta()) => composeRun(m, 'api', command, dir, '/work/shop');
@@ -20,15 +25,24 @@ const opened = (command: string, m = meta()) => {
 };
 const why = (command: string, m = meta()) => (run(command, m) as { why: string }).why;
 
-beforeEach(() => {
+beforeEach(async () => {
   dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'squad-compose-')));
   fs.writeFileSync(path.join(dir, 'docker-compose.yml'), 'services: {}\n');
   fakeSocket = path.join(dir, 'docker.sock');
   fs.writeFileSync(fakeSocket, '');
-  process.env.DOCKER_HOST = `unix://${fakeSocket}`;
+  address = `unix://${fakeSocket}`;
+  if (onWindows) {
+    const name = `squad-test-${path.basename(dir)}`;
+    pipe = net.createServer((c) => c.destroy());
+    await new Promise<void>((ready) => pipe!.listen(`\\\\.\\pipe\\${name}`, ready));
+    address = `npipe:////./pipe/${name}`;
+  }
+  process.env.DOCKER_HOST = address;
 });
 
-afterEach(() => {
+afterEach(async () => {
+  if (pipe) await new Promise((closed) => pipe!.close(closed));
+  pipe = null;
   if (before === undefined) delete process.env.DOCKER_HOST;
   else process.env.DOCKER_HOST = before;
   fs.rmSync(dir, { recursive: true, force: true });
@@ -58,6 +72,12 @@ describe('what it opens for', () => {
   it('runs in the foreground, whatever the setting says, so squad-kit hears it', () => {
     expect(opened('docker compose up -d').command).toBe('docker compose up');
     expect(opened('docker compose up --detach --build').command).toBe('docker compose up --build');
+  });
+
+  it('a locked file in a folder of the part, on Windows too', () => {
+    const m = meta(['docker/compose.yml']);
+    expect(opened('docker compose -f docker/compose.yml up', m).command).toBe('docker compose -f docker/compose.yml up');
+    expect(opened('docker compose -f ./docker/compose.yml up', m).stop).toBe('docker compose -f ./docker/compose.yml stop');
   });
 
   it("stops it and keeps its data: never down, and never its volumes", () => {
@@ -112,6 +132,24 @@ describe('what it refuses', () => {
   });
 });
 
+describe('Docker on Windows', () => {
+  it('finds the named pipe of Docker Desktop, under either of its names', () => {
+    expect(dockerPipe({}, ['other', 'docker_engine', 'dockerDesktopLinuxEngine'])).toBe('npipe:////./pipe/docker_engine');
+    expect(dockerPipe({}, ['other', 'dockerDesktopLinuxEngine'])).toBe('npipe:////./pipe/dockerDesktopLinuxEngine');
+  });
+
+  it('takes the pipe the person names first, however they write it', () => {
+    const pipes = ['docker_engine', 'my_engine'];
+    expect(dockerPipe({ DOCKER_HOST: 'npipe:////./pipe/my_engine' }, pipes)).toBe('npipe:////./pipe/my_engine');
+    expect(dockerPipe({ DOCKER_HOST: 'npipe://\\\\.\\pipe\\My_Engine' }, pipes)).toBe('npipe:////./pipe/my_engine');
+  });
+
+  it('says so when Docker is not running', () => {
+    expect(dockerPipe({}, ['other', 'docker_cli'])).toBeNull();
+    expect(dockerPipe({ DOCKER_HOST: 'npipe:////./pipe/gone' }, [])).toBeNull();
+  });
+});
+
 describe('its own name', () => {
   it('never the folder name, so it cannot take over a stack the person runs from a folder of that name', () => {
     const r = opened('docker compose up');
@@ -128,7 +166,7 @@ describe('its own name', () => {
   it('keeps the person sign-ins out: Docker settings of its own', () => {
     const r = opened('docker compose up');
     expect(r.env.DOCKER_CONFIG).not.toContain(path.join(os.homedir(), '.docker'));
-    expect(r.env.DOCKER_HOST).toBe(`unix://${fs.realpathSync(fakeSocket)}`);
+    expect(r.env.DOCKER_HOST).toBe(onWindows ? address : `unix://${fs.realpathSync(fakeSocket)}`);
   });
 });
 

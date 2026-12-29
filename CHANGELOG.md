@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Duplicate keeps every variant.** Duplicating a sketch copied only the drawing in use of each screen. The copy now
   keeps all its variants (A, B, C) and older versions, with the same drawing in use (SCRUM-42).
+- **A part that runs in Docker starts on Windows.** squad-kit looked for Docker only where a Mac and Linux keep it, so on
+  Windows it always said Docker is not running. A locked compose file in a folder of the part counts as locked there
+  too. And when the project's checks fail because Docker is closed, squad-kit now also knows the words newer versions
+  of Docker use for it.
 
 ## [1.3.45] — 2026-12-20
 
