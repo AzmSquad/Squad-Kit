@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Duplicate keeps every variant.** Duplicating a sketch copied only the drawing in use of each screen. The copy now
+  keeps all its variants (A, B, C) and older versions, with the same drawing in use (SCRUM-42).
 - **Pictures on the Android tablet work on a slow computer.** Android's own "System UI isn't responding" box covered the
   app, and squad-kit said it could not find the part. squad-kit now lets a new phone or tablet finish Android's start-up
   work once, 5 minutes at most, before it keeps it for later starts, and presses **Wait** if the box still comes. A phone or

@@ -138,7 +138,8 @@ PNG, JPG, SVG and HTML exports are marked **Future** and come later.
 
 The ⋯ menu on each card has **Rename**, **Duplicate** and **Delete**, and a click on the sketch's name in its header
 renames it (**Enter** saves, **Escape** cancels). Two sketches in a project cannot have the same name.
-**Duplicate** makes "Booking copy" with every screen at its drawing in use and no conversation. **Delete** asks
+**Duplicate** makes "Booking copy" with every screen, all its variants (A, B, C) and older versions, the same
+drawing in use, and no conversation. **Delete** asks
 first and says how many screens go with it.
 
 Terminal: `squad studio sketch list`, `rename`, `duplicate` and `delete`, with the same rules.
