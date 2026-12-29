@@ -379,8 +379,8 @@ export function deleteSketch(bp: BoardPaths, id: string, stamp: unknown): { dele
 }
 
 /**
- * Duplicates a sketch (US-13, AB-138): "Booking copy", then "Booking copy 2" …, with every screen at the drawing it
- * shows now, and no conversation. The source stays as it is. A stale stamp is refused with "Changed
+ * Duplicates a sketch (US-13, AB-138): "Booking copy", then "Booking copy 2" …, with every screen, all its variants
+ * and versions, the same drawing in use, and no conversation. The source stays as it is. A stale stamp is refused with "Changed
  * elsewhere, reload".
  */
 export function duplicateSketch(bp: BoardPaths, id: string, stamp: unknown): SketchView {
