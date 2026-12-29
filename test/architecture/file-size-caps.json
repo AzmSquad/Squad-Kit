@@ -32,7 +32,7 @@
   "src/engine/shots.ts": 659,
   "src/engine/story-db.ts": 838,
   "src/engine/window.ts": 1642,
-  "src/modules/android-emulator/index.ts": 661,
+  "src/modules/android-emulator/index.ts": 611,
   "src/planner/runtimes/agent-sdk-runtime.ts": 735,
   "src/planner/runtimes/vercel-runtime.ts": 672
 }

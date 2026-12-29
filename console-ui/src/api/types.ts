@@ -1204,7 +1204,7 @@ export interface ProjectApp {
 /** An app opened on squad-kit's phone for you: each step with the time left, then the device it runs on. */
 export interface PhoneOpenView {
   state: 'starting' | 'running' | 'stopped' | 'failed';
-  step?: 'build' | 'phone' | 'install' | 'open';
+  step?: 'build' | 'server' | 'phone' | 'install' | 'open';
   /** "Building the app for the iPhone, about 4 minutes left". */
   line?: string;
   secondsLeft?: number;
