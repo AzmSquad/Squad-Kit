@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync, execSync, spawn } from 'node:child_process';
+import { execSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Hono } from 'hono';
 import { boardPaths, draftRelease, readRelease, readTicket, writeMeta, writeTicket, type BoardPaths } from '../src/board/store.js';
@@ -246,12 +246,13 @@ async function releaseCutAt(marker: string): Promise<void> {
       'await releaseVersion(boardPaths(process.argv[2]!));',
     ].join('\n'),
   );
-  const child = spawn(process.execPath, ['--import', 'tsx', script, bp.squadDir], { cwd: ROOT, detached: true, stdio: 'ignore', env: process.env });
+  // On Windows, detached would open a window for every git, and make each one many times slower.
+  const child = spawn(process.execPath, ['--import', 'tsx', script, bp.squadDir], { cwd: ROOT, detached: process.platform !== 'win32', stdio: 'ignore', env: process.env });
   const ended = new Promise<void>((resolve) => child.on('exit', () => resolve()));
   for (let i = 0; i < 1200 && !fs.existsSync(marker); i += 1) await new Promise((r) => setTimeout(r, 50));
   expect(fs.existsSync(marker), 'the release reached the hook').toBe(true);
   // Windows has no process groups: the tree goes, by the number of the one at its top.
-  if (process.platform === 'win32') execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
   else process.kill(-child.pid!, 'SIGKILL');
   await ended;
 }
