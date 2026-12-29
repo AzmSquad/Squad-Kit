@@ -25,3 +25,8 @@ export function avdName(name: string): string {
 export function imageId(api: number | string, tag: string, abi: string): string {
   return `system-images;android-${api};${tag};${abi}`;
 }
+
+/** The word for one of squad-kit's devices, by its name: its messages say tablet when it is the tablet. */
+export function deviceWord(id: string): string {
+  return id.startsWith(avdName('squad-kit Android tablet')) ? 'Android tablet' : 'Android phone';
+}

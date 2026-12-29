@@ -149,7 +149,7 @@ function unlock(home: string): void {
 }
 
 /** The pid of another live squad-kit holding the lock, or null. */
-function heldByOther(home: string): number | null {
+export function heldByOther(home: string): number | null {
   try {
     const held = JSON.parse(fs.readFileSync(lockFile(home), 'utf8')) as { pid?: number };
     return held.pid && held.pid !== process.pid && host.alive(held.pid) ? held.pid : null;
@@ -410,12 +410,14 @@ async function turn<T>(phone: PhoneModule, size: PhoneSize, job: (turn: PhoneTur
       // A person who pressed Run or Try it yourself wants the app now: only a story's pictures wait for room.
       if (!o.person) await waitForRoom(word, o);
       if (o.signal?.aborted) throw new Error(STOPPED);
-      o.say?.(`Starting squad-kit's ${word}, ${aboutWords(stepSeconds('boot', home, phone))}`);
+      const first = phone.firstStart?.(device.id) ?? 0;
+      o.say?.(first ? `Getting squad-kit's ${word} ready for its first use, up to ${Math.round(first / 60)} minutes, only once` : `Starting squad-kit's ${word}, ${aboutWords(stepSeconds('boot', home, phone))}`);
       const t0 = Date.now();
       // A person's phone whose window opens only at a start starts with it at once, not hidden first.
-      if (o.window && phone.windowRestarts) await phone.openWindow(device.id);
+      if (o.window && phone.windowRestarts) await phone.openWindow(device.id, o.signal ? { signal: o.signal } : {});
       else await phone.boot(device.id, o.signal ? { signal: o.signal } : {});
-      noteStep('boot', (Date.now() - t0) / 1000, home, phone);
+      if (o.signal?.aborted) throw new Error(STOPPED);
+      if (!first) noteStep('boot', (Date.now() - t0) / 1000, home, phone);
       o.log?.(`squad-kit booted its ${word} ${device.id} (${device.model}, ${phone.system} ${device.runtime}) in ${Math.round((Date.now() - t0) / 1000)} s`);
       fresh = true;
     }

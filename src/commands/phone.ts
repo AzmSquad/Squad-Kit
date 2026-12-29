@@ -27,7 +27,7 @@ export function printPhones(v: PhoneView): void {
   for (const d of v.devices) {
     const state = d.state === 'booted' ? kleur.green(STATE_WORDS[d.state]!) : kleur.gray(STATE_WORDS[d.state] ?? d.state);
     out(`${kleur.bold(d.name)}  ${d.model}, ${d.system} ${d.runtime}  ${state}`);
-    if (d.inUse) out('  Taking pictures for a story now.');
+    if (d.inUse) out('  In use now: getting ready, or taking pictures for a story.');
     else if (d.keptUp) out('  Something else keeps it open, like an open window, so squad-kit leaves it.');
     else if (d.offAt) out(kleur.gray(`  Shuts down by itself at ${clock(d.offAt)}, when unused for ${v.idleMinutes} minutes.`));
     out(kleur.gray(`  Its id: ${d.id}`));
