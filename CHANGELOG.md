@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Duplicate keeps every variant.** Duplicating a sketch copied only the drawing in use of each screen. The copy now
+  keeps all its variants (A, B, C) and older versions, with the same drawing in use (SCRUM-42).
 - **Files of a ticket saved on Windows open on a Mac and Linux too.** The paths of a ticket's attachments and mockup,
   and of an iPhone app's project in its build command, were saved with `\` on Windows. An older ticket is put right
   the next time it is saved on Windows.
