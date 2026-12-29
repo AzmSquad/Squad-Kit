@@ -5,6 +5,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { writeLog } from '../core/app-log.js';
+import { tarProgram } from '../core/tar.js';
 import { usesAndroid } from './android-env.js';
 import { gradleHome } from './tools/android.js';
 import { onlyAndroidBuild } from './tools/android-builds.js';
@@ -90,7 +91,7 @@ export function useGradleFetch(f: GradleFetch | null): void {
 
 const unzip = (file: string, dir: string) =>
   new Promise<boolean>((resolve) => {
-    const [cmd, args] = process.platform === 'win32' ? ['tar', ['-xf', file, '-C', dir]] : ['unzip', ['-q', '-o', file, '-d', dir]];
+    const [cmd, args] = process.platform === 'win32' ? [tarProgram(), ['-xf', file, '-C', dir]] : ['unzip', ['-q', '-o', file, '-d', dir]];
     execFile(cmd, args, { maxBuffer: 1024 * 1024 }, (err) => resolve(!err));
   });
 

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { once } from 'node:events';
 import { squadHome } from '../../core/home.js';
 import { writeLog } from '../../core/app-log.js';
+import { tarProgram } from '../../core/tar.js';
 import { CATALOG, OWN_SOURCES, toolEntry, type System, type ToolId } from './catalog.js';
 import { systemOf, toolsHome, type OwnTool } from './detect.js';
 import { androidSource } from './android.js';
@@ -251,9 +252,9 @@ function run(cmd: string, args: string[]): Promise<boolean> {
 
 async function unpack(file: string, dir: string, pack: ToolSource['pack'], system: System): Promise<boolean> {
   fs.mkdirSync(dir, { recursive: true });
-  if (pack === 'tar.gz') return run('tar', ['-xzf', file, '-C', dir]);
+  if (pack === 'tar.gz') return run(tarProgram(), ['-xzf', file, '-C', dir]);
   // Windows' own tar and the Mac's read zip files too; most Linux has unzip.
-  if (system === 'windows') return run('tar', ['-xf', file, '-C', dir]);
+  if (system === 'windows') return run(tarProgram(), ['-xf', file, '-C', dir]);
   return (await run('unzip', ['-q', '-o', file, '-d', dir])) || run('tar', ['-xf', file, '-C', dir]);
 }
 
