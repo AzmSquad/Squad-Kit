@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Duplicate keeps every variant.** Duplicating a sketch copied only the drawing in use of each screen. The copy now
+  keeps all its variants (A, B, C) and older versions, with the same drawing in use (SCRUM-42).
 - **`squad app start --phone` stays while the app is open.** With the board closed, it said the app "stopped by itself" as
   soon as the app opened, and left the phone running. It now stays until you press Ctrl-C or close the phone's window,
   and says which.
