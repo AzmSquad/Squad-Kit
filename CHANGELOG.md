@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Duplicate keeps every variant.** Duplicating a sketch copied only the drawing in use of each screen. The copy now
   keeps all its variants (A, B, C) and older versions, with the same drawing in use (SCRUM-42).
+- **On Windows a story keeps its own copy of the code.** squad-kit took the story's copy for one that had lost its link
+  to the project, moved it to `.set-aside` and made a new one, so work not yet committed was left behind.
+- **Saving a story never takes files from another repo.** A story's copy that lost its `.git` was saved into whatever
+  git repo was above it, which could be the person's home folder. Now squad-kit stops and says so, and the files stay.
 
 ## [1.3.45] — 2026-12-20
 
