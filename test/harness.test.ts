@@ -55,6 +55,9 @@ const LIMIT_NAME = /^MAX_|_(MS|TRIES|ROUNDS|TO_STOP|MIN|S|AFTER|LIMIT)$/;
 
 /** Limits a person doesn't need to see, by file and name, each with why. */
 const EXCUSED: Record<string, string> = {
+  'step-from.ts:MAX_FIND': 'How long the pattern that finds a sign-in code may be. The Tester is told in plain words when it is longer, and writes a shorter one.',
+  'step-from.ts:MAX_TEXT': "How much of an answer from the app's server one step types. A sign-in code is far shorter, and nobody waits on it.",
+  'step-from.ts:MAX_ANSWER': "How much of an answer from the app's server is searched for the code. When the code is not in it, the step says so.",
   'studio-pdf.ts:MAX_PAGE_PX': "Chromium's tallest PDF page. A taller screen is made smaller to fit on its one page; nothing is cut and nobody waits on it.",
   'gate-run.ts:OLD_COPY_MS': 'When a copy left by an app that ended gets cleaned up. Nobody waits on this, and it stops nothing.',
   'sandbox.ts:MAX_BLOCKED_SITES': 'How many refused sites the log on Harness → Safety keeps. A refused site stops nothing.',
