@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Duplicate keeps every variant.** Duplicating a sketch copied only the drawing in use of each screen. The copy now
   keeps all its variants (A, B, C) and older versions, with the same drawing in use (SCRUM-42).
+- **Projects that use git-crypt can commit on Windows.** In a project with git-crypt and commit hooks, squad-kit could
+  not save a story's work: it stopped with a permission error, because Windows did not let it link the key folder.
 
 ## [1.3.45] — 2026-12-20
 

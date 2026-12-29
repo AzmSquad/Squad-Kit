@@ -181,8 +181,8 @@ export function makeHookGit(dir: string, start: string, words: string): string {
   for (const rel of ['info/exclude', 'info/attributes', 'shallow']) {
     if (fs.existsSync(path.join(common, rel))) fs.copyFileSync(path.join(common, rel), path.join(gitDir, rel));
   }
-  // git-crypt looks for its key under git's folder.
-  if (fs.existsSync(path.join(common, 'git-crypt'))) fs.symlinkSync(path.join(common, 'git-crypt'), path.join(gitDir, 'git-crypt'));
+  // git-crypt looks for its key under git's folder. A junction on Windows, as an ordinary link needs extra rights there.
+  if (fs.existsSync(path.join(common, 'git-crypt'))) fs.symlinkSync(path.join(common, 'git-crypt'), path.join(gitDir, 'git-crypt'), 'junction');
   // A tool that follows the copy's `.git` for the commit's words (commitlint --edit, with no path) finds them there. Made anew, so no link is followed.
   fs.rmSync(path.join(own, 'COMMIT_EDITMSG'), { force: true });
   for (const at of [own, gitDir]) fs.writeFileSync(path.join(at, 'COMMIT_EDITMSG'), `${words}\n`, { flag: 'wx' });
