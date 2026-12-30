@@ -1,8 +1,8 @@
-import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { vi } from 'vitest';
+import { fakeTool, pathLessTools, whereIs } from './fake-tool.js';
 import { forgetGhState } from '../../src/modules/github/sign-in.js';
 import { forgetWhere } from '../../src/modules/github/where.js';
 import { useMergePace } from '../../src/modules/github/merge.js';
@@ -44,13 +44,15 @@ exit 0
  * left one of them there would run the runner's real tool.
  */
 export function pathWithoutTools(dir: string, tools: string[] = ['gh', 'az']): string {
+  // Windows needs no links: each program there has a folder of its own, so the folders without these tools are enough.
+  if (process.platform === 'win32') return `${dir}${path.delimiter}${pathLessTools(tools)}`;
   const have = new Set(fs.readdirSync(dir));
   const link = (from: string, name: string) => {
     if (tools.includes(name) || have.has(name)) return;
     fs.symlinkSync(from, path.join(dir, name));
     have.add(name);
   };
-  link(execSync('command -v git', { encoding: 'utf8' }).trim(), 'git');
+  link(whereIs('git'), 'git');
   for (const sys of ['/usr/bin', '/bin']) for (const name of fs.readdirSync(sys)) link(path.join(sys, name), name);
   return dir;
 }
@@ -65,7 +67,7 @@ export function fakeGh(state: 'ready' | 'signed-out' | 'missing'): () => void {
   if (state === 'missing') {
     process.env.PATH = pathWithoutTools(dir);
   } else {
-    fs.writeFileSync(path.join(dir, 'gh'), ghScript(state), { mode: 0o755 });
+    fakeTool(dir, 'gh', ghScript(state));
     process.env.PATH = `${dir}${path.delimiter}${before ?? ''}`;
   }
   forgetGhState();

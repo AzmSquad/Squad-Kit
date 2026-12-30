@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { DetectHost, Ran } from '../src/engine/tools/detect.js';
 import type { ToolSource } from '../src/engine/tools/get.js';
+import { actsOutAMac } from './support/windows-skips.js';
 
 /**
  * squad-kit gets Maestro (and Java for it) by itself the first time a phone app's pictures need it, once Xcode is
@@ -99,7 +100,7 @@ afterEach(async () => {
 });
 
 describe('Maestro, got by squad-kit itself', () => {
-  it('the first time the pictures need it: the story waits with the progress and the time left, then takes them on the iPhone', async () => {
+  it.skipIf(actsOutAMac)('the first time the pictures need it: the story waits with the progress and the time left, then takes them on the iPhone', async () => {
     // Even with a web version to show, this short download is worth the wait.
     const block = picturesHold(bp, {}, true)!;
     expect(gettingNow()?.tool).toBe('maestro');
@@ -131,7 +132,7 @@ describe('Maestro, got by squad-kit itself', () => {
     expect(asked).toEqual([]);
   });
 
-  it('a get that did not work is not tried again by itself: the Tools line says why, with Get it', async () => {
+  it.skipIf(actsOutAMac)('a get that did not work is not tried again by itself: the Tools line says why, with Get it', async () => {
     useGetSource(async () => {
       throw new GetTrouble("squad-kit could not reach Maestro's official download. Check the internet connection, then press Get it again.");
     });

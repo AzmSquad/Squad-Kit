@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fileURLToPath } from 'node:url';
 
 /**
  * US-57 Show the work while the AI Designer draws (AB-182.1), on the board: the steps as a list with the time so far,
@@ -8,7 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
  * and grey placeholder shapes where the Studio reads. Real React in a jsdom page, the board server answered by the test.
  */
 
-const { JSDOM } = (await import(/* @vite-ignore */ new URL('../../console-ui/node_modules/jsdom/lib/api.js', import.meta.url).pathname)) as { JSDOM: new (html: string, opts: object) => { window: any } };
+const { JSDOM } = (await import(/* @vite-ignore */ fileURLToPath(new URL('../../console-ui/node_modules/jsdom/lib/api.js', import.meta.url)))) as { JSDOM: new (html: string, opts: object) => { window: any } };
 const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://127.0.0.1:4809/p/mawid/studio', pretendToBeVisual: true });
 const page = dom.window.document;
 dom.window.scrollTo = () => undefined;
@@ -23,12 +24,12 @@ vi.stubGlobal('localStorage', dom.window.localStorage);
 vi.stubGlobal('sessionStorage', dom.window.sessionStorage);
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
-const React = (await import(/* @vite-ignore */ new URL('../../console-ui/node_modules/react/index.js', import.meta.url).pathname)) as { createElement(...a: unknown[]): unknown; act(fn: () => unknown): Promise<void> };
-const { createRoot } = (await import(/* @vite-ignore */ new URL('../../console-ui/node_modules/react-dom/client.js', import.meta.url).pathname)) as unknown as { createRoot(el: unknown): { render(n: unknown): void; unmount(): void } };
-const { QueryClient, QueryClientProvider } = (await import(/* @vite-ignore */ new URL('../../console-ui/node_modules/@tanstack/react-query/build/modern/index.js', import.meta.url).pathname)) as { QueryClient: new (o: object) => unknown; QueryClientProvider: unknown };
-const Router = (await import(/* @vite-ignore */ new URL('../../console-ui/node_modules/@tanstack/react-router/dist/esm/index.js', import.meta.url).pathname)) as any;
+const React = (await import(/* @vite-ignore */ fileURLToPath(new URL('../../console-ui/node_modules/react/index.js', import.meta.url)))) as { createElement(...a: unknown[]): unknown; act(fn: () => unknown): Promise<void> };
+const { createRoot } = (await import(/* @vite-ignore */ fileURLToPath(new URL('../../console-ui/node_modules/react-dom/client.js', import.meta.url)))) as unknown as { createRoot(el: unknown): { render(n: unknown): void; unmount(): void } };
+const { QueryClient, QueryClientProvider } = (await import(/* @vite-ignore */ fileURLToPath(new URL('../../console-ui/node_modules/@tanstack/react-query/build/modern/index.js', import.meta.url)))) as { QueryClient: new (o: object) => unknown; QueryClientProvider: unknown };
+const Router = (await import(/* @vite-ignore */ fileURLToPath(new URL('../../console-ui/node_modules/@tanstack/react-router/dist/esm/index.js', import.meta.url)))) as any;
 const { act } = React;
-const board = (file: string) => import(/* @vite-ignore */ new URL(`../../console-ui/${file}`, import.meta.url).pathname);
+const board = (file: string) => import(/* @vite-ignore */ fileURLToPath(new URL(`../../console-ui/${file}`, import.meta.url)));
 const { SketchWorkspacePage } = await board('src/pages/studio/SketchWorkspace.tsx');
 const { StudioPage } = await board('src/pages/Studio.tsx');
 const { PrototypeView } = await board('src/pages/studio/PrototypeView.tsx');

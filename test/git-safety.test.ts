@@ -1,12 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { LAST_PID, endHookLeft, hangingHook } from './support/fake-tool.js';
 import { execSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
 
 import { inGuard } from './support/in-guard.js';
+import { needsPosix, noGuardHere } from './support/windows-skips.js';
 /**
  * How the engine runs git, with real git and real hooks. One place starts git, with hooks and every program a repo can
  * name turned off; exactly one path runs the project's hooks, in their guard. What a hook or a check does there stays
@@ -299,7 +301,11 @@ describe('finding 2: a command in the guard cannot repoint git, and git starts n
   it('a Builder step that rewrites the .git link gets it put back first, and stops', async () => {
     const dir = ticket('AP-1', { stage: 'implement', sessions: { build: 's' } });
     const was = fs.readFileSync(path.join(dir, '.git'), 'utf8');
-    work = (cwd) => fs.writeFileSync(path.join(cwd, '.git'), `gitdir: ${tmp}/fake\n`);
+    // git hides this file on Windows, and a hidden one cannot be written over there: it is made again.
+    work = (cwd) => {
+      fs.rmSync(path.join(cwd, '.git'));
+      fs.writeFileSync(path.join(cwd, '.git'), `gitdir: ${tmp}/fake\n`);
+    };
     await expect((new LiveSquad(bp) as unknown as { runBuilder(id: string, prompt: string, resume: boolean, step?: string): Promise<void> }).runBuilder('AP-1', 'do it', true, 'build')).rejects.toThrow(/squad-kit stopped it/);
     expect(fs.readFileSync(path.join(dir, '.git'), 'utf8')).toBe(was);
     expect(sh('git rev-parse --abbrev-ref HEAD', dir)).toBe('squad/ap-1');
@@ -399,7 +405,7 @@ describe('finding 4: only the real hooks in a repo\'s hook folder are the check'
     expect(fs.readFileSync(path.join(dir, folder, 'pre-commit'), 'utf8')).toContain('exit 0');
   });
 
-  it('a hook put back can still run, and a hook only made unable to run goes back too: git would skip it without a word', async () => {
+  it.skipIf(needsPosix)('a hook put back can still run, and a hook only made unable to run goes back too: git would skip it without a word', async () => {
     const dir = withHooksIn('hooks');
     const ran = path.join(tmp, 'ran');
     const hookFile = path.join(dir, 'hooks', 'pre-commit');
@@ -572,7 +578,7 @@ describe('finding 7: a hook never holds up the app, and ends with all it started
   it('a Stop ends it there too, with its children, and nothing is saved on the real branch', async () => {
     const dir = ticket('AP-1');
     const tip = sh('git rev-parse squad/ap-1', project);
-    hook('pre-commit', `sleep 30 &\necho $! > "${tmp}/pid"\nwait`);
+    hook('pre-commit', `sleep 30 &\necho ${LAST_PID} > "${tmp}/pid"\nwait`);
     const stop = new AbortController();
     const saving = commitAll(dir, 'Work so far', 'chore: work so far', { ...(guardSupport().on ? { guard: guardOf(dir) } : {}), signal: stop.signal });
     await until(() => exists(path.join(tmp, 'pid')));
@@ -594,7 +600,7 @@ describe('finding 7: a hook never holds up the app, and ends with all it started
   it('at its limit, in the guard, the same', async () => {
     const dir = ticket('AP-1');
     stageAll(dir);
-    hook('pre-commit', `sleep 30 &\necho $! > "${tmp}/pid"\nwait`);
+    hook('pre-commit', `sleep 30 &\necho ${LAST_PID} > "${tmp}/pid"\nwait`);
     await expect(commitChecked(dir, 'm', 'chore: m', 800, guardSupport().on ? { guard: guardOf(dir) } : {})).rejects.toMatchObject({ timedOut: true });
     const pid = Number(fs.readFileSync(path.join(tmp, 'pid'), 'utf8'));
     await until(() => {
@@ -620,18 +626,16 @@ describe.skipIf(inGuard)('finding 8: a crash while the hooks look at the whole c
     sh('git -c core.hooksPath=/dev/null push -q origin squad/ap-1', dir);
     const tip = sh('git rev-parse HEAD', dir);
     const base = sh('git rev-parse main', project);
-    hook('pre-commit', `echo $$ > "${tmp}/hook"\nexec sleep 120`);
+    hook('pre-commit', hangingHook(path.join(tmp, 'hook'), 120));
     const run = path.join(tmp, 'whole.mts');
-    fs.writeFileSync(run, [`import { commitChecked } from ${JSON.stringify(path.join(ROOT, 'src/engine/git.ts'))};`, 'await commitChecked(process.argv[2]!, "Whole", "feat: whole", 110000, { from: process.argv[3]! });'].join('\n'));
+    fs.writeFileSync(run, [`import { commitChecked } from ${JSON.stringify(pathToFileURL(path.join(ROOT, 'src/engine/git.ts')).href)};`, 'await commitChecked(process.argv[2]!, "Whole", "feat: whole", 110000, { from: process.argv[3]! });'].join('\n'));
     const child = spawn(process.execPath, ['--import', 'tsx', run, dir, base], { cwd: ROOT, stdio: 'ignore', env: process.env });
     const ended = new Promise<void>((r) => child.on('exit', () => r()));
     await until(() => exists(path.join(tmp, 'hook')));
     process.kill(child.pid!, 'SIGKILL');
     await ended;
     const hookPid = Number(fs.readFileSync(path.join(tmp, 'hook'), 'utf8'));
-    // It writes its number just before it becomes the sleep: on a slow computer, a look can fall in between.
-    await until(() => sh(`ps -o command= -p ${hookPid}`, tmp).includes('sleep 120'));
-    process.kill(hookPid, 'SIGKILL');
+    await endHookLeft(hookPid, 120);
     // The real branch is where it was, whatever the copy's HEAD says.
     expect(sh('git rev-parse squad/ap-1', project)).toBe(tip);
     sh('git -c core.hooksPath=/dev/null push -q origin squad/ap-1', project);
@@ -729,7 +733,7 @@ describe('finding 10: a signature that fails', () => {
 });
 
 describe('finding 11: a copy with no packages', () => {
-  it('a blocked write counts as the guard, in npm\'s words and in git\'s, and a path it may write does not', () => {
+  it.skipIf(noGuardHere)('a blocked write counts as the guard, in npm\'s words and in git\'s, and a path it may write does not', () => {
     const dir = ticket('AP-1');
     const g = guardOf(dir);
     const npx = '/opt/someone/.npm/_npx/abc';

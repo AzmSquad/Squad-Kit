@@ -423,7 +423,7 @@ describe('with a pull request on the code host', () => {
   /** Someone else's story merged on the code host, and this computer does not know it yet. */
   function teamMoves(): void {
     const other = path.join(tmp, `other-${moves}`);
-    sh(`git clone -q ${remote} ${other}`, tmp);
+    sh(`git clone -q "${remote}" "${other}"`, tmp);
     moves += 1;
     fs.writeFileSync(path.join(other, 'limit.txt'), `limit = ${moves}\n`);
     commit(other, `team change ${moves}`);
@@ -432,8 +432,8 @@ describe('with a pull request on the code host', () => {
 
   beforeEach(() => {
     remote = path.join(tmp, 'remote.git');
-    sh(`git init -q --bare -b main ${remote}`, tmp);
-    sh(`git remote add origin ${remote} && git push -q origin main`, project);
+    sh(`git init -q --bare -b main "${remote}"`, tmp);
+    sh(`git remote add origin "${remote}" && git push -q origin main`, project);
     h.host = host();
     state = 'clash';
   });

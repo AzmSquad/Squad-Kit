@@ -6,6 +6,7 @@ import path from 'node:path';
 import { Hono } from 'hono';
 import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
 import { DRAG_TITLE, playwrightScript, quickNpx, runsIn } from './support/fake-playwright.js';
+import { shPath } from './support/fake-tool.js';
 
 /**
  * An old test the story did not cause does not send it back to the Builder. A failed test in a file the story did not
@@ -74,7 +75,7 @@ function project(shelves: 'broken' | 'fine', setup = SETUP): void {
   base = git(root, 'rev-parse', 'HEAD');
   wt = path.join(tmp, 'copy');
   git(root, 'worktree', 'add', '-q', '-b', 'squad/story', wt, base);
-  execFileSync('/bin/sh', ['-c', SETUP], { cwd: wt });
+  execFileSync(shPath(), ['-c', SETUP], { cwd: wt });
   writeMeta(bp, { ...readMeta(bp), commands: { test: TEST, setup } });
 }
 

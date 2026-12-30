@@ -109,7 +109,7 @@ const now = { sha: 'sha1', checks: 'failed' as 'failed' | 'passed' | 'job runnin
 function setUp(): void {
   tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'squad-pr-checks-')));
   remote = path.join(tmp, 'remote.git');
-  sh(`git init -q --bare -b main ${remote}`, tmp);
+  sh(`git init -q --bare -b main "${remote}"`, tmp);
   project = path.join(tmp, 'app');
   fs.mkdirSync(path.join(project, '.github', 'workflows'), { recursive: true });
   sh('git init -q -b main', project);
@@ -118,7 +118,7 @@ function setUp(): void {
   fs.writeFileSync(path.join(project, '.gitignore'), '.squad/\n');
   sh('git add -A && git commit -qm start', project);
   const url = 'https://github.com/me/app.git';
-  sh(`git remote add origin ${url} && git config url.${remote}.insteadOf ${url} && git config url.${remote}.pushInsteadOf ${url} && git push -q origin main`, project);
+  sh(`git remote add origin ${url} && git config "url.${remote}.insteadOf" ${url} && git config "url.${remote}.pushInsteadOf" ${url} && git push -q origin main`, project);
   bp = boardPaths(path.join(project, '.squad'));
   writeMeta(bp, {
     project: 'App',

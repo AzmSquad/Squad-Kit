@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { pathToFileURL } from 'node:url';
 import { execFileSync, spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
@@ -8,6 +9,7 @@ import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
 import { runAcp, type AcpLaunch } from '../src/engine/acp-runner.js';
 import { installCrashNet } from '../src/core/crash-net.js';
 import { fileTroubleWords, isDiskTrouble } from '../src/core/file-trouble.js';
+import { fakeTool } from './support/fake-tool.js';
 
 /**
  * squad-kit's own file writes fail: a full disk, or a project folder that moved while an agent ran. Never a crash, and
@@ -103,13 +105,14 @@ describe('an agent run whose progress cannot be saved', () => {
   it('the direct way stops the same way', async () => {
     const bin = path.join(tmp, 'bin');
     fs.mkdirSync(bin);
-    fs.writeFileSync(
-      path.join(bin, 'claude'),
+    fakeTool(
+      bin,
+      'claude',
       `#!/usr/bin/env node\nprocess.stdout.write(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'hello' }] } }) + '\\n');\nsetTimeout(() => process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', result: 'done', session_id: 's' }) + '\\n'), 300);\n`,
-      { mode: 0o755 },
     );
     vi.stubEnv('PATH', `${bin}${path.delimiter}${process.env.PATH}`);
     vi.stubEnv('HOME', tmp);
+    vi.stubEnv('USERPROFILE', tmp);
     const r = await realDirect.runClaude({
       cwd: tmp,
       prompt: 'go',
@@ -176,8 +179,8 @@ describe('the last net under the app', () => {
     const script = path.join(tmp, 'pipe.mts');
     fs.writeFileSync(
       script,
-      `import { installCrashNet } from ${JSON.stringify(path.resolve('src/core/crash-net.ts'))};
-       import { log, printErrors } from ${JSON.stringify(path.resolve('src/core/app-log.ts'))};
+      `import { installCrashNet } from ${JSON.stringify(pathToFileURL('src/core/crash-net.ts').href)};
+       import { log, printErrors } from ${JSON.stringify(pathToFileURL('src/core/app-log.ts').href)};
        printErrors(true);
        let said = 0;
        installCrashNet(process, (t) => { said += 1; log.error(t); });

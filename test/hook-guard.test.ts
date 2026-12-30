@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
+import { noGuardHere } from './support/windows-skips.js';
 
 /**
  * A commit hook is the project's own code, so it runs in the project's guard, and no agent may rewrite it. A Stop ends a
@@ -229,7 +230,7 @@ describe('a hook runs in the project guard', () => {
     void dir;
   });
 
-  it('the guard keeps the shape on both systems: all of git\'s folder read only, and only the throwaway one opened', () => {
+  it.skipIf(noGuardHere)('the guard keeps the shape on both systems: all of git\'s folder read only, and only the throwaway one opened', () => {
     const common = path.join(tmp, 'repo', '.git');
     const own = path.join(common, 'worktrees', 'ap-1');
     const home = path.join(tmp, 'home');

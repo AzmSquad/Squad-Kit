@@ -142,7 +142,7 @@ describe('the Analyst and the Architect see the other open tickets', () => {
     const wt3 = addWorktree(project, 'RO-3', 'main');
     fs.writeFileSync(path.join(wt3.dir, 'rooms.ts'), 'export const rooms = [];\n');
     commit(wt3.dir, 'rooms');
-    sh(`git worktree remove --force ${wt3.dir}`, project);
+    sh(`git worktree remove --force "${wt3.dir}"`, project);
     ticket('RO-3', { title: 'Room list', stage: 'review', branch: wt3.branch });
     // Merged and released ones are not open.
     ticket('RO-4', { title: 'Old work', stage: 'release', mergedAt: new Date().toISOString() });

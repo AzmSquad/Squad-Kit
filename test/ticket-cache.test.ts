@@ -65,11 +65,12 @@ beforeEach(() => {
   // A home of the test's own: the cache home starts with copies and links of what the person's has.
   fs.mkdirSync(path.join(tmp, 'home'));
   vi.stubEnv('HOME', path.join(tmp, 'home'));
+  vi.stubEnv('USERPROFILE', path.join(tmp, 'home'));
   project = path.join(tmp, 'app');
   const remote = path.join(tmp, 'remote.git');
   fs.mkdirSync(project);
-  sh(`git init -q --bare -b main ${remote}`, tmp);
-  sh(`git init -q -b main && git remote add origin ${remote}`, project);
+  sh(`git init -q --bare -b main "${remote}"`, tmp);
+  sh(`git init -q -b main && git remote add origin "${remote}"`, project);
   fs.writeFileSync(path.join(project, 'package.json'), JSON.stringify({ name: 'app', version: '1.4.2' }, null, 2));
   fs.writeFileSync(path.join(project, 'limit.txt'), 'limit = 2\n');
   commit(project, 'start');

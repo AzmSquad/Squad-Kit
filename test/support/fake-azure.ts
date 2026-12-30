@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { azFolder } from '../../src/modules/azure/az.js';
 import { azureConnection } from '../../src/modules/azure/connection.js';
 import { forgetMicrosoftFlow } from '../../src/modules/azure/device-sign-in.js';
+import { fakeTool } from './fake-tool.js';
 
 /**
  * Microsoft's sign-in for a test (ADR-011): a made-up az first on the PATH, which prints what the real az 2.88 prints and
@@ -41,7 +42,7 @@ case "$1 $2" in
     for a in "$@"; do if [ "$prev" = "--tenant" ]; then TENANT="$a"; fi; prev="$a"; done
     if [ -f "$D/silent" ]; then sleep 10; exit 1; fi
     echo "To sign in, use a web browser to open the page https://login.microsoft.com/device and enter the code GZ3SDVTBE to authenticate." >&2
-    sh -c 'echo $$ > "$1/inner.pid"; i=0; while [ ! -f "$1/approve" ]; do sleep 0.05; i=$((i+1)); if [ $i -gt 600 ]; then exit 1; fi; done' inner "$D"
+    sh -c 'echo ${process.platform === 'win32' ? '$(cat /proc/$$/winpid)' : '$$'} > "$1/inner.pid"; i=0; while [ ! -f "$1/approve" ]; do sleep 0.05; i=$((i+1)); if [ $i -gt 600 ]; then exit 1; fi; done' inner "$D"
     if [ $? -ne 0 ]; then echo "ERROR: The code expired." >&2; exit 1; fi
     if [ -f "$D/decline" ]; then echo "ERROR: AADSTS70016: The person declined the sign-in." >&2; exit 1; fi
     printf '\\357\\273\\277{"installationId": "x", "subscriptions": [{"id": "%s", "name": "N/A(tenant level account)", "state": "Enabled", "user": {"name": "sara@contoso.com", "type": "user"}, "isDefault": true, "tenantId": "%s", "environmentName": "AzureCloud"}]}' "\${TENANT:-$TENANT_HOME}" "\${TENANT:-$TENANT_HOME}" > "$P"
@@ -75,9 +76,7 @@ export function forgetAzure(): void {
 export function fakeAz(): FakeAz {
   const before = process.env.PATH;
   const bin = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'squad-fake-az-')));
-  fs.writeFileSync(path.join(bin, 'az'), AZ, { mode: 0o755 });
-  // A file written without the run bit runs through sh on Linux: set it plainly.
-  fs.chmodSync(path.join(bin, 'az'), 0o755);
+  fakeTool(bin, 'az', AZ, { cmd: true });
   process.env.PATH = `${bin}${path.delimiter}${before ?? ''}`;
   forgetAzure();
   const log = path.join(bin, 'calls.log');

@@ -5,6 +5,7 @@ import path from 'node:path';
 import type { BoardMeta } from '../src/board/types.js';
 import { composeRun, dockerGuard, dockerSocket, type ComposeRun } from '../src/engine/compose-run.js';
 import { buildGuard, profileText } from '../src/engine/project-guard.js';
+import { needsPosix, noGuardHere } from './support/windows-skips.js';
 
 /** The one opening in the guard for Docker: squad-kit's own compose command, from files no story can change. */
 
@@ -106,7 +107,7 @@ describe('what it refuses', () => {
     expect(why('docker compose up', meta([]))).toContain('no compose file');
   });
 
-  it('says so when Docker is nowhere', () => {
+  it.skipIf(needsPosix)('says so when Docker is nowhere', () => {
     expect(dockerSocket({ DOCKER_HOST: 'unix:///no/such/socket' }, '/no/such/home', '/no/such/system')).toBeNull();
     expect(dockerSocket({ DOCKER_HOST: `unix://${fakeSocket}` }, '/no/such/home', '/no/such/system')).toBe(fs.realpathSync(fakeSocket));
   });
@@ -136,7 +137,7 @@ describe('the guard', () => {
   const home = '/Users/someone';
   const guard = () => buildGuard({ cwd: dir, root: dir, home, platform: 'darwin' });
 
-  it('a normal command stays shut out, and this one gets that one socket and nothing else', () => {
+  it.skipIf(noGuardHere)('a normal command stays shut out, and this one gets that one socket and nothing else', () => {
     const socket = `${home}/.docker/run/docker.sock`;
     const shut = profileText(guard());
     expect(shut).not.toContain(`(allow network-outbound (literal "${socket}"))`);

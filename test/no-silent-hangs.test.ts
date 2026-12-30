@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { LAST_PID } from './support/fake-tool.js';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -44,7 +45,7 @@ afterAll(() => {
 describe.skipIf(process.platform === 'win32')('commands squad-kit runs', () => {
   it('end when the command exits, even when something it started holds the output open, and that is ended too', async () => {
     const started = Date.now();
-    const r = await runCommand(dir, 'sleep 30 & echo $!', 20_000);
+    const r = await runCommand(dir, `sleep 30 & echo ${LAST_PID}`, 20_000);
     expect(Date.now() - started).toBeLessThan(5000);
     expect(r.ok).toBe(true);
     expect(await gone(Number(r.output.trim()))).toBe(true);
@@ -53,7 +54,7 @@ describe.skipIf(process.platform === 'win32')('commands squad-kit runs', () => {
   it('a timeout ends the whole process group, not only the shell', async () => {
     const pidFile = path.join(dir, 'bg.pid');
     const started = Date.now();
-    const r = await runCommand(dir, `sleep 30 & echo $! > ${pidFile}; sleep 30`, 400);
+    const r = await runCommand(dir, `sleep 30 & echo ${LAST_PID} > ${pidFile}; sleep 30`, 400);
     expect(Date.now() - started).toBeLessThan(5000);
     expect(r).toMatchObject({ ok: false, output: expect.stringContaining('(stopped after') });
     expect(await gone(Number(fs.readFileSync(pidFile, 'utf8').trim()))).toBe(true);
@@ -228,9 +229,9 @@ describe('git over the network', () => {
     execFileSync('git', ['init', '-q'], { cwd: repo });
     const fakeSsh = path.join(dir, 'fake-ssh');
     const args = path.join(dir, 'ssh-args.txt');
-    fs.writeFileSync(fakeSsh, `#!/bin/sh\necho "$@" > ${args}\nexec sleep 30\n`, { mode: 0o755 });
+    fs.writeFileSync(fakeSsh, `#!/bin/sh\necho "$@" > "${args}"\nexec sleep 30\n`, { mode: 0o755 });
     const started = Date.now();
-    await expect(netGitLater(repo, ['ls-remote', 'ssh://example.invalid/x.git'], { env: { GIT_SSH_COMMAND: fakeSsh }, timeoutMs: 1500 })).rejects.toThrow(
+    await expect(netGitLater(repo, ['ls-remote', 'ssh://example.invalid/x.git'], { env: { GIT_SSH_COMMAND: `"${fakeSsh.split(path.sep).join('/')}"` }, timeoutMs: 1500 })).rejects.toThrow(
       /git ls-remote gave up after 2 seconds\. Check the network, and that git can reach the remote without asking for a password\./,
     );
     expect(Date.now() - started).toBeLessThan(8000);

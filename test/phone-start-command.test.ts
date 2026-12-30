@@ -1,14 +1,19 @@
-import { describe, it, expect } from 'vitest';
+import { beforeEach, describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { cmdLine, startCommand } from '../src/core/start-command.js';
 import { homeOption } from '../src/modules/maestro/index.js';
+import { CMD } from './support/fake-tool.js';
 
 /** #52: on Windows, Flutter is flutter.bat and Gradle gradlew.bat, which Node never starts straight. */
 
 const FLUTTER = 'C:\\src\\flutter\\bin';
+// A .bat file is cmd.exe's: here the shell is the real one.
+beforeEach(() => {
+  if (process.platform === 'win32') process.env.COMSPEC = CMD;
+});
 const there = (...files: string[]) => (f: string) => files.includes(f);
 
 describe('startCommand (#52)', () => {

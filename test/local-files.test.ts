@@ -14,6 +14,7 @@ import { copyEnvFiles } from '../src/engine/run-app.js';
 import { buildPrompt, offLimitsText } from '../src/engine/prompts.js';
 import { SETUP_STEPS } from '../src/board/setup-state.js';
 import { dropSetupCopies, runSetupProof, setupCopyDir } from '../src/engine/onboard.js';
+import { cannotLink } from './support/windows-skips.js';
 
 /** The files an engineer keeps agents off: what can be named, what goes in a story's copy, and what never goes in a commit. */
 
@@ -174,7 +175,7 @@ describe("a story's copy", () => {
     expect(placeStoryFiles(bp, 'other', wt)).toEqual({ placed: [], missing: [] });
   });
 
-  it('a link in the copy never sends the file somewhere else', () => {
+  it.skipIf(cannotLink)('a link in the copy never sends the file somewhere else', () => {
     const outside = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'squad-outside-')));
     try {
       // A link where the file goes: replaced, and the file it pointed at is left alone.
@@ -189,7 +190,7 @@ describe("a story's copy", () => {
       const f = { repo: '.', path: 'public/config.js' };
       fs.mkdirSync(path.dirname(storyFile(bp, f)), { recursive: true });
       fs.writeFileSync(storyFile(bp, f), TEST);
-      fs.symlinkSync(outside, path.join(wt, 'public'));
+      fs.symlinkSync(outside, path.join(wt, 'public'), 'junction');
       expect(placeStoryFiles(bp, '.', wt).missing).toEqual(['public/config.js']);
       expect(fs.existsSync(path.join(outside, 'config.js'))).toBe(false);
     } finally {

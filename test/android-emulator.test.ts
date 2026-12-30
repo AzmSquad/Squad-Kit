@@ -460,7 +460,7 @@ describe('the app on the phone', () => {
     // The person's own Android settings never pass through.
     process.env.ANDROID_SDK_HOME = '/Users/pm/.android-old';
     process.env.ANDROID_SERIAL = 'emulator-5554';
-    expect(Object.keys(p.tapEnv!()).sort()).toEqual(['ANDROID_AVD_HOME', 'ANDROID_EMULATOR_HOME', 'ANDROID_HOME', 'ANDROID_PREFS_ROOT', 'ANDROID_SDK_ROOT', 'ANDROID_USER_HOME', 'HOME', 'JAVA_HOME']);
+    expect(Object.keys(p.tapEnv!()).sort()).toEqual(['ANDROID_AVD_HOME', 'ANDROID_EMULATOR_HOME', 'ANDROID_HOME', 'ANDROID_PREFS_ROOT', 'ANDROID_SDK_ROOT', 'ANDROID_USER_HOME', 'HOME', 'JAVA_HOME', ...(process.platform === 'win32' ? ['USERPROFILE'] : [])]);
     await p.create('squad-kit Android phone', 'pixel_9', 'system-images;android-36;google_apis;arm64-v8a');
     expect(envs[0]!.env.ANDROID_SDK_HOME).toBeUndefined();
     expect(envs[0]!.env.ANDROID_SERIAL).toBeUndefined();

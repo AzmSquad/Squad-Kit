@@ -9,6 +9,7 @@ import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
 import { freePort } from './support/tiny-app.js';
 
 import { inGuard } from './support/in-guard.js';
+import { LAST_PID, shPath } from './support/fake-tool.js';
 /**
  * An interruption is not a failure, and nothing is left behind (the Mawid MA-5 incident). A board restart in the middle
  * of the Builder's step is no failed try and no stronger model: the same step carries on with its clock, and the
@@ -89,7 +90,7 @@ const WATCH = 'setInterval(() => {}, 1000)';
  * started it is gone, so it hangs off the system, outside any process group squad-kit started.
  */
 async function orphan(cwd: string, code: string, port?: number): Promise<number> {
-  const out = execFileSync('/bin/sh', ['-c', `"${process.execPath}" -e "${code}" >/dev/null 2>&1 & echo $!`], { cwd, encoding: 'utf8' });
+  const out = execFileSync(shPath(), ['-c', `"${process.execPath}" -e "${code}" >/dev/null 2>&1 & echo ${LAST_PID}`], { cwd, encoding: 'utf8' });
   const pid = Number(out.trim());
   started.push(pid);
   if (port) await until(`port ${port}`, () => portTaken(port));

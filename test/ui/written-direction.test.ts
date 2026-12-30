@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fileURLToPath } from 'node:url';
 
 /**
  * The frame stays English and left to right; what a person or an agent wrote runs its own way, each piece by itself.
@@ -6,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * piece gets, where a ticket number stays, and that English comes out as before.
  */
 
-const file = (f: string) => new URL(`../../console-ui/${f}`, import.meta.url).pathname;
+const file = (f: string) => fileURLToPath(new URL(`../../console-ui/${f}`, import.meta.url));
 const { JSDOM } = (await import(/* @vite-ignore */ file('node_modules/jsdom/lib/api.js'))) as { JSDOM: new (html: string, opts: object) => { window: any } };
 const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'http://127.0.0.1:4809/p/shop/board', pretendToBeVisual: true });
 const page = dom.window.document;

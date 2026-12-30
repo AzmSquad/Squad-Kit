@@ -27,6 +27,7 @@ import {
   studioIdFor,
 } from '../src/board/studio.js';
 import { chatFile, checkedStudioId, designSystemDir, sketchDir, thumbnailFile } from '../src/board/studio-paths.js';
+import { cannotLink } from './support/windows-skips.js';
 
 // The Studio is on in these tests: they are about the Studio itself. Its off switch is tested in test/studio-switch.test.ts.
 vi.mock('../src/board/studio-switch.js', async (real) => ({ ...(await real<object>()), studioOn: () => true }));
@@ -419,7 +420,7 @@ describe('a stale save is refused (AB-129.1)', () => {
 });
 
 describe('a symbolic link under .squad/studio/', () => {
-  it('is neither read nor counted in the stamp, so a read never leaves the Studio folder', () => {
+  it.skipIf(cannotLink)('is neither read nor counted in the stamp, so a read never leaves the Studio folder', () => {
     const { brand, sketch } = saveBrandAndCheckout();
     const outside = path.join(tmp, 'outside');
     fs.mkdirSync(outside, { recursive: true });
@@ -428,7 +429,7 @@ describe('a symbolic link under .squad/studio/', () => {
     // A link to a file beside the saved ones, and a link to a whole folder as if it were a design system.
     fs.symlinkSync(path.join(outside, 'secret.html'), path.join(bp.studioDir, 'design-systems/brand/v1/components/secret.html'));
     fs.symlinkSync(path.join(outside, 'secret.html'), path.join(bp.studioDir, 'sketches/checkout/screens/payment/v1/mobile.html'));
-    fs.symlinkSync(outside, path.join(bp.studioDir, 'design-systems/elsewhere'));
+    fs.symlinkSync(outside, path.join(bp.studioDir, 'design-systems/elsewhere'), 'junction');
 
     const read = readStudio(bp);
     expect(read.designSystems.map((d) => d.id)).toEqual(['brand']);

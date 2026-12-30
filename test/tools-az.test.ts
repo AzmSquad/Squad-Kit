@@ -8,6 +8,7 @@ import { kindsOf } from '../src/engine/tools/kinds.js';
 import { linesFor } from '../src/engine/tools/index.js';
 import { azFolder } from '../src/modules/azure/az.js';
 import { childEnv } from '../src/engine/agent-env.js';
+import { actsOutAMac } from './support/windows-skips.js';
 
 /**
  * Microsoft's Azure tool on the Tools page (ADR-011): Optional for a project whose code is kept on Azure Repos, since a
@@ -43,7 +44,7 @@ function mac(answers: Record<string, Ran>, seen: NodeJS.ProcessEnv[], az = true)
 }
 
 describe("Microsoft's Azure tool on the Tools page", () => {
-  it("reads its version with a settings folder of its own for that call, removed after: never the person's, nor squad-kit's sign-in", async () => {
+  it.skipIf(actsOutAMac)("reads its version with a settings folder of its own for that call, removed after: never the person's, nor squad-kit's sign-in", async () => {
     expect(azVersionOf('{\n  "azure-cli": "2.88.0",\n  "azure-cli-core": "2.88.0"\n}')).toBe('2.88.0');
     const seen: NodeJS.ProcessEnv[] = [];
     const found = await detectAll(mac({ 'az version --output json': { ok: true, out: '{"azure-cli": "2.88.0"}', err: '' } }, seen), tmp);

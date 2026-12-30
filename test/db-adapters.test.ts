@@ -77,9 +77,9 @@ describe('addresses, in the forms apps write them', () => {
 
   it('reads SQLite files in their forms, and only by a full path', () => {
     expect(readAddress('sqlite', 'file:/srv/app/dev.db').withName('/tmp/x.db')).toBe('file:/tmp/x.db');
-    expect(readAddress('sqlite', 'sqlite:////srv/app/dev.db').name).toBe('/srv/app/dev.db');
+    expect(readAddress('sqlite', 'sqlite:////srv/app/dev.db').name).toBe(path.resolve('//srv/app/dev.db'));
     expect(readAddress('sqlite', 'Data Source=/srv/app/dev.db;Cache=Shared').withName('/tmp/x.db')).toBe('Data Source=/tmp/x.db;Cache=Shared');
-    expect(readAddress('sqlite', 'jdbc:sqlite:/srv/app/dev.db').name).toBe('/srv/app/dev.db');
+    expect(readAddress('sqlite', 'jdbc:sqlite:/srv/app/dev.db').name).toBe(path.resolve('/srv/app/dev.db'));
     expect(() => readAddress('sqlite', 'file:./dev.db')).toThrow(/full path/);
   });
 
@@ -120,7 +120,7 @@ describe('story names', () => {
     expect(dbAdapter('postgres').storyAddress('Host=db;Database=clinic;Password=x1', { id: 'C-1' })).toBe('Host=db;Database=clinic_c_1;Password=x1');
     expect(dbAdapter('mysql').storyAddress('mysql://u:p@db/clinic', { id: 'C-1' })).toBe('mysql://u:p@db/clinic_c_1');
     expect(dbAdapter('mongo').storyAddress('mongodb://db/clinic', { id: 'C-1' })).toBe('mongodb://db/clinic_c_1');
-    expect(dbAdapter('sqlite').storyAddress('file:/srv/app/dev.db', { id: 'C-1', folder: '/work/c-1' })).toBe('file:/work/c-1/dev_c_1.db');
+    expect(dbAdapter('sqlite').storyAddress('file:/srv/app/dev.db', { id: 'C-1', folder: '/work/c-1' })).toBe(`file:${path.join('/work/c-1', 'dev_c_1.db')}`);
     expect(dbAdapter('postgres').nameOf('postgres://db/clinic')).toBe('clinic');
   });
 });

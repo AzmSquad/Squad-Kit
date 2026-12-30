@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 /**
  * The link at the top of an open ticket to the story on its tracker (#29). It used to start with a download icon, which
@@ -7,7 +8,7 @@ import fs from 'node:fs';
  * where the story came from. Real React, rendered to text.
  */
 
-const file = (f: string) => new URL(`../../console-ui/${f}`, import.meta.url).pathname;
+const file = (f: string) => fileURLToPath(new URL(`../../console-ui/${f}`, import.meta.url));
 const React = (await import(/* @vite-ignore */ file('node_modules/react/index.js'))) as { createElement(...a: unknown[]): unknown };
 const { renderToStaticMarkup } = (await import(/* @vite-ignore */ file('node_modules/react-dom/server.node.js'))) as { renderToStaticMarkup(n: unknown): string };
 const { TrackerMark, pulledFrom, trackerName } = await import(/* @vite-ignore */ file('src/components/TrackerMark.tsx'));

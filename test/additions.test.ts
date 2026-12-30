@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { LAST_PID } from './support/fake-tool.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,6 +11,7 @@ import { runRelease } from '../src/commands/board.js';
 import type { RunOptions, RunResult } from '../src/modules/claude/direct.js';
 
 import { inGuard } from './support/in-guard.js';
+import { cannotLink, needsPosix } from './support/windows-skips.js';
 /**
  * What a team adds to its harness: one file, read fresh at each step from the main folder, rules that can only add care,
  * checklists on the existing routes, and gates squad-kit runs itself. Real git and real commands; no real AI runs.
@@ -184,7 +186,7 @@ for (let i = 0; i < 12; i += 1) addAddition(bp, process.argv[2]!, { kind: 'check
 `);
     const save = (who: string) =>
       new Promise<void>((resolve, reject) => {
-        execFile(path.resolve('node_modules/.bin/tsx'), [runner, who], { cwd: process.cwd() }, (err) => (err ? reject(err) : resolve()));
+        execFile(process.execPath, ['--import', 'tsx', runner, who], { cwd: process.cwd() }, (err) => (err ? reject(err) : resolve()));
       });
     await Promise.all([save('a'), save('b')]);
     const { additions, log } = readHarness(bp);
@@ -322,7 +324,7 @@ describe('looking in a folder that fights back', () => {
     expect(() => lookInFolder(path.join(tmp, 'nope'), [], {})).toThrow(/can't open that folder/);
   });
 
-  it('a folder it may not open is left out, and the rest is still found', () => {
+  it.skipIf(needsPosix)('a folder it may not open is left out, and the rest is still found', () => {
     const f = path.join(tmp, 'std');
     fs.mkdirSync(path.join(f, 'closed'), { recursive: true });
     fs.writeFileSync(path.join(f, 'AGENTS.md'), '# Style\nSmall functions.\n');
@@ -474,9 +476,12 @@ describe('a gate run', () => {
     expect((await runGate(dir(), 'echo ok')).result).toBe('passed');
     expect((await runGate(dir(), 'echo no; exit 3'))).toMatchObject({ result: 'failed', output: 'no' });
     expect(await runGate(dir(), 'no-such-tool-here --x')).toMatchObject({ result: 'cant-run', why: CANT_RUN.missing });
-    script('not-runnable', 'exit 0');
-    fs.chmodSync(path.join(project, 'not-runnable'), 0o644);
-    expect(await runGate(dir(), './not-runnable')).toMatchObject({ result: 'cant-run', why: CANT_RUN.missing });
+    // Windows has no run bit to take away.
+    if (!needsPosix) {
+      script('not-runnable', 'exit 0');
+      fs.chmodSync(path.join(project, 'not-runnable'), 0o644);
+      expect(await runGate(dir(), './not-runnable')).toMatchObject({ result: 'cant-run', why: CANT_RUN.missing });
+    }
     fs.writeFileSync(path.join(project, 'package.json'), '{"scripts":{}}');
     expect(await runGate(dir(), 'npm run nope')).toMatchObject({ result: 'cant-run', why: CANT_RUN.missing });
   });
@@ -490,7 +495,7 @@ describe('a gate run', () => {
 
   it('runs once more after a failure, as a project check does', async () => {
     const mark = path.join(tmp, 'flaky');
-    const r = await runGate(dir(), `test -f ${mark} && exit 0; touch ${mark}; echo first; exit 1`);
+    const r = await runGate(dir(), `test -f "${mark}" && exit 0; touch "${mark}"; echo first; exit 1`);
     expect(r.result).toBe('passed');
     expect(r.failedFirst).toContain('first');
   });
@@ -518,7 +523,7 @@ describe('a gate run', () => {
 
   it('leaves no process behind', async () => {
     const pidFile = path.join(tmp, 'left.pid');
-    const r = await runGate(dir(), `sleep 300 > /dev/null 2>&1 & echo $! > ${pidFile}; exit 0`);
+    const r = await runGate(dir(), `sleep 300 > /dev/null 2>&1 & echo ${LAST_PID} > "${pidFile}"; exit 0`);
     expect(r.result).toBe('passed');
     const pid = Number(fs.readFileSync(pidFile, 'utf8'));
     await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), { timeout: 8000, interval: 100 });
@@ -815,7 +820,7 @@ describe('a story that changes what a gate runs', () => {
 });
 
 describe('scripts/check', () => {
-  it('runs as a check when a project has one, once, and a story that changes it stops', async () => {
+  it.skipIf(needsPosix)('runs as a check when a project has one, once, and a story that changes it stops', async () => {
     script('scripts/check', 'echo checked');
     sh('git add -A && git commit -qm check');
     const copy = story();
@@ -828,7 +833,7 @@ describe('scripts/check', () => {
     expect(readTicket(bp, 'AP-1')!.stuck?.kind).toBe('weakened');
   });
 
-  it('no duplicate when a command already runs it, directly or through a script', () => {
+  it.skipIf(needsPosix)('no duplicate when a command already runs it, directly or through a script', () => {
     script('scripts/check', 'echo checked');
     expect(ownCheck(project, {})).toBe('./scripts/check');
     expect(ownCheck(project, { test: './scripts/check' })).toBeUndefined();
@@ -1141,7 +1146,7 @@ describe('from a folder', () => {
     expect(fs.existsSync(mark)).toBe(false);
   });
 
-  it('text files only, a limit on size and count, no links leading out, never keys', () => {
+  it.skipIf(cannotLink)('text files only, a limit on size and count, no links leading out, never keys', () => {
     write('AGENTS.md', '# Fine\nOK.\n');
     write('.env.md', '# Secret\nPASSWORD=hunter2\n');
     write('.env.rules/x.md', 'secret\n');

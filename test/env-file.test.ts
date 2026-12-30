@@ -15,6 +15,7 @@ import { harnessView } from '../src/engine/harness.js';
 import { hiddenFiles } from '../src/engine/local-files.js';
 import { isPlain } from '../src/engine/shots.js';
 import { addWorktree } from './support/copy.js';
+import { cannotLink } from './support/windows-skips.js';
 
 /**
  * A part's env file: the setting, how squad-kit reads the file the way Docker Compose does, which part a folder holds,
@@ -166,7 +167,7 @@ describe('reading an env file the way Docker Compose does', () => {
     expect(got.fileOf).toEqual({ ORDERS_HOST: '.env', ORDERS_PORT: 'config/api.env', ORDERS_URL: 'config/api.env' });
   });
 
-  it('reads several files, a later one over an earlier one, and nothing outside the folder', () => {
+  it.skipIf(cannotLink)('reads several files, a later one over an earlier one, and nothing outside the folder', () => {
     write('.env', 'A=1\nB=1\n');
     write('config/api.env', 'B=2\n');
     fs.mkdirSync(path.join(root, 'a-folder.env'));

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fileURLToPath } from 'node:url';
 import { MOCKUP_PINS } from '../../src/console/api/mockup.js';
 
 /**
@@ -7,7 +8,7 @@ import { MOCKUP_PINS } from '../../src/console/api/mockup.js';
  * then its words, then its place in the page, and says which sent pins it could not find.
  */
 
-const file = (f: string) => new URL(`../../console-ui/${f}`, import.meta.url).pathname;
+const file = (f: string) => fileURLToPath(new URL(`../../console-ui/${f}`, import.meta.url));
 const { JSDOM } = (await import(/* @vite-ignore */ file('node_modules/jsdom/lib/api.js'))) as { JSDOM: new (html: string, opts: object) => { window: any } };
 
 type Said = { squadKit: string; [k: string]: any };

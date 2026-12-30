@@ -223,7 +223,7 @@ describe('the prompts', () => {
     const rule = 'Each example in a "done when" must follow every other rule of the story: a date on an open day, a time inside opening hours';
     expect(P.specPrompt(t)).toContain(rule);
     expect(P.planPrompt(t)).toContain(rule);
-    const story = fs.readFileSync(path.resolve(__dirname, '../src/engine/breakdown-prompts.ts'), 'utf8').replace(/\n\s*/g, ' ');
+    const story = fs.readFileSync(path.resolve(__dirname, '../src/engine/breakdown-prompts.ts'), 'utf8').replace(/\r?\n\s*/g, ' ');
     expect(story).toContain(rule.replace('Each example', 'example'));
   });
 });

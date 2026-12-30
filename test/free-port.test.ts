@@ -7,6 +7,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { freePort } from './support/tiny-app.js';
 
 import { inGuard } from './support/in-guard.js';
+import { LAST_PID, shPath } from './support/fake-tool.js';
 /**
  * "Stop it and try again" on the Looks stuck card. A step that needs the app waits while a program holds the app's
  * port and the app never answers. squad-kit stops that program only when it started it itself (it knows its process
@@ -54,7 +55,7 @@ async function oursHolds(): Promise<ChildProcess> {
 
 /** The person's own program: started from a shell that has gone, so nothing ties it to squad-kit. */
 async function theirsHolds(): Promise<number> {
-  const out = execFileSync('/bin/sh', ['-c', `"${process.execPath}" -e "${HOLD(port)}" >/dev/null 2>&1 & echo $!`], { encoding: 'utf8' });
+  const out = execFileSync(shPath(), ['-c', `"${process.execPath}" -e "${HOLD(port)}" >/dev/null 2>&1 & echo ${LAST_PID}`], { encoding: 'utf8' });
   const pid = Number(out.trim());
   started.push(pid);
   await listening();

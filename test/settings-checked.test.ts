@@ -33,8 +33,8 @@ beforeEach(() => {
   sh('git init -q -b main');
   fs.writeFileSync(path.join(project, 'a.txt'), 'x');
   sh('git add a.txt && git -c user.name=t -c user.email=t@t commit -q -m first && git branch develop');
-  sh(`git init -q --bare -b main ${path.join(tmp, 'remote.git')}`, tmp);
-  sh(`git remote add origin ${path.join(tmp, 'remote.git')} && git push -q origin main && git fetch -q origin`);
+  sh(`git init -q --bare -b main "${path.join(tmp, 'remote.git')}"`, tmp);
+  sh(`git remote add origin "${path.join(tmp, 'remote.git')}" && git push -q origin main && git fetch -q origin`);
   bp = boardPaths(path.join(project, '.squad'));
   writeMeta(bp, {
     project: 'App',
@@ -180,8 +180,8 @@ describe('what the project commands may reach', () => {
   });
 
   it('each computer reads it as its own home', () => {
-    expect(allowPath('~/shared/data', '/home/sara')).toBe('/home/sara/shared/data');
-    expect(allowPath('~/shared/data', '/home/omar')).toBe('/home/omar/shared/data');
+    expect(allowPath('~/shared/data', '/home/sara')).toBe(path.resolve('/home/sara/shared/data'));
+    expect(allowPath('~/shared/data', '/home/omar')).toBe(path.resolve('/home/omar/shared/data'));
     expect(sharedPath('/home/sara/x', '/home/sara')).toBe('~/x');
     expect(sharedPath('/home/sara', '/home/sara')).toBe('~');
     expect(sharedPath('/home/sarah/x', '/home/sara')).toBe('/home/sarah/x');
