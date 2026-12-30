@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Duplicate keeps every variant.** Duplicating a sketch copied only the drawing in use of each screen. The copy now
   keeps all its variants (A, B, C) and older versions, with the same drawing in use (SCRUM-42).
+- **On Windows, nothing a check or a commit hook started stays running.** A program they left in the background went on
+  after the check ended or you pressed Stop, when the program that had started it was gone. squad-kit now ends it too. A
+  program that detaches itself on purpose, such as Android's adb, is let be, as on a Mac.
 
 ## [1.3.45] — 2026-12-20
 

@@ -7,7 +7,7 @@ import { writeLog } from '../core/app-log.js';
 import { healEnv, healedBefore, rememberHealed } from './cache-home.js';
 import { failedTests, testAlone } from './failed-tests.js';
 import { ANDROID_CHECK_MS, ANDROID_SILENT_MS, flutterDownloads, limitFor, onlyAndroidBuild, outsideEnv } from './flutter-downloads.js';
-import { KILL_AFTER_MS, endGroup, whenExited } from './process-group.js';
+import { KILL_AFTER_MS, endGroup, holdTree, treesReady, whenExited } from './process-group.js';
 import { appPortVariables } from './port-vars.js';
 import { guardBlockedPath, guardEnv, homeCachesRefused, spawnProject, type GuardSpec } from './project-guard.js';
 import { findCommands, opensAWindow, ownXcodeCommand } from './find-commands.js';
@@ -182,15 +182,15 @@ function inHome(p: string, home = os.homedir()): string {
   return p.startsWith(`${home}/`) ? `~${p.slice(home.length)}` : p;
 }
 
-function runOnce(cwd: string, command: string, timeoutMs: number, watch: CommandWatch): Promise<CommandResult> {
+async function runOnce(cwd: string, command: string, timeoutMs: number, watch: CommandWatch): Promise<CommandResult> {
+  if (process.platform === 'win32') await treesReady();
   const started = Date.now();
-  if (watch.signal?.aborted) return Promise.resolve({ ok: false, output: STOPPED, seconds: 0 });
+  if (watch.signal?.aborted) return { ok: false, output: STOPPED, seconds: 0 };
   return new Promise((resolve) => {
-    const child = spawnProject(command, { cwd, env: { CI: '1', FORCE_COLOR: '0', ...watch.env }, ...(watch.guard ? { guard: watch.guard } : {}) });
+    const child = holdTree(spawnProject(command, { cwd, env: { CI: '1', FORCE_COLOR: '0', ...watch.env }, ...(watch.guard ? { guard: watch.guard } : {}) }));
     if (child.pid) watch.onSpawn?.(child.pid);
     let out = '';
-    // Why squad-kit ended the command, when it did.
-    let ended = '';
+    let ended = ''; // Why squad-kit ended the command, when it did.
     const end = (why: string) => {
       if (ended) return;
       ended = why;
