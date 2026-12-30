@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { LAST_PID, commandOf, hangingHook } from './support/fake-tool.js';
+import { LAST_PID, endHookLeft, hangingHook } from './support/fake-tool.js';
 import { execSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -723,10 +723,7 @@ describe.skipIf(inGuard)('a crash at each point', () => {
     process.kill(child.pid!, 'SIGKILL');
     await ended;
     const hookPid = Number(said('hook').trim());
-    // It writes its number just before it becomes the sleep: on a slow computer, a look can fall in between.
-    for (let i = 0; i < 100 && !commandOf(hookPid).includes('sleep'); i += 1) await new Promise((r) => setTimeout(r, 50));
-    expect(commandOf(hookPid)).toContain(process.platform === 'win32' ? 'sleep.exe' : 'sleep 55');
-    process.kill(hookPid, 'SIGKILL');
+    await endHookLeft(hookPid, 55);
     return ended;
   }
 

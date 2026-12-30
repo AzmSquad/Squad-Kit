@@ -64,6 +64,22 @@ export function commandOf(pid: number): string {
   return spawnSync(cmd as string, args as string[], { encoding: 'utf8' }).stdout;
 }
 
+/** Ends what a hook left (hangingHook) after squad-kit crashed. On Windows it may have gone with squad-kit already. */
+export async function endHookLeft(pid: number, seconds: number): Promise<void> {
+  if (!WINDOWS) {
+    // It writes its number just before it becomes the sleep: on a slow computer, a look can fall in between.
+    for (let i = 0; i < 100 && !commandOf(pid).includes(`sleep ${seconds}`); i += 1) await new Promise((r) => setTimeout(r, 50));
+    if (!commandOf(pid).includes(`sleep ${seconds}`)) throw new Error(`The hook's own program (${pid}) is not the one that runs: ${commandOf(pid)}`);
+    process.kill(pid, 'SIGKILL');
+    return;
+  }
+  try {
+    if (commandOf(pid).includes('sleep.exe')) process.kill(pid, 'SIGKILL');
+  } catch {
+    // It ended in between.
+  }
+}
+
 /** The sh that comes with Git for Windows; /bin/sh everywhere else. */
 export function shPath(): string {
   if (!WINDOWS) return '/bin/sh';

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { LAST_PID, commandOf, hangingHook } from './support/fake-tool.js';
+import { LAST_PID, endHookLeft, hangingHook } from './support/fake-tool.js';
 import { execSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -635,9 +635,7 @@ describe.skipIf(inGuard)('finding 8: a crash while the hooks look at the whole c
     process.kill(child.pid!, 'SIGKILL');
     await ended;
     const hookPid = Number(fs.readFileSync(path.join(tmp, 'hook'), 'utf8'));
-    // It writes its number just before it becomes the sleep: on a slow computer, a look can fall in between.
-    await until(() => commandOf(hookPid).includes('sleep'));
-    process.kill(hookPid, 'SIGKILL');
+    await endHookLeft(hookPid, 120);
     // The real branch is where it was, whatever the copy's HEAD says.
     expect(sh('git rev-parse squad/ap-1', project)).toBe(tip);
     sh('git -c core.hooksPath=/dev/null push -q origin squad/ap-1', project);
