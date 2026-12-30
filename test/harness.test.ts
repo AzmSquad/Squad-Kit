@@ -55,6 +55,8 @@ const LIMIT_NAME = /^MAX_|_(MS|TRIES|ROUNDS|TO_STOP|MIN|S|AFTER|LIMIT)$/;
 
 /** Limits a person doesn't need to see, by file and name, each with why. */
 const EXCUSED: Record<string, string> = {
+  'windows-jobs.ts:JOBS_START_MS': 'How long the first command on Windows waits for the helper that ends what a command leaves. It starts in a second or two, and without it the command runs all the same.',
+  'windows-jobs.ts:JOB_KEPT_MS': 'How long squad-kit can still end what a command left on Windows after it ended. Nobody waits on it, and it stops nothing.',
   'studio-pdf.ts:MAX_PAGE_PX': "Chromium's tallest PDF page. A taller screen is made smaller to fit on its one page; nothing is cut and nobody waits on it.",
   'gate-run.ts:OLD_COPY_MS': 'When a copy left by an app that ended gets cleaned up. Nobody waits on this, and it stops nothing.',
   'sandbox.ts:MAX_BLOCKED_SITES': 'How many refused sites the log on Harness → Safety keeps. A refused site stops nothing.',

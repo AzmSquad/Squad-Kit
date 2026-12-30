@@ -1,10 +1,14 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { endHeld } from './windows-jobs.js';
+
+export { holdTree, treesReady } from './windows-jobs.js';
 
 /**
  * Every program squad-kit starts (a check command, the app for the Tester, an agent's adapter) leads its own process
  * group, so ending it ends everything it started: a test runner's workers, the server npm started, the tool an adapter
  * drives. Stopping asks first (TERM), then makes sure (KILL) a few seconds later. Windows has no process groups:
- * there taskkill ends the program and every program under it (`/T`), at once (`/F`).
+ * there taskkill ends the program and every program under it (`/T`), at once (`/F`), and a job object what taskkill cannot
+ * find any more (windows-jobs.ts).
  */
 
 /** Spawn option: the child leads a process group of its own. Windows has no process groups. */
@@ -75,7 +79,9 @@ export function signalGroup(child: ChildProcess, signal: NodeJS.Signals, way: Gr
 export function endTree(pid: number, way: GroupWay = {}): void {
   try {
     const tk = (way.spawn ?? spawn)('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
-    tk.on('error', () => undefined);
+    // Then what it could not find: a program whose own starter had ended.
+    tk.on('exit', () => endHeld(pid));
+    tk.on('error', () => endHeld(pid));
     tk.unref();
   } catch {
     // taskkill is part of Windows; without it there is nothing more to try.

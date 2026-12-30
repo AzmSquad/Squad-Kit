@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { squadHome } from '../core/home.js';
 import { NOT_A_PROJECT_FOLDER, isOwnFolder } from '../core/paths.js';
-import { OWN_GROUP, endGroup, endPid, signalGroup, takenOver, track, trackTask, whenExited } from './process-group.js';
+import { OWN_GROUP, endGroup, endPid, holdTree, signalGroup, takenOver, track, trackTask, treesReady, whenExited } from './process-group.js';
 import { hookFiles, isHookFile } from './hook-files.js';
 import { clearHookGit, commitsIn, endHookGroup, hookGitEnv, hookGitLeft, hookWords, makeHookGit, noteHookGroup, putFilesBack, putFilesBackLater } from './hook-git.js';
 import { commitGuard, guardBlockedDetail, guardBlockedPath, projectEnv, spawnProject, type GuardSpec } from './project-guard.js';
@@ -1173,17 +1173,17 @@ function hookEnv(dir: string, gitDir: string): NodeJS.ProcessEnv {
  * The hooks' commit beside everything else, in its own process group: a hook that hangs, or that a Stop ends, goes with
  * all it started.
  */
-function hooksCommit(dir: string, start: string, message: string, limitMs: number, how: HookRun): Promise<CommitTry> {
+async function hooksCommit(dir: string, start: string, message: string, limitMs: number, how: HookRun): Promise<CommitTry> {
+  if (process.platform === 'win32') await treesReady();
   return new Promise((done) => {
     const gitDir = makeHookGit(dir, start, message);
     const env = hookEnv(dir, gitDir);
-    const child = how.guard
+    const child = holdTree(how.guard
       ? spawnProject(['git', ...trialArgs(message)].map(quoted).join(' '), { cwd: dir, env, guard: commitGuard(how.guard, { own: realOf(git(dir, ['rev-parse', '--absolute-git-dir'])), common: realOf(path.resolve(dir, git(dir, ['rev-parse', '--git-common-dir']))), gitDir }) })
-      : track(spawn('git', trialArgs(message), { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'], detached: OWN_GROUP }));
+      : track(spawn('git', trialArgs(message), { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'], detached: OWN_GROUP })));
     if (child.pid) noteHookGroup(dir, child.pid);
     let said = '';
-    let timedOut = false;
-    let stopped = false;
+    let [timedOut, stopped] = [false, false];
     const keep = (d: Buffer) => (said = `${said}${d.toString('utf8')}`.slice(-4000));
     child.stdout?.on('data', keep);
     child.stderr?.on('data', keep);
